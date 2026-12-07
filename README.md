@@ -93,22 +93,26 @@ Base path: `/api/shops/`. One shop per seller (MVP). The owner is always the aut
 | Method | Endpoint | Role | Purpose |
 |---|---|---|---|
 | POST | `` (root) | Seller | Create a shop in `DRAFT` (`name` required) |
-| GET | `me/` | Seller | Own shop, `approval_status`, `rejection_reason`, `can_sell` |
+| GET | `me/` | Seller | Own shop, `approval_status`, `rejection_reason`, `suspension_reason`, `can_sell` |
 | PATCH | `me/` | Seller | Update business details (see editing rules) |
 | POST | `me/submit/` | Seller | `DRAFT → PENDING` when required details are complete |
-| POST | `me/resubmit/` | Seller | `REJECTED → PENDING` after corrections |
+| POST | `me/resubmit/` | Seller | `REJECTED → PENDING`; changes are optional, rejection reason is cleared |
 | GET | `admin/?status=PENDING&page=1&page_size=20` | Admin | Paginated list, optional status filter |
 | GET | `admin/{id}/` | Admin | Shop with owner and reviewer |
 | POST | `admin/{id}/approve/` | Admin | `PENDING → APPROVED` |
 | POST | `admin/{id}/reject/` | Admin | `PENDING → REJECTED`, body `{"reason": "..."}` required |
-| POST | `admin/{id}/suspend/` | Admin | `APPROVED → SUSPENDED` |
-| POST | `admin/{id}/reactivate/` | Admin | `SUSPENDED → APPROVED` |
+| POST | `admin/{id}/suspend/` | Admin | `APPROVED → SUSPENDED`, body `{"reason": "..."}` required; stores `suspension_reason` and `suspended_at` |
+| POST | `admin/{id}/reactivate/` | Admin | `SUSPENDED → APPROVED`; clears the suspension fields |
 
 Lifecycle: `DRAFT → PENDING → APPROVED ⇄ SUSPENDED`, `PENDING → REJECTED → PENDING`. Any other transition returns `409`. Admin actions record `reviewed_by` and `reviewed_at`.
 
 Required for submission: `name`, `description`, `business_email`, `business_phone`, `address`, `city`, `state`, `postal_code`, `country`. `gst_number` is optional, validated as a 15-character GSTIN and unique across shops.
 
-Editing rules: all details are editable in `DRAFT` and `REJECTED`; nothing is editable in `PENDING` or `SUSPENDED`; in `APPROVED`, `name` and `gst_number` are locked. The slug is generated once from the name and does not change.
+Editing rules: all details are editable in `DRAFT` and `REJECTED`; nothing is editable in `PENDING` or `SUSPENDED`; in `APPROVED`, `name` and `gst_number` are locked.
+
+Slug: generated once from the name at creation and never changed afterwards, including on rename, so URLs built from it stay valid. It is not editable through the API or model forms.
+
+History: the shop stores only its current review state. Earlier rejection and suspension reasons are not kept after resubmission or reactivation; an audit history table would be needed for that.
 
 Only `APPROVED` shops can sell. Future product and order code must obtain the shop through `ShopService.get_sellable_shop(user)`, which rejects every other status.
 
