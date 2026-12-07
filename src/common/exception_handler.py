@@ -7,7 +7,9 @@ from src.common.exceptions import (
     AuthenticationError,
     ConflictError,
     DomainError,
+    ForbiddenError,
     InvalidInputError,
+    NotFoundError,
 )
 from src.common.responses import error_body
 
@@ -17,6 +19,8 @@ BEARER_AUTHENTICATE_HEADER = 'Bearer realm="api"'
 DOMAIN_ERROR_STATUS_CODES = (
     (InvalidInputError, status.HTTP_400_BAD_REQUEST),
     (AuthenticationError, status.HTTP_401_UNAUTHORIZED),
+    (ForbiddenError, status.HTTP_403_FORBIDDEN),
+    (NotFoundError, status.HTTP_404_NOT_FOUND),
     (ConflictError, status.HTTP_409_CONFLICT),
 )
 
