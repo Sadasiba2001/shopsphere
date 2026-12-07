@@ -7,6 +7,7 @@ from src.shops_app.tests.helpers import (
     admin_url,
     create_seller,
     create_shop,
+    set_status,
 )
 
 
@@ -119,12 +120,22 @@ class ShopUpdateTests(ShopApiTestCase):
     def test_seller_cannot_change_review_fields(self):
         response = self.client.patch(
             MY_SHOP_URL,
-            {"reviewed_by": self.admin.id, "reviewed_at": "2026-01-01T00:00:00Z", "rejection_reason": "x", "slug": "new"},
+            {
+                "reviewed_by": self.admin.id,
+                "reviewed_at": "2026-01-01T00:00:00Z",
+                "rejection_reason": "x",
+                "suspension_reason": "x",
+                "suspended_at": "2026-01-01T00:00:00Z",
+                "slug": "new",
+            },
             format="json",
         )
 
         self.assertEqual(response.status_code, status.HTTP_400_BAD_REQUEST)
-        self.assertEqual(set(response.data["errors"]), {"reviewed_by", "reviewed_at", "rejection_reason", "slug"})
+        self.assertEqual(
+            set(response.data["errors"]),
+            {"reviewed_by", "reviewed_at", "rejection_reason", "suspension_reason", "suspended_at", "slug"},
+        )
 
     def test_rejects_empty_update(self):
         response = self.client.patch(MY_SHOP_URL, {}, format="json")
@@ -139,7 +150,7 @@ class ShopUpdateTests(ShopApiTestCase):
         self.assertEqual(response.status_code, status.HTTP_409_CONFLICT)
 
     def test_suspended_shop_is_locked(self):
-        Shop.objects.filter(pk=self.shop.pk).update(approval_status=Shop.ApprovalStatus.SUSPENDED)
+        set_status(self.shop, Shop.ApprovalStatus.SUSPENDED)
 
         response = self.client.patch(MY_SHOP_URL, {"description": "Changed"}, format="json")
 

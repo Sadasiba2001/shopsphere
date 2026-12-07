@@ -1,4 +1,5 @@
 from django.urls import reverse
+from django.utils import timezone
 
 from src.shops_app.models import Shop
 from src.users_app.models import User
@@ -41,9 +42,20 @@ def create_admin(email="admin@example.com"):
 def create_shop(owner, approval_status=Shop.ApprovalStatus.DRAFT, **overrides):
     details = {**COMPLETE_SHOP_DETAILS, "gst_number": "", **overrides}
     fields = {"slug": f"shop-{owner.pk}", "approval_status": approval_status, **details}
-    if approval_status == Shop.ApprovalStatus.REJECTED:
-        fields.setdefault("rejection_reason", "Missing documents.")
+    fields.update({**status_details(approval_status), **fields})
     return Shop.objects.create(owner=owner, **fields)
+
+
+def status_details(approval_status):
+    if approval_status == Shop.ApprovalStatus.REJECTED:
+        return {"rejection_reason": "Missing documents."}
+    if approval_status == Shop.ApprovalStatus.SUSPENDED:
+        return {"suspension_reason": "Policy review.", "suspended_at": timezone.now()}
+    return {}
+
+
+def set_status(shop, approval_status):
+    Shop.objects.filter(pk=shop.pk).update(approval_status=approval_status, **status_details(approval_status))
 
 
 class ShopApiTestCase(ApiTestCase):

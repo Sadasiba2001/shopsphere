@@ -16,6 +16,7 @@ from src.shops_app.tests.helpers import (
     admin_url,
     create_seller,
     create_shop,
+    set_status,
 )
 from src.users_app.models import User
 from src.users_app.tests.helpers import create_user
@@ -28,7 +29,7 @@ class ShopEndpointAuthorizationTests(ShopApiTestCase):
         self.shop = create_shop(self.seller, Shop.ApprovalStatus.PENDING)
 
     def request(self, method, url):
-        payload = {"reason": "Not allowed"} if url.endswith("reject/") else {}
+        payload = {"reason": "Not allowed"} if url.endswith(("reject/", "suspend/")) else {}
         return getattr(self.client, method)(url, payload, format="json")
 
     def seller_endpoints(self):
@@ -100,7 +101,7 @@ class ShopSellingEligibilityTests(TestCase):
         shop = create_shop(self.seller)
         for approval_status, can_sell in expectations.items():
             with self.subTest(approval_status=approval_status):
-                Shop.objects.filter(pk=shop.pk).update(approval_status=approval_status, rejection_reason="Reason")
+                set_status(shop, approval_status)
                 if can_sell:
                     self.assertEqual(self.service.get_sellable_shop(self.seller).pk, shop.pk)
                 else:
@@ -134,6 +135,15 @@ class ShopDatabaseConstraintTests(TestCase):
 
         with self.assertRaises(IntegrityError), transaction.atomic():
             Shop.objects.filter(pk=shop.pk).update(approval_status=Shop.ApprovalStatus.REJECTED, rejection_reason="")
+
+    def test_suspended_shop_requires_reason_in_database(self):
+        shop = create_shop(create_seller(), Shop.ApprovalStatus.APPROVED)
+
+        with self.assertRaises(IntegrityError), transaction.atomic():
+            Shop.objects.filter(pk=shop.pk).update(approval_status=Shop.ApprovalStatus.SUSPENDED)
+
+    def test_slug_is_not_editable_through_model_forms(self):
+        self.assertFalse(Shop._meta.get_field("slug").editable)
 
     def test_invalid_status_value_is_rejected_by_database(self):
         shop = create_shop(create_seller())

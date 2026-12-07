@@ -3,9 +3,9 @@ from rest_framework.views import APIView
 from src.common.pagination import StandardPagination
 from src.common.responses import success_response
 from src.shops_app.serializers.shop_serializer import (
+    AdminActionReasonSerializer,
     AdminShopSerializer,
     ShopListQuerySerializer,
-    ShopRejectionSerializer,
 )
 from src.shops_app.services.shop_approval_service import ShopApprovalService
 from src.users_app.permissions import IsAdmin
@@ -49,6 +49,12 @@ class AdminShopTransitionController(APIView):
     def perform_transition(self, service, shop_id, request):
         raise NotImplementedError
 
+    @staticmethod
+    def validated_reason(request):
+        serializer = AdminActionReasonSerializer(data=request.data)
+        serializer.is_valid(raise_exception=True)
+        return serializer.validated_data["reason"]
+
 
 class ApproveShopController(AdminShopTransitionController):
     success_message = "Shop approved."
@@ -61,16 +67,14 @@ class RejectShopController(AdminShopTransitionController):
     success_message = "Shop rejected."
 
     def perform_transition(self, service, shop_id, request):
-        serializer = ShopRejectionSerializer(data=request.data)
-        serializer.is_valid(raise_exception=True)
-        return service.reject(shop_id, request.user, serializer.validated_data["reason"])
+        return service.reject(shop_id, request.user, self.validated_reason(request))
 
 
 class SuspendShopController(AdminShopTransitionController):
     success_message = "Shop suspended."
 
     def perform_transition(self, service, shop_id, request):
-        return service.suspend(shop_id, request.user)
+        return service.suspend(shop_id, request.user, self.validated_reason(request))
 
 
 class ReactivateShopController(AdminShopTransitionController):

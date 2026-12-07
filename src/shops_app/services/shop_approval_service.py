@@ -25,11 +25,11 @@ class ShopApprovalService:
     def reject(self, shop_id, admin, reason):
         return self._apply(shop_id, REJECT, admin, rejection_reason=reason)
 
-    def suspend(self, shop_id, admin):
-        return self._apply(shop_id, SUSPEND, admin)
+    def suspend(self, shop_id, admin, reason):
+        return self._apply(shop_id, SUSPEND, admin, suspension_reason=reason, suspended_at=timezone.now())
 
     def reactivate(self, shop_id, admin):
-        return self._apply(shop_id, REACTIVATE, admin)
+        return self._apply(shop_id, REACTIVATE, admin, suspension_reason="", suspended_at=None)
 
     def _apply(self, shop_id, transition, admin, **changes):
         shop = self.get_shop(shop_id)

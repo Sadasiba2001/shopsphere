@@ -4,10 +4,12 @@ from src.shops_app.models import Shop
 from src.shops_app.repositories.shop_repository import ShopRepository
 from src.shops_app.tests.helpers import (
     ADMIN_LIST_URL,
+    COMPLETE_SHOP_DETAILS,
     ShopApiTestCase,
     admin_url,
     create_seller,
     create_shop,
+    set_status,
 )
 
 
@@ -107,18 +109,49 @@ class AdminShopSuspensionTests(ShopApiTestCase):
         self.shop = create_shop(self.seller, Shop.ApprovalStatus.APPROVED)
         self.authenticate(self.admin)
 
-    def test_admin_suspends_and_reactivates_shop(self):
-        suspended = self.client.post(admin_url(self.shop.id, "suspend"))
+    def test_admin_suspends_shop_with_reason(self):
+        response = self.client.post(admin_url(self.shop.id, "suspend"), {"reason": "Counterfeit listings reported."}, format="json")
 
-        self.assertEqual(suspended.status_code, status.HTTP_200_OK)
-        self.assertEqual(suspended.data["data"]["shop"]["approval_status"], Shop.ApprovalStatus.SUSPENDED)
-        self.assertFalse(suspended.data["data"]["shop"]["can_sell"])
+        self.assertEqual(response.status_code, status.HTTP_200_OK)
+        shop_data = response.data["data"]["shop"]
+        self.assertEqual(shop_data["approval_status"], Shop.ApprovalStatus.SUSPENDED)
+        self.assertEqual(shop_data["suspension_reason"], "Counterfeit listings reported.")
+        self.assertIsNotNone(shop_data["suspended_at"])
+        self.assertFalse(shop_data["can_sell"])
+        self.shop.refresh_from_db()
+        self.assertEqual(self.shop.reviewed_by, self.admin)
+        self.assertIsNotNone(self.shop.suspended_at)
+        self.assertIsNotNone(self.shop.reviewed_at)
 
-        reactivated = self.client.post(admin_url(self.shop.id, "reactivate"))
+    def test_suspension_requires_reason(self):
+        for payload in ({}, {"reason": ""}, {"reason": "   "}):
+            with self.subTest(payload=payload):
+                response = self.client.post(admin_url(self.shop.id, "suspend"), payload, format="json")
 
-        self.assertEqual(reactivated.status_code, status.HTTP_200_OK)
-        self.assertEqual(reactivated.data["data"]["shop"]["approval_status"], Shop.ApprovalStatus.APPROVED)
-        self.assertTrue(reactivated.data["data"]["shop"]["can_sell"])
+                self.assertEqual(response.status_code, status.HTTP_400_BAD_REQUEST)
+                self.assertIn("reason", response.data["errors"])
+        self.shop.refresh_from_db()
+        self.assertEqual(self.shop.approval_status, Shop.ApprovalStatus.APPROVED)
+
+    def test_seller_sees_suspension_reason(self):
+        self.client.post(admin_url(self.shop.id, "suspend"), {"reason": "Policy review."}, format="json")
+        self.authenticate(self.seller)
+
+        response = self.client.get("/api/shops/me/")
+
+        self.assertEqual(response.data["data"]["shop"]["suspension_reason"], "Policy review.")
+
+    def test_reactivation_restores_selling_and_clears_suspension(self):
+        self.client.post(admin_url(self.shop.id, "suspend"), {"reason": "Policy review."}, format="json")
+
+        response = self.client.post(admin_url(self.shop.id, "reactivate"))
+
+        self.assertEqual(response.status_code, status.HTTP_200_OK)
+        shop_data = response.data["data"]["shop"]
+        self.assertEqual(shop_data["approval_status"], Shop.ApprovalStatus.APPROVED)
+        self.assertTrue(shop_data["can_sell"])
+        self.assertEqual(shop_data["suspension_reason"], "")
+        self.assertIsNone(shop_data["suspended_at"])
 
     def test_invalid_admin_transitions_are_rejected(self):
         invalid_cases = (
@@ -132,13 +165,40 @@ class AdminShopSuspensionTests(ShopApiTestCase):
         )
         for current_status, action in invalid_cases:
             with self.subTest(status=current_status, action=action):
-                Shop.objects.filter(pk=self.shop.pk).update(approval_status=current_status, rejection_reason="Reason")
+                set_status(self.shop, current_status)
 
                 response = self.client.post(admin_url(self.shop.id, action), {"reason": "x"}, format="json")
 
                 self.assertEqual(response.status_code, status.HTTP_409_CONFLICT)
                 self.shop.refresh_from_db()
                 self.assertEqual(self.shop.approval_status, current_status)
+
+
+class ShopSlugStabilityTests(ShopApiTestCase):
+
+    def test_slug_survives_full_lifecycle_and_renames(self):
+        self.authenticate(self.seller)
+        created = self.client.post("/api/shops/", {"name": "Asha Handlooms"}, format="json")
+        original_slug = created.data["data"]["shop"]["slug"]
+        shop = Shop.objects.get()
+        Shop.objects.filter(pk=shop.pk).update(
+            **{field: value for field, value in COMPLETE_SHOP_DETAILS.items() if field != "name"}
+        )
+        self.client.patch("/api/shops/me/", {"name": "Asha Weaves"}, format="json")
+        self.client.post("/api/shops/me/submit/")
+        self.authenticate(self.admin)
+        self.client.post(admin_url(shop.id, "reject"), {"reason": "Check address."}, format="json")
+        self.authenticate(self.seller)
+        self.client.patch("/api/shops/me/", {"name": "Asha Weaves India"}, format="json")
+        self.client.post("/api/shops/me/resubmit/")
+        self.authenticate(self.admin)
+        self.client.post(admin_url(shop.id, "approve"))
+        self.client.post(admin_url(shop.id, "suspend"), {"reason": "Audit."}, format="json")
+        final = self.client.post(admin_url(shop.id, "reactivate"))
+
+        self.assertEqual(final.data["data"]["shop"]["name"], "Asha Weaves India")
+        self.assertEqual(final.data["data"]["shop"]["slug"], original_slug)
+        self.assertEqual(original_slug, "asha-handlooms")
 
 
 class AdminShopListTests(ShopApiTestCase):

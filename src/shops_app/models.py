@@ -24,7 +24,7 @@ class Shop(models.Model):
         limit_choices_to={"role": User.Role.SELLER},
     )
     name = models.CharField(max_length=150)
-    slug = models.SlugField(max_length=160, unique=True)
+    slug = models.SlugField(max_length=160, unique=True, editable=False)
     description = models.TextField(blank=True)
     business_email = models.EmailField(blank=True)
     business_phone = models.CharField(max_length=15, blank=True)
@@ -40,6 +40,8 @@ class Shop(models.Model):
         default=ShopApprovalStatus.DRAFT,
     )
     rejection_reason = models.TextField(blank=True)
+    suspension_reason = models.TextField(blank=True)
+    suspended_at = models.DateTimeField(null=True, blank=True)
     submitted_at = models.DateTimeField(null=True, blank=True)
     reviewed_at = models.DateTimeField(null=True, blank=True)
     reviewed_by = models.ForeignKey(
@@ -63,6 +65,11 @@ class Shop(models.Model):
             models.CheckConstraint(
                 condition=~Q(approval_status=ShopApprovalStatus.REJECTED) | ~Q(rejection_reason=""),
                 name="shop_rejection_requires_reason",
+            ),
+            models.CheckConstraint(
+                condition=~Q(approval_status=ShopApprovalStatus.SUSPENDED)
+                | (~Q(suspension_reason="") & Q(suspended_at__isnull=False)),
+                name="shop_suspension_requires_reason",
             ),
             models.UniqueConstraint(
                 fields=["gst_number"],

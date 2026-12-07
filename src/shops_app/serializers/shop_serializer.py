@@ -54,7 +54,7 @@ class ShopDetailsSerializer(RejectUnknownFieldsMixin, serializers.Serializer):
         return attrs
 
 
-class ShopRejectionSerializer(RejectUnknownFieldsMixin, serializers.Serializer):
+class AdminActionReasonSerializer(RejectUnknownFieldsMixin, serializers.Serializer):
     reason = serializers.CharField(max_length=1000)
 
 
@@ -90,6 +90,8 @@ class ShopSerializer(serializers.ModelSerializer):
             "country",
             "approval_status",
             "rejection_reason",
+            "suspension_reason",
+            "suspended_at",
             "can_sell",
             "submitted_at",
             "reviewed_at",

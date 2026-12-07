@@ -90,6 +90,18 @@ class ShopResubmissionTests(ShopApiTestCase):
         self.assertEqual(shop.rejection_reason, "")
         self.assertIsNotNone(shop.submitted_at)
 
+    def test_rejected_shop_can_be_resubmitted_without_changes(self):
+        shop = create_shop(self.seller, Shop.ApprovalStatus.REJECTED, rejection_reason="Please confirm the address.")
+        details_before = Shop.objects.filter(pk=shop.pk).values("name", "address", "updated_at").get()
+
+        response = self.client.post(RESUBMIT_URL)
+
+        self.assertEqual(response.status_code, status.HTTP_200_OK)
+        shop.refresh_from_db()
+        self.assertEqual(shop.approval_status, Shop.ApprovalStatus.PENDING)
+        self.assertEqual(shop.rejection_reason, "")
+        self.assertEqual((shop.name, shop.address), (details_before["name"], details_before["address"]))
+
     def test_incomplete_rejected_shop_cannot_be_resubmitted(self):
         create_shop(self.seller, Shop.ApprovalStatus.REJECTED, postal_code="")
 
