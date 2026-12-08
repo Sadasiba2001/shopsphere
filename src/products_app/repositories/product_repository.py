@@ -1,0 +1,108 @@
+from django.db.models import Q
+from django.db.models.functions import Coalesce
+from django.utils import timezone
+
+from src.products_app.models import Product
+from src.shops_app.services.shop_status_policy import SELLABLE_STATUSES
+
+ORDERINGS = {
+    "newest": ("-created_at", "-id"),
+    "oldest": ("created_at", "id"),
+    "price": ("effective_price", "id"),
+    "-price": ("-effective_price", "-id"),
+    "name": ("name", "id"),
+    "-name": ("-name", "-id"),
+}
+DEFAULT_ORDERING = "newest"
+
+
+class ProductRepository:
+
+    @staticmethod
+    def create(shop, slug, **fields):
+        return Product.objects.create(shop=shop, slug=slug, **fields)
+
+    @staticmethod
+    def slug_exists(slug):
+        return Product.objects.filter(slug=slug).exists()
+
+    @staticmethod
+    def sku_in_use(shop_id, sku, exclude_product_id=None):
+        return Product.objects.filter(shop_id=shop_id, sku=sku).exclude(pk=exclude_product_id).exists()
+
+    @classmethod
+    def get_for_shop(cls, product_id, shop_id):
+        return cls._base_queryset().filter(pk=product_id, shop_id=shop_id).first()
+
+    @classmethod
+    def get_by_id(cls, product_id):
+        return cls._base_queryset().filter(pk=product_id).first()
+
+    @classmethod
+    def get_visible_by_slug(cls, slug):
+        return cls._visible_queryset().filter(slug=slug).first()
+
+    @classmethod
+    def list_visible(cls, filters):
+        return cls._filtered(cls._visible_queryset(), filters)
+
+    @classmethod
+    def list_for_shop(cls, shop_id, filters):
+        return cls._filtered(cls._base_queryset().filter(shop_id=shop_id), filters)
+
+    @classmethod
+    def list_all(cls, filters):
+        return cls._filtered(cls._base_queryset(), filters)
+
+    @staticmethod
+    def update_fields(product, changes):
+        for field_name, value in changes.items():
+            setattr(product, field_name, value)
+        product.save(update_fields=[*changes, "updated_at"])
+        return product
+
+    @staticmethod
+    def set_active(product_id, is_active):
+        Product.objects.filter(pk=product_id).update(is_active=is_active, updated_at=timezone.now())
+
+    @staticmethod
+    def _base_queryset():
+        return (
+            Product.objects.select_related("shop", "category")
+            .prefetch_related("images")
+            .annotate(effective_price=Coalesce("discount_price", "price"))
+        )
+
+    @classmethod
+    def _visible_queryset(cls):
+        return cls._base_queryset().filter(
+            is_active=True,
+            category__is_active=True,
+            shop__approval_status__in=SELLABLE_STATUSES,
+        )
+
+    @staticmethod
+    def _filtered(products, filters):
+        search = filters.get("search")
+        if search:
+            products = products.filter(
+                Q(name__icontains=search)
+                | Q(short_description__icontains=search)
+                | Q(description__icontains=search)
+                | Q(sku__iexact=search)
+            )
+        if filters.get("category") is not None:
+            products = products.filter(category_id=filters["category"])
+        if filters.get("category_slug"):
+            products = products.filter(category__slug=filters["category_slug"])
+        if filters.get("shop") is not None:
+            products = products.filter(shop_id=filters["shop"])
+        if filters.get("brand"):
+            products = products.filter(brand__iexact=filters["brand"])
+        if filters.get("is_active") is not None:
+            products = products.filter(is_active=filters["is_active"])
+        if filters.get("min_price") is not None:
+            products = products.filter(effective_price__gte=filters["min_price"])
+        if filters.get("max_price") is not None:
+            products = products.filter(effective_price__lte=filters["max_price"])
+        return products.order_by(*ORDERINGS[filters.get("ordering") or DEFAULT_ORDERING])

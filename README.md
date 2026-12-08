@@ -116,6 +116,46 @@ History: the shop stores only its current review state. Earlier rejection and su
 
 Only `APPROVED` shops can sell. Future product and order code must obtain the shop through `ShopService.get_sellable_shop(user)`, which rejects every other status.
 
+## Product management API
+
+Base paths: `/api/products/` and `/api/categories/`. The product's shop is always the authenticated seller's shop; `shop`, `slug`, `is_active` and unknown fields are rejected with `400`.
+
+| Method | Endpoint | Role | Purpose |
+|---|---|---|---|
+| GET | `/api/products/` | Public | Browse visible products |
+| GET | `/api/products/search/?search=...` | Public | Same as browse, `search` required |
+| GET | `/api/products/{slug}/` | Public | Visible product details |
+| POST | `/api/products/` | Seller (approved shop) | Create product |
+| GET | `/api/products/my/` | Seller | Own products (any status), filters `search`, `category`, `is_active` |
+| GET, PATCH | `/api/products/my/{id}/` | Seller | View / update own product |
+| POST | `/api/products/my/{id}/activate/`, `deactivate/` | Seller (approved shop) | Toggle `is_active` |
+| POST | `/api/products/my/{id}/images/` | Seller (approved shop) | Multipart `image`, optional `alt_text`, `is_primary` |
+| DELETE | `/api/products/my/{id}/images/{image_id}/` | Seller (approved shop) | Remove image |
+| GET | `/api/products/admin/` | Admin | All products, filters plus `shop`, `is_active` |
+| GET | `/api/products/admin/{id}/` | Admin | Any product |
+| POST | `/api/products/admin/{id}/activate/`, `deactivate/` | Admin | Toggle `is_active` |
+| GET | `/api/categories/` | Public | Active categories |
+| GET | `/api/categories/{slug}/products/` | Public | Visible products in an active category |
+| GET, POST | `/api/categories/admin/` | Admin | List (`?is_active=`) / create (`name`, `description`, `is_active`) |
+| GET, PATCH | `/api/categories/admin/{id}/` | Admin | View / update category |
+
+Product fields: `category` (active category id), `name`, `short_description`, `description`, `sku`, `price`, optional `discount_price`, `brand`. Responses add `slug`, `effective_price` (discount or price), `main_image`, `images`, `category`, `shop`, and `is_active` for seller/admin views.
+
+Rules:
+
+- Creating, updating, activating and image changes require an `APPROVED` shop (`ShopService.get_sellable_shop`). Sellers with suspended or other shops can still read their own products.
+- Another seller's product returns `404`.
+- `price > 0`; `discount_price` must be lower than `price` (checked on create and on every update, and by a database constraint).
+- SKU is upper-cased and unique per shop. The same SKU may exist in different shops.
+- Product and category slugs are generated once, stay stable on rename, are globally unique and never equal a route name (`my`, `search`, `admin`).
+- Category names are unique case-insensitively. Only admins manage categories.
+- Public queries return only products that are active, in an active category and in an `APPROVED` shop.
+- Products are never hard-deleted (future orders will reference them). Use deactivation. Shops and categories with products are protected from deletion.
+
+Browse query parameters: `search` (name, descriptions, exact SKU), `category`, `brand` (case-insensitive), `min_price` / `max_price` (on effective price), `ordering` (`newest` default, `oldest`, `price`, `-price`, `name`, `-name`), `page`, `page_size` (max 100).
+
+Images: JPEG, PNG or WebP, up to 5 MB, max 8 per product. Type is checked by extension and file signature. The first image becomes the main image; deleting the main image promotes the oldest remaining one. Files are stored under `MEDIA_ROOT` (`media/`, git-ignored) and served by Django only when `DEBUG=True`.
+
 ## Testing password reset locally
 
 With `DEBUG=True` and `EMAIL_BACKEND=django.core.mail.backends.console.EmailBackend`, reset emails are printed to the `runserver` console instead of being sent:

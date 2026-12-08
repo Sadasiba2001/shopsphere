@@ -1,0 +1,94 @@
+from django.db import IntegrityError, transaction
+
+from src.common.slugs import generate_unique_slug
+from src.products_app.exceptions import InvalidDiscountPrice, ProductNotFound, SkuInUse
+from src.products_app.repositories.product_repository import ProductRepository
+from src.products_app.services.category_service import CategoryService
+from src.shops_app.services.shop_service import ShopService
+
+SLUG_BASE_MAX_LENGTH = 200
+DEFAULT_SLUG_BASE = "product"
+RESERVED_SLUGS = frozenset({"my", "search", "admin"})
+
+
+def ensure_valid_pricing(price, discount_price):
+    if discount_price is not None and discount_price >= price:
+        raise InvalidDiscountPrice()
+
+
+class ProductService:
+
+    def __init__(self, product_repository=ProductRepository, shop_service=None, category_service=None):
+        self._product_repository = product_repository
+        self._shop_service = shop_service or ShopService()
+        self._category_service = category_service or CategoryService()
+
+    def create_product(self, owner, data):
+        shop = self._shop_service.get_sellable_shop(owner)
+        fields = self._resolve_category(data)
+        ensure_valid_pricing(fields["price"], fields.get("discount_price"))
+        self._ensure_sku_available(shop.id, fields["sku"])
+        slug = generate_unique_slug(
+            fields["name"],
+            self._product_repository.slug_exists,
+            SLUG_BASE_MAX_LENGTH,
+            DEFAULT_SLUG_BASE,
+            RESERVED_SLUGS,
+        )
+        try:
+            with transaction.atomic():
+                product = self._product_repository.create(shop=shop, slug=slug, **fields)
+        except IntegrityError:
+            self._ensure_sku_available(shop.id, fields["sku"])
+            raise
+        return self._product_repository.get_by_id(product.id)
+
+    def list_my_products(self, owner, filters):
+        shop = self._shop_service.get_my_shop(owner)
+        return self._product_repository.list_for_shop(shop.id, filters)
+
+    def get_my_product(self, owner, product_id):
+        shop = self._shop_service.get_my_shop(owner)
+        return self._get_shop_product(shop.id, product_id)
+
+    def get_my_manageable_product(self, owner, product_id):
+        shop = self._shop_service.get_sellable_shop(owner)
+        return self._get_shop_product(shop.id, product_id)
+
+    def update_my_product(self, owner, product_id, changes):
+        product = self.get_my_manageable_product(owner, product_id)
+        fields = self._resolve_category(changes)
+        ensure_valid_pricing(
+            fields.get("price", product.price),
+            fields.get("discount_price", product.discount_price),
+        )
+        if "sku" in fields:
+            self._ensure_sku_available(product.shop_id, fields["sku"], product.id)
+        try:
+            with transaction.atomic():
+                self._product_repository.update_fields(product, fields)
+        except IntegrityError:
+            self._ensure_sku_available(product.shop_id, fields.get("sku"), product.id)
+            raise
+        return self._product_repository.get_by_id(product.id)
+
+    def set_my_product_active(self, owner, product_id, is_active):
+        product = self.get_my_manageable_product(owner, product_id)
+        self._product_repository.set_active(product.id, is_active)
+        return self._product_repository.get_by_id(product.id)
+
+    def _get_shop_product(self, shop_id, product_id):
+        product = self._product_repository.get_for_shop(product_id, shop_id)
+        if product is None:
+            raise ProductNotFound()
+        return product
+
+    def _resolve_category(self, data):
+        fields = dict(data)
+        if "category" in fields:
+            fields["category"] = self._category_service.get_selectable_category(fields["category"])
+        return fields
+
+    def _ensure_sku_available(self, shop_id, sku, exclude_product_id=None):
+        if sku and self._product_repository.sku_in_use(shop_id, sku, exclude_product_id):
+            raise SkuInUse()
