@@ -43,6 +43,14 @@ class ProductRepository:
         return cls._visible_queryset().filter(slug=slug).first()
 
     @classmethod
+    def get_visible_by_id(cls, product_id):
+        return cls._visible_queryset().filter(pk=product_id).first()
+
+    @classmethod
+    def visible_ids(cls, product_ids):
+        return set(cls._visible_queryset().filter(pk__in=product_ids).values_list("id", flat=True))
+
+    @classmethod
     def list_visible(cls, filters):
         return cls._filtered(cls._visible_queryset(), filters)
 
@@ -89,6 +97,7 @@ class ProductRepository:
                 Q(name__icontains=search)
                 | Q(short_description__icontains=search)
                 | Q(description__icontains=search)
+                | Q(brand__icontains=search)
                 | Q(sku__iexact=search)
             )
         if filters.get("category") is not None:

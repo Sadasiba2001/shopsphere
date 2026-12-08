@@ -79,6 +79,12 @@ class ShopService:
             raise ShopNotApproved()
         return shop
 
+    def get_sellable_shop_by_slug(self, slug):
+        shop = self._shop_repository.get_by_slug(slug)
+        if shop is None or not shop_status_policy.can_sell(shop):
+            raise ShopNotFound()
+        return shop
+
     def _move_to_pending(self, owner, transition):
         shop = self.get_my_shop(owner)
         if not transition.is_allowed_from(shop.approval_status):

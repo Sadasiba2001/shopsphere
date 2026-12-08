@@ -67,3 +67,12 @@ class CategoryProductListController(APIView):
         filters = validated_query(ProductListQuerySerializer, request)
         products = CatalogService().list_category_products(slug, filters)
         return paginated_response(request, self, products, ProductSerializer, PRODUCTS_RETRIEVED_MESSAGE)
+
+
+class ShopProductListController(APIView):
+    permission_classes = [AllowAny]
+
+    def get(self, request, slug):
+        filters = validated_query(ProductListQuerySerializer, request)
+        products = CatalogService().list_shop_products(slug, filters)
+        return paginated_response(request, self, products, ProductSerializer, PRODUCTS_RETRIEVED_MESSAGE)
