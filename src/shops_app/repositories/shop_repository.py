@@ -1,0 +1,52 @@
+from django.utils import timezone
+
+from src.shops_app.models import Shop
+
+
+class ShopRepository:
+
+    @staticmethod
+    def create(owner, slug, **fields):
+        return Shop.objects.create(owner=owner, slug=slug, **fields)
+
+    @staticmethod
+    def exists_for_owner(owner_id):
+        return Shop.objects.filter(owner_id=owner_id).exists()
+
+    @staticmethod
+    def slug_exists(slug):
+        return Shop.objects.filter(slug=slug).exists()
+
+    @staticmethod
+    def gst_number_in_use(gst_number, exclude_shop_id=None):
+        return Shop.objects.filter(gst_number=gst_number).exclude(pk=exclude_shop_id).exists()
+
+    @staticmethod
+    def get_by_owner(owner_id):
+        return Shop.objects.filter(owner_id=owner_id).first()
+
+    @staticmethod
+    def get_by_id(shop_id):
+        return Shop.objects.select_related("owner", "reviewed_by").filter(pk=shop_id).first()
+
+    @staticmethod
+    def list(approval_status=None):
+        shops = Shop.objects.select_related("owner", "reviewed_by")
+        if approval_status:
+            shops = shops.filter(approval_status=approval_status)
+        return shops
+
+    @staticmethod
+    def update_fields(shop, changes):
+        for field_name, value in changes.items():
+            setattr(shop, field_name, value)
+        shop.save(update_fields=[*changes, "updated_at"])
+        return shop
+
+    @staticmethod
+    def update_status_if(shop_id, expected_statuses, target_status, **fields):
+        updated_rows = Shop.objects.filter(
+            pk=shop_id,
+            approval_status__in=expected_statuses,
+        ).update(approval_status=target_status, updated_at=timezone.now(), **fields)
+        return updated_rows == 1

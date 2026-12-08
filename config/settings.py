@@ -31,6 +31,7 @@ INSTALLED_APPS = [
     
     # APPS
     'src.users_app',
+    'src.shops_app',
 ]
 
 MIDDLEWARE = [

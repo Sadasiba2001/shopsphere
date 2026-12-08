@@ -23,3 +23,11 @@ class AuthenticationError(DomainError):
 
 class ConflictError(DomainError):
     pass
+
+
+class NotFoundError(DomainError):
+    pass
+
+
+class ForbiddenError(DomainError):
+    pass
