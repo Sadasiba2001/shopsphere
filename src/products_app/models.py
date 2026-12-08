@@ -1,0 +1,83 @@
+from django.db import models
+from django.db.models import F, Q
+from django.db.models.functions import Lower
+
+from src.shops_app.models import Shop
+
+
+class Category(models.Model):
+    name = models.CharField(max_length=100)
+    slug = models.SlugField(max_length=110, unique=True, editable=False)
+    description = models.TextField(blank=True)
+    is_active = models.BooleanField(default=True)
+    created_at = models.DateTimeField(auto_now_add=True)
+    updated_at = models.DateTimeField(auto_now=True)
+
+    class Meta:
+        ordering = ["name", "id"]
+        verbose_name_plural = "categories"
+        constraints = [
+            models.UniqueConstraint(Lower("name"), name="category_name_ci_unique"),
+        ]
+
+    def __str__(self):
+        return self.name
+
+
+class Product(models.Model):
+    shop = models.ForeignKey(Shop, on_delete=models.PROTECT, related_name="products")
+    category = models.ForeignKey(Category, on_delete=models.PROTECT, related_name="products")
+    name = models.CharField(max_length=200)
+    slug = models.SlugField(max_length=220, unique=True, editable=False)
+    short_description = models.CharField(max_length=300, blank=True)
+    description = models.TextField(blank=True)
+    sku = models.CharField(max_length=64)
+    price = models.DecimalField(max_digits=12, decimal_places=2)
+    discount_price = models.DecimalField(max_digits=12, decimal_places=2, null=True, blank=True)
+    brand = models.CharField(max_length=100, blank=True)
+    is_active = models.BooleanField(default=True)
+    created_at = models.DateTimeField(auto_now_add=True)
+    updated_at = models.DateTimeField(auto_now=True)
+
+    class Meta:
+        ordering = ["-created_at", "-id"]
+        constraints = [
+            models.UniqueConstraint(fields=["shop", "sku"], name="product_sku_unique_per_shop"),
+            models.CheckConstraint(condition=Q(price__gt=0), name="product_price_positive"),
+            models.CheckConstraint(
+                condition=Q(discount_price__isnull=True)
+                | (Q(discount_price__gt=0) & Q(discount_price__lt=F("price"))),
+                name="product_discount_below_price",
+            ),
+        ]
+        indexes = [
+            models.Index(fields=["is_active", "-created_at"], name="product_active_created_idx"),
+            models.Index(fields=["shop", "is_active"], name="product_shop_active_idx"),
+            models.Index(fields=["category", "is_active"], name="product_category_active_idx"),
+            models.Index(fields=["brand"], name="product_brand_idx"),
+            models.Index(fields=["price"], name="product_price_idx"),
+        ]
+
+    def __str__(self):
+        return self.name
+
+
+class ProductImage(models.Model):
+    product = models.ForeignKey(Product, on_delete=models.CASCADE, related_name="images")
+    image = models.FileField(upload_to="products/%Y/%m/")
+    alt_text = models.CharField(max_length=200, blank=True)
+    is_primary = models.BooleanField(default=False)
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        ordering = ["-is_primary", "created_at", "id"]
+        constraints = [
+            models.UniqueConstraint(
+                fields=["product"],
+                condition=Q(is_primary=True),
+                name="product_single_primary_image",
+            ),
+        ]
+
+    def __str__(self):
+        return f"Image {self.pk} of product {self.product_id}"

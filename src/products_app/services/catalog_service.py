@@ -1,0 +1,23 @@
+from src.products_app.exceptions import ProductNotFound
+from src.products_app.repositories.product_repository import ProductRepository
+from src.products_app.services.category_service import CategoryService
+
+
+class CatalogService:
+
+    def __init__(self, product_repository=ProductRepository, category_service=None):
+        self._product_repository = product_repository
+        self._category_service = category_service or CategoryService()
+
+    def list_products(self, filters):
+        return self._product_repository.list_visible(filters)
+
+    def get_product(self, slug):
+        product = self._product_repository.get_visible_by_slug(slug)
+        if product is None:
+            raise ProductNotFound()
+        return product
+
+    def list_category_products(self, category_slug, filters):
+        category = self._category_service.get_active_category_by_slug(category_slug)
+        return self._product_repository.list_visible({**filters, "category": category.id})

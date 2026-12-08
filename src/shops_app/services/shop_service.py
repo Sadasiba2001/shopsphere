@@ -1,7 +1,7 @@
 from django.db import IntegrityError, transaction
 from django.utils import timezone
-from django.utils.text import slugify
 
+from src.common.slugs import generate_unique_slug
 from src.shops_app.exceptions import (
     GstNumberInUse,
     InvalidShopTransition,
@@ -120,10 +120,9 @@ class ShopService:
             raise ShopFieldsLocked(locked_fields)
 
     def _generate_unique_slug(self, name):
-        base_slug = slugify(name)[:SLUG_BASE_MAX_LENGTH].strip("-") or DEFAULT_SLUG_BASE
-        candidate_slug = base_slug
-        suffix = 2
-        while self._shop_repository.slug_exists(candidate_slug):
-            candidate_slug = f"{base_slug}-{suffix}"
-            suffix += 1
-        return candidate_slug
+        return generate_unique_slug(
+            name,
+            self._shop_repository.slug_exists,
+            SLUG_BASE_MAX_LENGTH,
+            DEFAULT_SLUG_BASE,
+        )
