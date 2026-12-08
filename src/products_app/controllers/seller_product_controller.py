@@ -1,8 +1,8 @@
 from rest_framework import status
 from rest_framework.views import APIView
 
+from src.common.controller_responses import item_response, paginated_response, validated_query
 from src.common.responses import success_response
-from src.products_app.controllers.responses import item_response, paginated_response, validated_query
 from src.products_app.serializers.product_image_serializer import (
     ProductImageSerializer,
     ProductImageUploadSerializer,

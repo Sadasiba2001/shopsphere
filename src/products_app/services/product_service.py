@@ -1,6 +1,7 @@
 from django.db import IntegrityError, transaction
 
 from src.common.slugs import generate_unique_slug
+from src.inventory_app.services.inventory_initializer import InventoryInitializer
 from src.products_app.exceptions import InvalidDiscountPrice, ProductNotFound, SkuInUse
 from src.products_app.repositories.product_repository import ProductRepository
 from src.products_app.services.category_service import CategoryService
@@ -18,14 +19,22 @@ def ensure_valid_pricing(price, discount_price):
 
 class ProductService:
 
-    def __init__(self, product_repository=ProductRepository, shop_service=None, category_service=None):
+    def __init__(
+        self,
+        product_repository=ProductRepository,
+        shop_service=None,
+        category_service=None,
+        inventory_initializer=None,
+    ):
         self._product_repository = product_repository
         self._shop_service = shop_service or ShopService()
         self._category_service = category_service or CategoryService()
+        self._inventory_initializer = inventory_initializer or InventoryInitializer()
 
     def create_product(self, owner, data):
         shop = self._shop_service.get_sellable_shop(owner)
         fields = self._resolve_category(data)
+        initial_quantity = fields.pop("initial_quantity", 0)
         ensure_valid_pricing(fields["price"], fields.get("discount_price"))
         self._ensure_sku_available(shop.id, fields["sku"])
         slug = generate_unique_slug(
@@ -38,6 +47,7 @@ class ProductService:
         try:
             with transaction.atomic():
                 product = self._product_repository.create(shop=shop, slug=slug, **fields)
+                self._inventory_initializer.initialize(product.id, initial_quantity, owner)
         except IntegrityError:
             self._ensure_sku_available(shop.id, fields["sku"])
             raise

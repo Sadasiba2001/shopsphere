@@ -1,8 +1,10 @@
 from decimal import Decimal
 
+from django.core.exceptions import ObjectDoesNotExist
 from rest_framework import serializers
 
 from src.common.serializers import RejectUnknownFieldsMixin
+from src.inventory_app.models import MAX_STOCK_QUANTITY
 from src.products_app.models import Product
 from src.products_app.repositories.product_repository import ORDERINGS
 from src.products_app.serializers.category_serializer import CategorySerializer
@@ -40,6 +42,15 @@ class ProductInputSerializer(RejectUnknownFieldsMixin, serializers.Serializer):
         return attrs
 
 
+class ProductCreateSerializer(ProductInputSerializer):
+    initial_quantity = serializers.IntegerField(
+        required=False,
+        default=0,
+        min_value=0,
+        max_value=MAX_STOCK_QUANTITY,
+    )
+
+
 class ProductListQuerySerializer(serializers.Serializer):
     search = serializers.CharField(required=False, max_length=100)
     category = serializers.IntegerField(required=False, min_value=1)
@@ -47,6 +58,7 @@ class ProductListQuerySerializer(serializers.Serializer):
     min_price = serializers.DecimalField(required=False, min_value=Decimal(0), **PRICE_FIELD_OPTIONS)
     max_price = serializers.DecimalField(required=False, min_value=Decimal(0), **PRICE_FIELD_OPTIONS)
     ordering = serializers.ChoiceField(choices=sorted(ORDERINGS), required=False)
+    in_stock = serializers.BooleanField(required=False, allow_null=True, default=None)
 
     def validate(self, attrs):
         min_price, max_price = attrs.get("min_price"), attrs.get("max_price")
@@ -81,6 +93,7 @@ class ProductSerializer(serializers.ModelSerializer):
     effective_price = serializers.DecimalField(read_only=True, **PRICE_FIELD_OPTIONS)
     main_image = serializers.SerializerMethodField()
     images = ProductImageSerializer(many=True, read_only=True)
+    in_stock = serializers.SerializerMethodField()
 
     class Meta:
         model = Product
@@ -94,6 +107,7 @@ class ProductSerializer(serializers.ModelSerializer):
             "price",
             "discount_price",
             "effective_price",
+            "in_stock",
             "brand",
             "main_image",
             "images",
@@ -110,9 +124,23 @@ class ProductSerializer(serializers.ModelSerializer):
             return None
         return ProductImageSerializer(primary_image, context=self.context).data["image"]
 
+    def get_in_stock(self, product):
+        return available_quantity_of(product) > 0
+
 
 class ManagedProductSerializer(ProductSerializer):
+    available_quantity = serializers.SerializerMethodField()
 
     class Meta(ProductSerializer.Meta):
-        fields = (*ProductSerializer.Meta.fields, "is_active")
+        fields = (*ProductSerializer.Meta.fields, "is_active", "available_quantity")
         read_only_fields = fields
+
+    def get_available_quantity(self, product):
+        return available_quantity_of(product)
+
+
+def available_quantity_of(product):
+    try:
+        return product.inventory.available_quantity
+    except ObjectDoesNotExist:
+        return 0

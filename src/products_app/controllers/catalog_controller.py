@@ -2,10 +2,10 @@ from rest_framework import status
 from rest_framework.permissions import AllowAny
 from rest_framework.views import APIView
 
-from src.products_app.controllers.responses import item_response, paginated_response, validated_query
+from src.common.controller_responses import item_response, paginated_response, validated_query
 from src.products_app.serializers.product_serializer import (
     ManagedProductSerializer,
-    ProductInputSerializer,
+    ProductCreateSerializer,
     ProductListQuerySerializer,
     ProductSearchQuerySerializer,
     ProductSerializer,
@@ -30,7 +30,7 @@ class ProductCollectionController(APIView):
         return paginated_response(request, self, products, ProductSerializer, PRODUCTS_RETRIEVED_MESSAGE)
 
     def post(self, request):
-        serializer = ProductInputSerializer(data=request.data)
+        serializer = ProductCreateSerializer(data=request.data)
         serializer.is_valid(raise_exception=True)
         product = ProductService().create_product(request.user, serializer.validated_data)
         return item_response(

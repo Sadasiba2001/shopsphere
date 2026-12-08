@@ -33,6 +33,7 @@ INSTALLED_APPS = [
     'src.users_app',
     'src.shops_app',
     'src.products_app',
+    'src.inventory_app',
 ]
 
 MIDDLEWARE = [
