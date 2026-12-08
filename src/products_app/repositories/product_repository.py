@@ -68,7 +68,7 @@ class ProductRepository:
     @staticmethod
     def _base_queryset():
         return (
-            Product.objects.select_related("shop", "category")
+            Product.objects.select_related("shop", "category", "inventory")
             .prefetch_related("images")
             .annotate(effective_price=Coalesce("discount_price", "price"))
         )
@@ -101,6 +101,10 @@ class ProductRepository:
             products = products.filter(brand__iexact=filters["brand"])
         if filters.get("is_active") is not None:
             products = products.filter(is_active=filters["is_active"])
+        if filters.get("in_stock") is True:
+            products = products.filter(inventory__available_quantity__gt=0)
+        if filters.get("in_stock") is False:
+            products = products.filter(Q(inventory__isnull=True) | Q(inventory__available_quantity=0))
         if filters.get("min_price") is not None:
             products = products.filter(effective_price__gte=filters["min_price"])
         if filters.get("max_price") is not None:

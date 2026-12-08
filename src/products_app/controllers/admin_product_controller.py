@@ -1,6 +1,6 @@
 from rest_framework.views import APIView
 
-from src.products_app.controllers.responses import item_response, paginated_response, validated_query
+from src.common.controller_responses import item_response, paginated_response, validated_query
 from src.products_app.serializers.product_serializer import (
     AdminProductListQuerySerializer,
     ManagedProductSerializer,

@@ -156,6 +156,60 @@ Browse query parameters: `search` (name, descriptions, exact SKU), `category`, `
 
 Images: JPEG, PNG or WebP, up to 5 MB, max 8 per product. Type is checked by extension and file signature. The first image becomes the main image; deleting the main image promotes the oldest remaining one. Files are stored under `MEDIA_ROOT` (`media/`, git-ignored) and served by Django only when `DEBUG=True`.
 
+## Inventory management API
+
+Base path: `/api/inventory/`. Every product has exactly one inventory row, created in the same transaction as the product. `POST /api/products/` accepts an optional `initial_quantity` (0 to 1,000,000), which is recorded as a `STOCK_IN` movement with reason `Initial stock`.
+
+| Method | Endpoint | Role | Purpose |
+|---|---|---|---|
+| GET | `my/?search=&category=` | Seller | Own inventory, paginated |
+| GET | `my/low-stock/` | Seller | Own products with `available_quantity <= low_stock_threshold`, lowest first |
+| GET, PATCH | `my/{product_id}/` | Seller | View stock / set `low_stock_threshold` |
+| POST | `my/{product_id}/stock-in/` | Seller (approved shop) | `quantity` (> 0), optional `reason`, `reference` |
+| POST | `my/{product_id}/stock-out/` | Seller (approved shop) | `quantity` (> 0), `reason` required |
+| POST | `my/{product_id}/adjust/` | Seller (approved shop) | `new_quantity` (≥ 0, must differ from current), `reason` required |
+| GET | `my/{product_id}/movements/?movement_type=&date_from=&date_to=` | Seller | Movement history, newest first |
+| GET | `admin/?shop=&search=&category=` | Admin | Inventory across shops |
+| GET | `admin/low-stock/?shop=` | Admin | Low stock across shops |
+| GET | `admin/{product_id}/` | Admin | Any inventory |
+| POST | `admin/{product_id}/adjust/` | Admin | Correction with `new_quantity` and required `reason` |
+| GET | `admin/movements/?shop=&product=&movement_type=&reference=&date_from=&date_to=` | Admin | All movements |
+| GET | `admin/{product_id}/movements/` | Admin | One product's movements |
+
+Rules:
+
+- Stock never changes without a `StockMovement` row storing `movement_type`, `quantity`, `previous_quantity`, `new_quantity`, `reason`, `reference`, `performed_by` and a server timestamp. There is no API to edit or delete movements, and inventories with movements cannot be deleted (`PROTECT`).
+- Writes need an `APPROVED` shop; sellers with other shop statuses can still read. Another seller's product returns `404`.
+- Movement types: `STOCK_IN`, `STOCK_OUT`, `ADJUSTMENT`, `ORDER_DEDUCTION`, `ORDER_RESTORATION`.
+- Sellers see `performed_by_role` only; admins also see who performed each movement.
+- Customers see `in_stock` (true/false) on public products and can filter with `?in_stock=true|false`. Exact quantities and movements are never public.
+- There are no reserved quantities yet; the checkout design does not need them.
+
+### Order integration (`OrderStockService`)
+
+For the future orders module. No order model exists yet.
+
+| Method | Behaviour |
+|---|---|
+| `has_sufficient_stock(items)` | Read-only pre-check. Not a guarantee; the deduction re-checks under lock |
+| `deduct_for_order(reference, items, performed_by=None)` | All-or-nothing deduction for `{product_id: quantity}`. `InsufficientStock` lists short products. Repeating the same `reference` returns the existing movements without deducting again |
+| `restore_for_order(reference, performed_by=None)` | Returns exactly what was deducted for `reference`. Repeating it is a no-op. `OrderDeductionNotFound` if nothing was deducted |
+
+When to deduct (at order placement or after payment) and which cancellations restore stock are decisions for the orders module (open decision D10 in `docs/`). Partial cancellations are not supported yet.
+
+### Concurrency
+
+Every stock change runs in a transaction:
+
+1. Lock the inventory row with `select_for_update()` (rows sorted by product id for multi-item orders, to avoid deadlocks).
+2. Compute the new quantity and reject negatives.
+3. Write with a compare-and-set update (`WHERE available_quantity = <value read>`). If another writer changed the row, the request fails with `409` instead of overwriting it.
+4. Insert the movement row.
+
+Database constraints back this up: `available_quantity >= 0`, movement quantities must be consistent (`new = previous ± quantity`), order movements need a `reference`, and a unique constraint allows one deduction and one restoration per inventory and reference.
+
+SQLite ignores `select_for_update()` and locks the whole database for writes. The compare-and-set update and the constraints still prevent overselling, but a concurrent writer can fail with a lock or conflict error instead of waiting, so callers should retry. On PostgreSQL the row lock makes concurrent requests wait their turn, with no code change needed.
+
 ## Testing password reset locally
 
 With `DEBUG=True` and `EMAIL_BACKEND=django.core.mail.backends.console.EmailBackend`, reset emails are printed to the `runserver` console instead of being sent:

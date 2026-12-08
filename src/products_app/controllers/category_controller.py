@@ -2,8 +2,8 @@ from rest_framework import status
 from rest_framework.permissions import AllowAny
 from rest_framework.views import APIView
 
+from src.common.controller_responses import item_response, paginated_response, validated_query
 from src.common.responses import success_response
-from src.products_app.controllers.responses import item_response, paginated_response, validated_query
 from src.products_app.serializers.category_serializer import (
     AdminCategorySerializer,
     CategoryInputSerializer,

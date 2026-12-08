@@ -9,6 +9,7 @@ urlpatterns = [
     path('api/shops/', include('src.shops_app.urls')),
     path('api/products/', include('src.products_app.urls')),
     path('api/categories/', include('src.products_app.category_urls')),
+    path('api/inventory/', include('src.inventory_app.urls')),
 ]
 
 if settings.DEBUG:
