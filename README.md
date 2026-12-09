@@ -35,6 +35,7 @@ python -c "import secrets; print(secrets.token_urlsafe(50))"
 | `DB_HOST`, `DB_PORT`, `DB_NAME`, `DB_USER`, `DB_PASSWORD` | none | Supabase PostgreSQL connection, **required when `APP_ENV=PROD`** |
 | `DEBUG` | `False` | Development mode |
 | `ALLOWED_HOSTS` | empty | Comma-separated host names |
+| `CORS_ALLOWED_ORIGINS` | empty | Comma-separated frontend origins allowed to call the API from a browser, e.g. `https://shopsphere.vercel.app`. Scheme required, no trailing slash, no wildcards |
 | `JWT_SIGNING_KEY` | `SECRET_KEY` | Key used to sign JWTs |
 | `JWT_ACCESS_TOKEN_LIFETIME_MINUTES` | `15` | Access token lifetime |
 | `JWT_REFRESH_TOKEN_LIFETIME_DAYS` | `7` | Refresh token lifetime |
