@@ -33,6 +33,15 @@ class CategoryNameInUse(ConflictError):
     field = "name"
 
 
+class CategoryNamesInUse(ConflictError):
+    default_message = "Some category names already exist."
+    field = "categories"
+
+    def __init__(self, names):
+        message = f"These category names already exist: {', '.join(names)}."
+        super().__init__(message, {self.field: [message]})
+
+
 class ProductImageLimitReached(ConflictError):
     default_message = "This product already has the maximum number of images."
     field = "image"

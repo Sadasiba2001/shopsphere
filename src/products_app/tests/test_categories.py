@@ -1,3 +1,4 @@
+from django.urls import reverse
 from rest_framework import status
 
 from src.products_app.models import Category
@@ -7,7 +8,12 @@ from src.products_app.tests.helpers import (
     ProductApiTestCase,
     admin_category_url,
     create_category,
+    create_product,
 )
+from src.shops_app.models import Shop
+from src.shops_app.tests.helpers import create_seller, create_shop
+
+ADMIN_CATEGORIES_BULK_URL = reverse("categories:admin-bulk")
 
 
 class PublicCategoryTests(ProductApiTestCase):
@@ -91,6 +97,22 @@ class AdminCategoryTests(ProductApiTestCase):
         self.assertEqual(all_categories.data["data"]["count"], 2)
         self.assertEqual([c["name"] for c in inactive_only.data["data"]["results"]], ["Archived"])
 
+    def test_admin_sees_total_and_available_product_counts(self):
+        create_product(self.shop, self.category, sku="LIVE-1")
+        create_product(self.other_shop, self.category, sku="LIVE-2")
+        create_product(self.shop, self.category, sku="OFF-1", is_active=False)
+        pending_shop = create_shop(create_seller(email="pending.seller@example.com"), Shop.ApprovalStatus.PENDING)
+        create_product(pending_shop, self.category, sku="PENDING-1")
+        empty = create_category(name="Kurtas")
+        self.authenticate(self.admin)
+
+        listed = {c["name"]: c for c in self.client.get(ADMIN_CATEGORIES_URL).data["data"]["results"]}
+        detail = self.client.get(admin_category_url(self.category.id)).data["data"]["category"]
+
+        self.assertEqual((listed["Sarees"]["product_count"], listed["Sarees"]["available_product_count"]), (4, 2))
+        self.assertEqual((detail["product_count"], detail["available_product_count"]), (4, 2))
+        self.assertEqual((listed[empty.name]["product_count"], listed[empty.name]["available_product_count"]), (0, 0))
+
     def test_admin_gets_category_and_unknown_returns_404(self):
         self.authenticate(self.admin)
 
@@ -131,3 +153,83 @@ class AdminCategoryTests(ProductApiTestCase):
         response = self.client.post(CATEGORIES_URL, {"name": "Toys"}, format="json")
 
         self.assertEqual(response.status_code, status.HTTP_405_METHOD_NOT_ALLOWED)
+
+
+class AdminCategoryBulkTests(ProductApiTestCase):
+
+    def post_bulk(self, categories):
+        return self.client.post(ADMIN_CATEGORIES_BULK_URL, {"categories": categories}, format="json")
+
+    def test_admin_creates_many_categories_at_once(self):
+        self.authenticate(self.admin)
+
+        response = self.post_bulk(
+            [
+                {"name": "Home Decor", "description": "Cushions and rugs"},
+                {"name": "Toys"},
+                {"name": "Archived Stuff", "is_active": False},
+            ]
+        )
+
+        self.assertEqual(response.status_code, status.HTTP_201_CREATED)
+        data = response.data["data"]
+        self.assertEqual(data["count"], 3)
+        self.assertEqual([c["slug"] for c in data["categories"]], ["home-decor", "toys", "archived-stuff"])
+        self.assertEqual(data["categories"][0]["description"], "Cushions and rugs")
+        self.assertFalse(Category.objects.get(name="Archived Stuff").is_active)
+        self.assertTrue(Category.objects.get(name="Toys").is_active)
+
+    def test_existing_name_rejects_whole_batch(self):
+        self.authenticate(self.admin)
+
+        response = self.post_bulk([{"name": "Toys"}, {"name": "sarees"}])
+
+        self.assertEqual(response.status_code, status.HTTP_409_CONFLICT)
+        self.assertIn("Sarees", response.data["errors"]["categories"][0])
+        self.assertFalse(Category.objects.filter(name="Toys").exists())
+
+    def test_repeated_name_in_batch_is_rejected(self):
+        self.authenticate(self.admin)
+
+        response = self.post_bulk([{"name": "Toys"}, {"name": "TOYS"}])
+
+        self.assertEqual(response.status_code, status.HTTP_400_BAD_REQUEST)
+        self.assertIn("categories", response.data["errors"])
+        self.assertFalse(Category.objects.filter(name__iexact="toys").exists())
+
+    def test_invalid_item_rejects_whole_batch(self):
+        self.authenticate(self.admin)
+
+        response = self.post_bulk([{"name": "Toys"}, {"name": ""}, {"name": "Bags", "slug": "custom"}])
+
+        self.assertEqual(response.status_code, status.HTTP_400_BAD_REQUEST)
+        self.assertFalse(Category.objects.filter(name="Toys").exists())
+
+    def test_empty_and_oversized_batches_are_rejected(self):
+        self.authenticate(self.admin)
+
+        empty = self.post_bulk([])
+        oversized = self.post_bulk([{"name": f"Category {index}"} for index in range(101)])
+
+        self.assertEqual(empty.status_code, status.HTTP_400_BAD_REQUEST)
+        self.assertEqual(oversized.status_code, status.HTTP_400_BAD_REQUEST)
+        self.assertEqual(Category.objects.count(), 1)
+
+    def test_unknown_top_level_field_is_rejected(self):
+        self.authenticate(self.admin)
+
+        response = self.client.post(
+            ADMIN_CATEGORIES_BULK_URL, {"categories": [{"name": "Toys"}], "extra": 1}, format="json"
+        )
+
+        self.assertEqual(response.status_code, status.HTTP_400_BAD_REQUEST)
+        self.assertIn("extra", response.data["errors"])
+
+    def test_only_admin_can_bulk_create(self):
+        anonymous = self.post_bulk([{"name": "Toys"}])
+        self.assertEqual(anonymous.status_code, status.HTTP_401_UNAUTHORIZED)
+        for user in (self.seller, self.customer):
+            with self.subTest(user=user.email):
+                self.authenticate(user)
+                self.assertEqual(self.post_bulk([{"name": "Toys"}]).status_code, status.HTTP_403_FORBIDDEN)
+        self.assertFalse(Category.objects.filter(name="Toys").exists())

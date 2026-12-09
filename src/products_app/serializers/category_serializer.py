@@ -2,6 +2,7 @@ from rest_framework import serializers
 
 from src.common.serializers import RejectUnknownFieldsMixin
 from src.products_app.models import Category
+from src.products_app.services.category_service import CategoryService
 
 
 class CategoryInputSerializer(RejectUnknownFieldsMixin, serializers.Serializer):
@@ -13,6 +14,25 @@ class CategoryInputSerializer(RejectUnknownFieldsMixin, serializers.Serializer):
         if self.partial and not attrs:
             raise serializers.ValidationError("Provide at least one category field to update.")
         return attrs
+
+
+BULK_CATEGORY_LIMIT = 100
+
+
+class BulkCategoryInputSerializer(RejectUnknownFieldsMixin, serializers.Serializer):
+    categories = CategoryInputSerializer(many=True, allow_empty=False, max_length=BULK_CATEGORY_LIMIT)
+
+    def validate_categories(self, items):
+        seen = set()
+        duplicates = []
+        for item in items:
+            key = item["name"].lower()
+            if key in seen and item["name"] not in duplicates:
+                duplicates.append(item["name"])
+            seen.add(key)
+        if duplicates:
+            raise serializers.ValidationError(f"Each name must appear only once. Repeated: {', '.join(duplicates)}.")
+        return items
 
 
 class CategoryListQuerySerializer(serializers.Serializer):
@@ -32,3 +52,8 @@ class AdminCategorySerializer(CategorySerializer):
     class Meta(CategorySerializer.Meta):
         fields = (*CategorySerializer.Meta.fields, "is_active", "created_at", "updated_at")
         read_only_fields = fields
+
+    def to_representation(self, instance):
+        data = super().to_representation(instance)
+        data["product_count"], data["available_product_count"] = CategoryService().product_counts(instance)
+        return data

@@ -6,6 +6,7 @@ from src.common.controller_responses import item_response, paginated_response, v
 from src.common.responses import success_response
 from src.products_app.serializers.category_serializer import (
     AdminCategorySerializer,
+    BulkCategoryInputSerializer,
     CategoryInputSerializer,
     CategoryListQuerySerializer,
     CategorySerializer,
@@ -45,6 +46,23 @@ class AdminCategoryCollectionController(APIView):
             category,
             AdminCategorySerializer,
             "Category created successfully.",
+            status.HTTP_201_CREATED,
+        )
+
+
+class AdminCategoryBulkController(APIView):
+    permission_classes = [IsAdmin]
+
+    def post(self, request):
+        serializer = BulkCategoryInputSerializer(data=request.data)
+        serializer.is_valid(raise_exception=True)
+        categories = CategoryService().create_categories(serializer.validated_data["categories"])
+        return success_response(
+            f"{len(categories)} categories created successfully.",
+            {
+                "count": len(categories),
+                "categories": AdminCategorySerializer(categories, many=True, context={"request": request}).data,
+            },
             status.HTTP_201_CREATED,
         )
 

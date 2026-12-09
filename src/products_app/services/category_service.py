@@ -1,7 +1,7 @@
 from django.db import IntegrityError, transaction
 
 from src.common.slugs import generate_unique_slug
-from src.products_app.exceptions import CategoryNameInUse, CategoryNotFound, InvalidCategory
+from src.products_app.exceptions import CategoryNameInUse, CategoryNamesInUse, CategoryNotFound, InvalidCategory
 from src.products_app.repositories.category_repository import CategoryRepository
 
 SLUG_BASE_MAX_LENGTH = 100
@@ -30,7 +30,15 @@ class CategoryService:
         return category
 
     def list_categories(self, is_active=None):
-        return self._category_repository.list(is_active)
+        return self._category_repository.with_product_counts(self._category_repository.list(is_active))
+
+    def product_counts(self, category):
+        """(total, available) product counts, read from the list annotation when present."""
+        total = getattr(category, "product_count", None)
+        available = getattr(category, "available_product_count", None)
+        if total is None or available is None:
+            return self._category_repository.product_counts(category)
+        return total, available
 
     def get_category(self, category_id):
         category = self._category_repository.get_by_id(category_id)
@@ -53,6 +61,14 @@ class CategoryService:
         except IntegrityError:
             self._ensure_name_available(data["name"])
             raise
+
+    def create_categories(self, items):
+        """Create several categories at once. All-or-nothing: if any one fails, none are saved."""
+        existing_names = self._category_repository.names_in_use([item["name"] for item in items])
+        if existing_names:
+            raise CategoryNamesInUse(sorted(existing_names, key=str.lower))
+        with transaction.atomic():
+            return [self.create_category(item) for item in items]
 
     def update_category(self, category_id, changes):
         category = self.get_category(category_id)
