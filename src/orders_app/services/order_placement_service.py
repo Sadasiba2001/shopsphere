@@ -1,0 +1,94 @@
+import secrets
+
+from django.db import IntegrityError, transaction
+from django.utils import timezone
+
+from src.cart_app.services.cart_service import CartService
+from src.cart_app.services.checkout_service import CheckoutService
+from src.inventory_app.services.order_stock_service import OrderStockService
+from src.orders_app.exceptions import OrderNumberUnavailable
+from src.orders_app.models import OrderStatus
+from src.orders_app.repositories.order_repository import OrderRepository
+from src.orders_app.repositories.order_status_history_repository import OrderStatusHistoryRepository
+
+ORDER_NUMBER_ATTEMPTS = 5
+ADDRESS_SNAPSHOT_FIELDS = (
+    "full_name",
+    "phone",
+    "address_line1",
+    "address_line2",
+    "city",
+    "state",
+    "postal_code",
+    "country",
+    "address_type",
+)
+
+
+def generate_order_number():
+    return f"ORD-{timezone.now():%Y%m%d}-{secrets.token_hex(5).upper()}"
+
+
+class OrderPlacementService:
+
+    def __init__(
+        self,
+        order_repository=OrderRepository,
+        history_repository=OrderStatusHistoryRepository,
+        checkout_service=None,
+        cart_service=None,
+        stock_service=None,
+    ):
+        self._order_repository = order_repository
+        self._history_repository = history_repository
+        self._checkout_service = checkout_service or CheckoutService()
+        self._cart_service = cart_service or CartService()
+        self._stock_service = stock_service or OrderStockService()
+
+    def place_order(self, customer, address_id, customer_notes=""):
+        with transaction.atomic():
+            checkout = self._checkout_service.preview(customer, address_id)
+            order = self._create_order(customer, checkout, customer_notes)
+            items = self._order_repository.create_items(order, [self._item_fields(line) for line in checkout.summary.lines])
+            self._history_repository.record(order, OrderStatus.PENDING, customer)
+            for item in sorted(items, key=lambda order_item: order_item.product_id):
+                self._stock_service.deduct_for_order(item.stock_reference, {item.product_id: item.quantity}, customer)
+            self._cart_service.clear(customer)
+        return self._order_repository.get_for_customer(order.id, customer.id)
+
+    def _create_order(self, customer, checkout, customer_notes):
+        summary = checkout.summary
+        fields = {
+            "customer": customer,
+            "status": OrderStatus.PENDING,
+            "subtotal": summary.subtotal,
+            "discount_amount": summary.discount_total,
+            "total_amount": summary.total,
+            "delivery_address": {field: getattr(checkout.address, field) for field in ADDRESS_SNAPSHOT_FIELDS},
+            "customer_notes": customer_notes,
+        }
+        for _ in range(ORDER_NUMBER_ATTEMPTS):
+            try:
+                with transaction.atomic():
+                    return self._order_repository.create_order(order_number=generate_order_number(), **fields)
+            except IntegrityError:
+                continue
+        raise OrderNumberUnavailable()
+
+    @staticmethod
+    def _item_fields(line):
+        product = line.product
+        primary_image = next((image for image in product.images.all() if image.is_primary), None)
+        return {
+            "product": product,
+            "shop": product.shop,
+            "shop_name": product.shop.name,
+            "product_name": product.name,
+            "product_sku": product.sku,
+            "product_image": primary_image.image.name if primary_image else "",
+            "unit_price": line.original_unit_price,
+            "quantity": line.quantity,
+            "discount_amount": line.discount,
+            "item_total": line.item_total,
+            "status": OrderStatus.PENDING,
+        }
