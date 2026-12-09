@@ -1,5 +1,7 @@
+from django.db import transaction
 from django.utils import timezone
 
+from src.notifications_app.services.email_notifications import EmailNotifications
 from src.shops_app.exceptions import InvalidShopTransition, ShopNotFound
 from src.shops_app.repositories.shop_repository import ShopRepository
 from src.shops_app.services.shop_status_policy import APPROVE, REACTIVATE, REJECT, SUSPEND
@@ -7,8 +9,9 @@ from src.shops_app.services.shop_status_policy import APPROVE, REACTIVATE, REJEC
 
 class ShopApprovalService:
 
-    def __init__(self, shop_repository=ShopRepository):
+    def __init__(self, shop_repository=ShopRepository, notifications=None):
         self._shop_repository = shop_repository
+        self._notifications = notifications or EmailNotifications()
 
     def list_shops(self, approval_status=None):
         return self._shop_repository.list(approval_status)
@@ -20,10 +23,14 @@ class ShopApprovalService:
         return shop
 
     def approve(self, shop_id, admin):
-        return self._apply(shop_id, APPROVE, admin, rejection_reason="")
+        shop = self._apply(shop_id, APPROVE, admin, rejection_reason="")
+        self._notify_after_commit(self._notifications.send_shop_approved, shop)
+        return shop
 
     def reject(self, shop_id, admin, reason):
-        return self._apply(shop_id, REJECT, admin, rejection_reason=reason)
+        shop = self._apply(shop_id, REJECT, admin, rejection_reason=reason)
+        self._notify_after_commit(self._notifications.send_shop_rejected, shop)
+        return shop
 
     def suspend(self, shop_id, admin, reason):
         return self._apply(shop_id, SUSPEND, admin, suspension_reason=reason, suspended_at=timezone.now())
@@ -46,3 +53,7 @@ class ShopApprovalService:
         if not moved:
             raise InvalidShopTransition(transition.action, shop.approval_status)
         return self.get_shop(shop_id)
+
+    @staticmethod
+    def _notify_after_commit(send, shop):
+        transaction.on_commit(lambda: send(shop), robust=True)

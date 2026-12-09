@@ -1,28 +1,23 @@
-import logging
-from smtplib import SMTPException
 from urllib.parse import urlencode
 
 from django.conf import settings
 from django.contrib.auth.tokens import default_token_generator
 from django.core.exceptions import ValidationError
-from django.core.mail import send_mail
 from django.utils.encoding import force_bytes, force_str
 from django.utils.http import urlsafe_base64_decode, urlsafe_base64_encode
 
+from src.notifications_app.services.email_notifications import EmailNotifications
 from src.users_app.exceptions import InvalidPasswordResetLink, WeakPassword
 from src.users_app.password_policy import collect_password_errors
 from src.users_app.repositories.user_repository import UserRepository
 
-logger = logging.getLogger(__name__)
-
-RESET_EMAIL_SUBJECT = "Reset your ShopSphere password"
-
 
 class PasswordResetService:
 
-    def __init__(self, user_repository=UserRepository, token_generator=default_token_generator):
+    def __init__(self, user_repository=UserRepository, token_generator=default_token_generator, notifications=None):
         self._user_repository = user_repository
         self._token_generator = token_generator
+        self._notifications = notifications or EmailNotifications()
 
     def request_reset(self, email):
         user = self._user_repository.get_active_by_email(email)
@@ -54,15 +49,4 @@ class PasswordResetService:
             "token": self._token_generator.make_token(user),
         })
         reset_link = f"{settings.PASSWORD_RESET_FRONTEND_URL}?{query}"
-        valid_minutes = settings.PASSWORD_RESET_TIMEOUT // 60
-        message = (
-            f"Hello {user.first_name},\n\n"
-            f"Use the link below to reset your ShopSphere password. "
-            f"It expires in {valid_minutes} minutes.\n\n"
-            f"{reset_link}\n\n"
-            f"If you did not request a password reset, you can ignore this email."
-        )
-        try:
-            send_mail(RESET_EMAIL_SUBJECT, message, settings.DEFAULT_FROM_EMAIL, [user.email])
-        except (SMTPException, OSError):
-            logger.exception("Password reset email could not be sent for user id %s.", user.pk)
+        self._notifications.send_password_reset(user, reset_link, settings.PASSWORD_RESET_TIMEOUT // 60)
