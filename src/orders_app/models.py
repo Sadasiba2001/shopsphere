@@ -18,13 +18,26 @@ class OrderStatus(models.TextChoices):
     CANCELLED = "CANCELLED", "Cancelled"
 
 
+class OrderPaymentStatus(models.TextChoices):
+    UNPAID = "UNPAID", "Unpaid"
+    PAID = "PAID", "Paid"
+    PARTIALLY_REFUNDED = "PARTIALLY_REFUNDED", "Partially refunded"
+    REFUNDED = "REFUNDED", "Refunded"
+
+
 class Order(models.Model):
 
     Status = OrderStatus
+    PaymentStatus = OrderPaymentStatus
 
     order_number = models.CharField(max_length=32, unique=True, editable=False)
     customer = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.PROTECT, related_name="orders")
     status = models.CharField(max_length=10, choices=OrderStatus.choices, default=OrderStatus.PENDING)
+    payment_status = models.CharField(
+        max_length=20,
+        choices=OrderPaymentStatus.choices,
+        default=OrderPaymentStatus.UNPAID,
+    )
     subtotal = models.DecimalField(**MONEY_OPTIONS)
     discount_amount = models.DecimalField(default=0, **MONEY_OPTIONS)
     delivery_charge = models.DecimalField(default=0, **MONEY_OPTIONS)
@@ -38,6 +51,10 @@ class Order(models.Model):
         ordering = ["-created_at", "-id"]
         constraints = [
             models.CheckConstraint(condition=Q(status__in=OrderStatus.values), name="order_status_valid"),
+            models.CheckConstraint(
+                condition=Q(payment_status__in=OrderPaymentStatus.values),
+                name="order_payment_status_valid",
+            ),
             models.CheckConstraint(
                 condition=Q(subtotal__gte=0)
                 & Q(discount_amount__gte=0)

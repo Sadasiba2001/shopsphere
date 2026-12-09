@@ -105,6 +105,7 @@ class OrderSerializer(serializers.ModelSerializer):
             "id",
             "order_number",
             "status",
+            "payment_status",
             "item_count",
             "subtotal",
             "discount_amount",
