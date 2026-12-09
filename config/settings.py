@@ -4,10 +4,13 @@ from pathlib import Path
 from dotenv import load_dotenv
 
 from config import env
+from configure import env_config
 
 BASE_DIR = Path(__file__).resolve().parent.parent
 
 load_dotenv(BASE_DIR / ".env")
+
+APP_ENV = env_config.get_app_environment()
 
 SECRET_KEY = env.get_required_str("SECRET_KEY")
 
@@ -36,6 +39,7 @@ INSTALLED_APPS = [
     'src.inventory_app',
     'src.customers_app',
     'src.cart_app',
+    'src.notifications_app',
 ]
 
 MIDDLEWARE = [
@@ -132,13 +136,15 @@ email_backend = env.get_str(
     console_email_backend if DEBUG else smtp_email_backend,
 )
 
+email_timeout = env.get_int("EMAIL_TIMEOUT", 10)
+
 smtp_mailer_options = {
     "host": env.get_str("EMAIL_HOST", "localhost"),
     "port": env.get_int("EMAIL_PORT", 587),
     "username": env.get_str("EMAIL_HOST_USER", ""),
     "password": env.get_str("EMAIL_HOST_PASSWORD", ""),
     "use_tls": env.get_bool("EMAIL_USE_TLS", default=True),
-    "timeout": env.get_int("EMAIL_TIMEOUT", 10),
+    "timeout": email_timeout,
 }
 
 MAILERS = {
@@ -149,6 +155,12 @@ MAILERS = {
 }
 
 DEFAULT_FROM_EMAIL = env.get_str("DEFAULT_FROM_EMAIL", "no-reply@shopsphere.local")
+
+RESEND_API_KEY = env.get_str("RESEND_API_KEY", "")
+
+RESEND_TIMEOUT = email_timeout
+
+FRONTEND_BASE_URL = env.get_str("FRONTEND_BASE_URL", "http://localhost:3000").rstrip("/")
 
 
 AUTH_USER_MODEL = "users_app.User"

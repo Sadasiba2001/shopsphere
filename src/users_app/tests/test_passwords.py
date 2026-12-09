@@ -6,6 +6,7 @@ from urllib.parse import parse_qs, urlparse
 from django.conf import settings
 from django.contrib.auth.tokens import PasswordResetTokenGenerator, default_token_generator
 from django.core import mail
+from django.test import override_settings
 from django.urls import reverse
 from django.utils.encoding import force_bytes
 from django.utils.http import urlsafe_base64_encode
@@ -92,6 +93,7 @@ class ChangePasswordTests(ApiTestCase):
         self.assertEqual(response.status_code, status.HTTP_401_UNAUTHORIZED)
 
 
+@override_settings(APP_ENV="DEV")
 class ForgotPasswordTests(ApiTestCase):
 
     def setUp(self):
@@ -145,9 +147,9 @@ class ForgotPasswordTests(ApiTestCase):
 
     def test_mail_failure_keeps_response_identical(self):
         with mock.patch(
-            "src.users_app.services.password_reset_service.send_mail",
+            "src.notifications_app.services.email_senders.EmailMultiAlternatives.send",
             side_effect=ConnectionRefusedError,
-        ), self.assertLogs("src.users_app.services.password_reset_service", level="ERROR"):
+        ), self.assertLogs("src.notifications_app.services.email_service", level="ERROR"):
             response = self.client.post(FORGOT_PASSWORD_URL, {"email": "kiran@example.com"}, format="json")
 
         self.assertEqual(response.status_code, status.HTTP_200_OK)

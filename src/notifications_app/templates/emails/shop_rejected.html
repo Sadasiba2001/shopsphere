@@ -1,0 +1,15 @@
+{% extends "emails/base_email.html" %}
+{% block content %}
+<p style="margin:0 0 16px;">Your shop <strong>{{ shop_name }}</strong> was reviewed and could not be approved yet.</p>
+{% if rejection_reason %}
+<table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="margin:0 0 16px;">
+<tr>
+<td style="padding:12px 16px;background-color:#fef2f2;border-left:4px solid #dc2626;font-size:14px;line-height:22px;">
+<strong>Reason:</strong><br>{{ rejection_reason|linebreaksbr }}
+</td>
+</tr>
+</table>
+{% endif %}
+<p style="margin:0 0 16px;">Please update your shop details and resubmit it for review.</p>
+{% endblock %}
+{% block action %}{% include "emails/action_button.html" with action_url=frontend_url action_label="Update my shop" %}{% endblock %}
