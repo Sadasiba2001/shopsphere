@@ -1,8 +1,9 @@
 from rest_framework import serializers
 
 from src.common.serializers import RejectUnknownFieldsMixin
+from src.common.storage.image_validation import validate_image_file
+from src.common.storage.media_files import resolve_image_url
 from src.products_app.models import ProductImage
-from src.products_app.validators import validate_image_file
 
 
 class ProductImageUploadSerializer(RejectUnknownFieldsMixin, serializers.Serializer):
@@ -12,8 +13,12 @@ class ProductImageUploadSerializer(RejectUnknownFieldsMixin, serializers.Seriali
 
 
 class ProductImageSerializer(serializers.ModelSerializer):
+    image = serializers.SerializerMethodField()
 
     class Meta:
         model = ProductImage
         fields = ("id", "image", "alt_text", "is_primary", "created_at")
         read_only_fields = fields
+
+    def get_image(self, product_image):
+        return resolve_image_url(product_image.image, self.context.get("request"))
