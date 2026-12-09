@@ -2,7 +2,7 @@
 
 Multi-vendor e-commerce backend built with Django and Django REST Framework.
 
-Request flow: `urls.py → controllers/ → serializers/ → services/ → repositories/ → Django ORM → SQLite`
+Request flow: `urls.py → controllers/ → serializers/ → services/ → repositories/ → Django ORM → SQLite (DEV) / PostgreSQL (PROD)`
 
 ## Setup
 
@@ -31,6 +31,8 @@ python -c "import secrets; print(secrets.token_urlsafe(50))"
 | Variable | Default | Purpose |
 |---|---|---|
 | `SECRET_KEY` | **required** | Django secret key |
+| `APP_ENV` | `DEV` | `DEV` or `PROD` (case-insensitive). Selects the database and the email provider, see [Environments](#environments) |
+| `DB_HOST`, `DB_PORT`, `DB_NAME`, `DB_USER`, `DB_PASSWORD` | none | Supabase PostgreSQL connection, **required when `APP_ENV=PROD`** |
 | `DEBUG` | `False` | Development mode |
 | `ALLOWED_HOSTS` | empty | Comma-separated host names |
 | `JWT_SIGNING_KEY` | `SECRET_KEY` | Key used to sign JWTs |
@@ -46,6 +48,63 @@ python -c "import secrets; print(secrets.token_urlsafe(50))"
 | `DEFAULT_FROM_EMAIL` | `no-reply@shopsphere.local` | Sender address |
 
 Email is configured through Django 6.1 `MAILERS`; do not add `EMAIL_*` Django settings directly to `settings.py`.
+
+## Environments
+
+`APP_ENV` is the single switch between development and production. It controls both the database and how email is sent.
+
+| `APP_ENV` | Database | Email |
+|---|---|---|
+| `DEV` (default, also when unset) | SQLite file `db.sqlite3` in the project root | Django mail (`EMAIL_BACKEND`) |
+| `PROD` | Supabase PostgreSQL from the `DB_*` variables, over SSL | Resend (`RESEND_API_KEY`) |
+
+Any other value stops the app at startup with a clear error.
+
+### DEV mode
+
+Nothing extra is needed. Leave `APP_ENV` unset or set `APP_ENV=DEV`; the existing local `db.sqlite3` and its data are used and no database credentials are read.
+
+### PROD mode with Supabase
+
+1. In Supabase, open **Connect** and copy the **Session pooler** connection details. Use the session pooler, not the direct connection: the direct host is IPv6-only and hosts such as Render cannot reach it.
+2. Set these variables (in `.env` locally, or in the hosting dashboard):
+
+   ```env
+   APP_ENV=PROD
+   DB_HOST=aws-0-<region>.pooler.supabase.com
+   DB_PORT=5432
+   DB_NAME=postgres
+   DB_USER=postgres.<project-ref>
+   DB_PASSWORD=<database password>
+   ```
+
+3. Run the migrations against Supabase (see below).
+
+The connection always uses `sslmode=require`. If any `DB_*` variable is missing while `APP_ENV=PROD`, the app refuses to start and names the missing variables; it never falls back to SQLite. Variable values, including the password, are never printed.
+
+The variables are prefixed with `DB_` on purpose: `PORT` is set by hosting platforms such as Render for the web server, and `USER`/`HOST` are set by the operating system on Linux and macOS.
+
+### Running migrations
+
+`migrate` always targets the database selected by `APP_ENV`. Migrations are never run automatically when the app starts.
+
+```bash
+python manage.py showmigrations   # see what is pending on the selected database
+python manage.py migrate          # apply them
+```
+
+### Switching environments safely
+
+- Check which database is selected before running `migrate` or any data command:
+
+  ```bash
+  python manage.py shell -c "from django.db import connection; print(connection.vendor)"
+  ```
+
+  It prints `sqlite` in DEV and `postgresql` in PROD, without connecting to the database.
+- Keep `APP_ENV=DEV` in your local `.env` and only set `APP_ENV=PROD` on the production host. Switching locally to PROD points every command, including `migrate` and `createsuperuser`, at the live Supabase database.
+- Switching does not copy data: SQLite and Supabase are separate databases.
+- Run the test suite with `APP_ENV=DEV`.
 
 ## User management API
 
@@ -226,4 +285,4 @@ The token never appears in API responses. In production set `DEBUG=False` and co
 python manage.py test
 ```
 
-Tests use an in-memory database and Django's in-memory email backend; no email is sent. `SECRET_KEY` must be set in the environment or `.env`.
+Tests use an in-memory database and Django's in-memory email backend; no email is sent. `SECRET_KEY` must be set in the environment or `.env`. Run them with `APP_ENV=DEV` (the default): with `APP_ENV=PROD` Django would try to create a test database on Supabase.
