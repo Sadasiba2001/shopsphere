@@ -1,0 +1,185 @@
+from django.core.files.storage import default_storage
+from rest_framework import serializers
+
+from src.cart_app.services.cart_pricing import ZERO, money
+from src.common.serializers import RejectUnknownFieldsMixin
+from src.orders_app.models import Order, OrderItem, OrderStatus, OrderStatusHistory
+from src.orders_app.services.order_status_policy import derive_order_status
+
+MONEY_FIELD_OPTIONS = {"max_digits": 14, "decimal_places": 2, "read_only": True}
+
+
+class PlaceOrderSerializer(RejectUnknownFieldsMixin, serializers.Serializer):
+    address_id = serializers.IntegerField(min_value=1)
+    customer_notes = serializers.CharField(max_length=500, required=False, allow_blank=True, default="")
+
+
+class CancelOrderSerializer(RejectUnknownFieldsMixin, serializers.Serializer):
+    reason = serializers.CharField(max_length=255, required=False, allow_blank=True, default="")
+
+
+class OrderListQuerySerializer(serializers.Serializer):
+    status = serializers.ChoiceField(choices=OrderStatus.choices, required=False)
+
+
+class AdminOrderListQuerySerializer(OrderListQuerySerializer):
+    search = serializers.CharField(max_length=32, required=False, allow_blank=True)
+    customer = serializers.IntegerField(min_value=1, required=False)
+    shop = serializers.IntegerField(min_value=1, required=False)
+
+
+class OrderItemSerializer(serializers.ModelSerializer):
+    product_id = serializers.IntegerField(read_only=True)
+    shop = serializers.SerializerMethodField()
+    product_image = serializers.SerializerMethodField()
+    unit_price = serializers.DecimalField(**MONEY_FIELD_OPTIONS)
+    discount_amount = serializers.DecimalField(**MONEY_FIELD_OPTIONS)
+    item_total = serializers.DecimalField(**MONEY_FIELD_OPTIONS)
+
+    class Meta:
+        model = OrderItem
+        fields = (
+            "id",
+            "product_id",
+            "shop",
+            "product_name",
+            "product_sku",
+            "product_image",
+            "unit_price",
+            "quantity",
+            "discount_amount",
+            "item_total",
+            "status",
+        )
+        read_only_fields = fields
+
+    def get_shop(self, item):
+        return {"id": item.shop_id, "name": item.shop_name}
+
+    def get_product_image(self, item):
+        if not item.product_image:
+            return None
+        url = default_storage.url(item.product_image)
+        request = self.context.get("request")
+        return request.build_absolute_uri(url) if request else url
+
+
+class OrderStatusHistorySerializer(serializers.ModelSerializer):
+    order_item_id = serializers.IntegerField(read_only=True, allow_null=True)
+    product_name = serializers.SerializerMethodField()
+
+    class Meta:
+        model = OrderStatusHistory
+        fields = ("id", "order_item_id", "product_name", "previous_status", "new_status", "reason", "created_at")
+        read_only_fields = fields
+
+    def get_product_name(self, entry):
+        return entry.order_item.product_name if entry.order_item else None
+
+
+class AdminOrderStatusHistorySerializer(OrderStatusHistorySerializer):
+    changed_by = serializers.SerializerMethodField()
+
+    class Meta(OrderStatusHistorySerializer.Meta):
+        fields = (*OrderStatusHistorySerializer.Meta.fields, "changed_by")
+        read_only_fields = fields
+
+    def get_changed_by(self, entry):
+        user = entry.changed_by
+        if user is None:
+            return None
+        return {"id": user.id, "email": user.email, "role": user.role}
+
+
+class OrderSerializer(serializers.ModelSerializer):
+    shops = serializers.SerializerMethodField()
+    item_count = serializers.SerializerMethodField()
+    subtotal = serializers.DecimalField(**MONEY_FIELD_OPTIONS)
+    discount_amount = serializers.DecimalField(**MONEY_FIELD_OPTIONS)
+    delivery_charge = serializers.DecimalField(**MONEY_FIELD_OPTIONS)
+    total_amount = serializers.DecimalField(**MONEY_FIELD_OPTIONS)
+
+    class Meta:
+        model = Order
+        fields = (
+            "id",
+            "order_number",
+            "status",
+            "item_count",
+            "subtotal",
+            "discount_amount",
+            "delivery_charge",
+            "total_amount",
+            "delivery_address",
+            "customer_notes",
+            "shops",
+            "created_at",
+            "updated_at",
+        )
+        read_only_fields = fields
+
+    def get_item_count(self, order):
+        return sum(item.quantity for item in order.visible_items if item.status != OrderStatus.CANCELLED)
+
+    def get_shops(self, order):
+        groups = {}
+        for item in order.visible_items:
+            group = groups.setdefault(item.shop_id, {"id": item.shop_id, "name": item.shop_name, "items": []})
+            group["items"].append(OrderItemSerializer(item, context=self.context).data)
+        return list(groups.values())
+
+
+class OrderTrackingSerializer(serializers.ModelSerializer):
+    items = OrderItemSerializer(source="visible_items", many=True, read_only=True)
+    history = OrderStatusHistorySerializer(many=True, read_only=True)
+
+    class Meta:
+        model = Order
+        fields = ("id", "order_number", "status", "items", "history", "created_at", "updated_at")
+        read_only_fields = fields
+
+
+class SellerOrderSerializer(serializers.ModelSerializer):
+    status = serializers.SerializerMethodField()
+    items = OrderItemSerializer(source="visible_items", many=True, read_only=True)
+    items_total = serializers.SerializerMethodField()
+
+    class Meta:
+        model = Order
+        fields = (
+            "id",
+            "order_number",
+            "status",
+            "items",
+            "items_total",
+            "delivery_address",
+            "customer_notes",
+            "created_at",
+            "updated_at",
+        )
+        read_only_fields = fields
+
+    def get_status(self, order):
+        return derive_order_status([item.status for item in order.visible_items])
+
+    def get_items_total(self, order):
+        active_totals = (item.item_total for item in order.visible_items if item.status != OrderStatus.CANCELLED)
+        return str(money(sum(active_totals, ZERO)))
+
+
+class AdminOrderSerializer(OrderSerializer):
+    customer = serializers.SerializerMethodField()
+    history = AdminOrderStatusHistorySerializer(many=True, read_only=True)
+
+    class Meta(OrderSerializer.Meta):
+        fields = (*OrderSerializer.Meta.fields, "customer", "history")
+        read_only_fields = fields
+
+    def get_customer(self, order):
+        customer = order.customer
+        return {
+            "id": customer.id,
+            "email": customer.email,
+            "first_name": customer.first_name,
+            "last_name": customer.last_name,
+        }

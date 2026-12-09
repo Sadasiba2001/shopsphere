@@ -12,7 +12,9 @@ urlpatterns = [
     path('api/categories/', include('src.products_app.category_urls')),
     path('api/inventory/', include('src.inventory_app.urls')),
     path('api/customer/addresses/', include('src.customers_app.urls')),
+    path('api/customer/orders/', include('src.orders_app.customer_urls')),
     path('api/customer/', include('src.cart_app.urls')),
+    path('api/orders/', include('src.orders_app.urls')),
 ]
 
 if settings.DEBUG:
