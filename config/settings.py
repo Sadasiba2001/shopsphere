@@ -5,6 +5,7 @@ from dotenv import load_dotenv
 
 from config import env
 from configure import env_config
+from configure.env_config import AppEnvironment
 
 BASE_DIR = Path(__file__).resolve().parent.parent
 
@@ -42,6 +43,7 @@ INSTALLED_APPS = [
     'src.cart_app',
     'src.notifications_app',
     'src.orders_app',
+    'src.payments_app',
 ]
 
 MIDDLEWARE = [
@@ -122,6 +124,11 @@ MEDIA_ROOT = BASE_DIR / 'media'
 
 FILE_UPLOAD_PERMISSIONS = 0o644
 
+CLOUDINARY_CLOUD_NAME = env.get_str("CLOUD_NAME", "")
+CLOUDINARY_API_KEY = env.get_str("API_KEY", "")
+CLOUDINARY_API_SECRET = env.get_str("API_SECRET", "")
+CLOUDINARY_TIMEOUT = env.get_int("CLOUDINARY_TIMEOUT", 30)
+
 
 # Email
 # https://docs.djangoproject.com/en/6.1/topics/email/#topic-email-configuration
@@ -159,6 +166,13 @@ RESEND_API_KEY = env.get_str("RESEND_API_KEY", "")
 RESEND_TIMEOUT = email_timeout
 
 FRONTEND_BASE_URL = env.get_str("FRONTEND_BASE_URL", "http://localhost:3000").rstrip("/")
+
+
+RAZORPAY_TEST_MODE_ENABLED = APP_ENV == AppEnvironment.DEV
+RAZORPAY_KEY_ID = env.get_str("RAZORPAY_TEST_API_KEY", "")
+RAZORPAY_KEY_SECRET = env.get_str("RAZORPAY_TEST_API_SECRET", "")
+RAZORPAY_WEBHOOK_SECRET = env.get_str("RAZORPAY_WEBHOOK_SECRET", "")
+RAZORPAY_TIMEOUT = env.get_int("RAZORPAY_TIMEOUT", 15)
 
 
 AUTH_USER_MODEL = "users_app.User"

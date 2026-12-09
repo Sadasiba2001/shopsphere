@@ -10,6 +10,12 @@ def validated_query(serializer_class, request):
     return serializer.validated_data
 
 
+def validated_body(serializer_class, request):
+    serializer = serializer_class(data=request.data)
+    serializer.is_valid(raise_exception=True)
+    return serializer.validated_data
+
+
 def paginated_response(request, view, queryset, serializer_class, message):
     paginator = StandardPagination()
     page = paginator.paginate_queryset(queryset, request, view=view)
