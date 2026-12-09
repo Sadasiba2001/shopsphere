@@ -124,6 +124,11 @@ MEDIA_ROOT = BASE_DIR / 'media'
 
 FILE_UPLOAD_PERMISSIONS = 0o644
 
+CLOUDINARY_CLOUD_NAME = env.get_str("CLOUD_NAME", "")
+CLOUDINARY_API_KEY = env.get_str("API_KEY", "")
+CLOUDINARY_API_SECRET = env.get_str("API_SECRET", "")
+CLOUDINARY_TIMEOUT = env.get_int("CLOUDINARY_TIMEOUT", 30)
+
 
 # Email
 # https://docs.djangoproject.com/en/6.1/topics/email/#topic-email-configuration

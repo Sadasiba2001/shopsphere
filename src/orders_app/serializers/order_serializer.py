@@ -1,8 +1,8 @@
-from django.core.files.storage import default_storage
 from rest_framework import serializers
 
 from src.cart_app.services.cart_pricing import ZERO, money
 from src.common.serializers import RejectUnknownFieldsMixin
+from src.common.storage.media_files import resolve_image_url
 from src.orders_app.models import Order, OrderItem, OrderStatus, OrderStatusHistory
 from src.orders_app.services.order_status_policy import derive_order_status
 
@@ -57,11 +57,7 @@ class OrderItemSerializer(serializers.ModelSerializer):
         return {"id": item.shop_id, "name": item.shop_name}
 
     def get_product_image(self, item):
-        if not item.product_image:
-            return None
-        url = default_storage.url(item.product_image)
-        request = self.context.get("request")
-        return request.build_absolute_uri(url) if request else url
+        return resolve_image_url(item.product_image, self.context.get("request"))
 
 
 class OrderStatusHistorySerializer(serializers.ModelSerializer):

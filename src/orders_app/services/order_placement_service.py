@@ -85,7 +85,7 @@ class OrderPlacementService:
             "shop_name": product.shop.name,
             "product_name": product.name,
             "product_sku": product.sku,
-            "product_image": primary_image.image.name if primary_image else "",
+            "product_image": primary_image.image if primary_image else "",
             "unit_price": line.original_unit_price,
             "quantity": line.quantity,
             "discount_amount": line.discount,
