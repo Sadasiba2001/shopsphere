@@ -1,12 +1,22 @@
+from datetime import timedelta
 from pathlib import Path
+
+from dotenv import load_dotenv
+
+from config import env
+from configure import env_config
 
 BASE_DIR = Path(__file__).resolve().parent.parent
 
-SECRET_KEY = 'django-insecure-4geb&ol8*vmn19m)=vz(3d+mefvt0l@8keu-e1z7)bon^78e65'
+load_dotenv(BASE_DIR / ".env")
 
-DEBUG = True
+APP_ENV = env_config.get_app_environment()
 
-ALLOWED_HOSTS = []
+SECRET_KEY = env.get_required_str("SECRET_KEY")
+
+DEBUG = env.get_bool("DEBUG", default=False)
+
+ALLOWED_HOSTS = env.get_list("ALLOWED_HOSTS")
 
 
 # Application definition
@@ -24,6 +34,13 @@ INSTALLED_APPS = [
     
     # APPS
     'src.users_app',
+    'src.shops_app',
+    'src.products_app',
+    'src.inventory_app',
+    'src.customers_app',
+    'src.cart_app',
+    'src.notifications_app',
+    'src.orders_app',
 ]
 
 MIDDLEWARE = [
@@ -103,15 +120,87 @@ USE_TZ = True
 
 STATIC_URL = 'static/'
 
+MEDIA_URL = 'media/'
+MEDIA_ROOT = BASE_DIR / 'media'
+
+FILE_UPLOAD_PERMISSIONS = 0o644
+
 
 # Email
 # https://docs.djangoproject.com/en/6.1/topics/email/#topic-email-configuration
 
+smtp_email_backend = "django.core.mail.backends.smtp.EmailBackend"
+console_email_backend = "django.core.mail.backends.console.EmailBackend"
+
+email_backend = env.get_str(
+    "EMAIL_BACKEND",
+    console_email_backend if DEBUG else smtp_email_backend,
+)
+
+email_timeout = env.get_int("EMAIL_TIMEOUT", 10)
+
+smtp_mailer_options = {
+    "host": env.get_str("EMAIL_HOST", "localhost"),
+    "port": env.get_int("EMAIL_PORT", 587),
+    "username": env.get_str("EMAIL_HOST_USER", ""),
+    "password": env.get_str("EMAIL_HOST_PASSWORD", ""),
+    "use_tls": env.get_bool("EMAIL_USE_TLS", default=True),
+    "timeout": email_timeout,
+}
+
 MAILERS = {
-    'default': {
-        'BACKEND': 'django.core.mail.backends.console.EmailBackend',
+    "default": {
+        "BACKEND": email_backend,
+        "OPTIONS": smtp_mailer_options if email_backend == smtp_email_backend else {},
     },
 }
 
+DEFAULT_FROM_EMAIL = env.get_str("DEFAULT_FROM_EMAIL", "no-reply@shopsphere.local")
+
+RESEND_API_KEY = env.get_str("RESEND_API_KEY", "")
+
+RESEND_TIMEOUT = email_timeout
+
+FRONTEND_BASE_URL = env.get_str("FRONTEND_BASE_URL", "http://localhost:3000").rstrip("/")
+
 
 AUTH_USER_MODEL = "users_app.User"
+
+PASSWORD_RESET_TIMEOUT = env.get_int("PASSWORD_RESET_TIMEOUT", 3600)
+
+PASSWORD_RESET_FRONTEND_URL = env.get_str(
+    "PASSWORD_RESET_FRONTEND_URL",
+    "http://localhost:3000/reset-password",
+)
+
+
+REST_FRAMEWORK = {
+    "DEFAULT_AUTHENTICATION_CLASSES": [
+        "rest_framework_simplejwt.authentication.JWTAuthentication",
+    ],
+    "DEFAULT_PERMISSION_CLASSES": [
+        "rest_framework.permissions.IsAuthenticated",
+    ],
+    "DEFAULT_THROTTLE_CLASSES": [
+        "rest_framework.throttling.ScopedRateThrottle",
+    ],
+    "DEFAULT_THROTTLE_RATES": {
+        "login": env.get_str("THROTTLE_RATE_LOGIN", "10/minute"),
+        "registration": env.get_str("THROTTLE_RATE_REGISTRATION", "20/hour"),
+        "password_reset": env.get_str("THROTTLE_RATE_PASSWORD_RESET", "5/hour"),
+    },
+    "EXCEPTION_HANDLER": "src.common.exception_handler.api_exception_handler",
+}
+
+
+SIMPLE_JWT = {
+    "ACCESS_TOKEN_LIFETIME": timedelta(
+        minutes=env.get_int("JWT_ACCESS_TOKEN_LIFETIME_MINUTES", 15),
+    ),
+    "REFRESH_TOKEN_LIFETIME": timedelta(
+        days=env.get_int("JWT_REFRESH_TOKEN_LIFETIME_DAYS", 7),
+    ),
+    "SIGNING_KEY": env.get_str("JWT_SIGNING_KEY", SECRET_KEY),
+    "AUTH_HEADER_TYPES": ("Bearer",),
+    "CHECK_REVOKE_TOKEN": True,
+}

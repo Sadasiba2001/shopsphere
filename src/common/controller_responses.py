@@ -1,0 +1,25 @@
+from rest_framework import status
+
+from src.common.pagination import StandardPagination
+from src.common.responses import success_response
+
+
+def validated_query(serializer_class, request):
+    serializer = serializer_class(data=request.query_params)
+    serializer.is_valid(raise_exception=True)
+    return serializer.validated_data
+
+
+def paginated_response(request, view, queryset, serializer_class, message):
+    paginator = StandardPagination()
+    page = paginator.paginate_queryset(queryset, request, view=view)
+    results = serializer_class(page, many=True, context={"request": request}).data
+    return paginator.paginated_success_response(message, results)
+
+
+def item_response(request, key, item, serializer_class, message, status_code=status.HTTP_200_OK):
+    return success_response(
+        message,
+        {key: serializer_class(item, context={"request": request}).data},
+        status_code,
+    )

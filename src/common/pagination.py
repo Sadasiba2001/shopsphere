@@ -1,0 +1,20 @@
+from rest_framework.pagination import PageNumberPagination
+
+from src.common.responses import success_response
+
+
+class StandardPagination(PageNumberPagination):
+    page_size = 20
+    page_size_query_param = "page_size"
+    max_page_size = 100
+
+    def paginated_success_response(self, message, results):
+        return success_response(
+            message,
+            {
+                "count": self.page.paginator.count,
+                "next": self.get_next_link(),
+                "previous": self.get_previous_link(),
+                "results": results,
+            },
+        )

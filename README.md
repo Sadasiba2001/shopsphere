@@ -1,0 +1,229 @@
+# ShopSphere
+
+Multi-vendor e-commerce backend built with Django and Django REST Framework.
+
+Request flow: `urls.py → controllers/ → serializers/ → services/ → repositories/ → Django ORM → SQLite`
+
+## Setup
+
+Requires Python 3.13.
+
+```bash
+python -m venv .venv
+.venv/Scripts/activate            # Windows
+source .venv/bin/activate         # macOS / Linux
+pip install -r requirements.txt
+cp .env.example .env              # then set SECRET_KEY and the other values
+python manage.py migrate
+python manage.py runserver
+```
+
+Generate a secret key:
+
+```bash
+python -c "import secrets; print(secrets.token_urlsafe(50))"
+```
+
+`SECRET_KEY` is required; the app refuses to start without it. `.env` is git-ignored and must never be committed.
+
+## Environment variables
+
+| Variable | Default | Purpose |
+|---|---|---|
+| `SECRET_KEY` | **required** | Django secret key |
+| `DEBUG` | `False` | Development mode |
+| `ALLOWED_HOSTS` | empty | Comma-separated host names |
+| `JWT_SIGNING_KEY` | `SECRET_KEY` | Key used to sign JWTs |
+| `JWT_ACCESS_TOKEN_LIFETIME_MINUTES` | `15` | Access token lifetime |
+| `JWT_REFRESH_TOKEN_LIFETIME_DAYS` | `7` | Refresh token lifetime |
+| `THROTTLE_RATE_LOGIN` | `10/minute` | Login rate limit per client |
+| `THROTTLE_RATE_REGISTRATION` | `20/hour` | Registration rate limit per client |
+| `THROTTLE_RATE_PASSWORD_RESET` | `5/hour` | Forgot/reset password rate limit per client |
+| `PASSWORD_RESET_TIMEOUT` | `3600` | Reset link lifetime in seconds |
+| `PASSWORD_RESET_FRONTEND_URL` | `http://localhost:3000/reset-password` | Frontend page that receives `uid` and `token` |
+| `EMAIL_BACKEND` | console when `DEBUG=True`, otherwise SMTP | Django email backend |
+| `EMAIL_HOST`, `EMAIL_PORT`, `EMAIL_HOST_USER`, `EMAIL_HOST_PASSWORD`, `EMAIL_USE_TLS`, `EMAIL_TIMEOUT` | `localhost`, `587`, empty, empty, `True`, `10` | SMTP settings (used only with the SMTP backend) |
+| `DEFAULT_FROM_EMAIL` | `no-reply@shopsphere.local` | Sender address |
+
+Email is configured through Django 6.1 `MAILERS`; do not add `EMAIL_*` Django settings directly to `settings.py`.
+
+## User management API
+
+Base path: `/api/users/`. Authenticated endpoints need `Authorization: Bearer <access token>`.
+
+| Method | Endpoint | Auth | Purpose |
+|---|---|---|---|
+| POST | `register/customer/` | Public | Register a customer (`email`, `password`, `first_name`, optional `last_name`, `phone`) |
+| POST | `register/seller/` | Public | Register a seller (same fields, `phone` required) |
+| POST | `login/` | Public | Returns `data.user` and `data.tokens.access` / `data.tokens.refresh` |
+| POST | `token/refresh/` | Public | `{"refresh": "..."}` → new access token |
+| GET | `me/` | Required | Current user's profile |
+| PATCH | `me/` | Required | Update `first_name`, `last_name`, `phone` only |
+| POST | `change-password/` | Required | `current_password`, `new_password`; existing tokens are revoked |
+| POST | `forgot-password/` | Public | `email`; always returns the same response |
+| POST | `reset-password/` | Public | `uid`, `token`, `new_password` |
+
+Response format:
+
+```json
+{ "success": true, "message": "Login successful.", "data": { } }
+{ "success": false, "message": "Validation failed.", "errors": { "email": ["Enter a valid email address."] } }
+```
+
+Unknown or protected fields (`role`, `email` on profile update, `is_staff`, `is_superuser`, `is_active`) are rejected with `400`.
+
+### Admin accounts
+
+There is no public admin registration. Create admins on the server:
+
+```bash
+python manage.py createsuperuser
+```
+
+Superusers get `role=ADMIN` and `is_staff=True`. The `IsAdmin` permission requires both.
+
+### Role permissions
+
+`src/users_app/permissions.py` provides `IsCustomer`, `IsSeller` and `IsAdmin`. They read the role of the authenticated user loaded from the database, never from the request payload.
+
+## Shop management API
+
+Base path: `/api/shops/`. One shop per seller (MVP). The owner is always the authenticated seller; `owner`, `approval_status`, `slug` and review fields are never accepted from requests.
+
+| Method | Endpoint | Role | Purpose |
+|---|---|---|---|
+| POST | `` (root) | Seller | Create a shop in `DRAFT` (`name` required) |
+| GET | `me/` | Seller | Own shop, `approval_status`, `rejection_reason`, `suspension_reason`, `can_sell` |
+| PATCH | `me/` | Seller | Update business details (see editing rules) |
+| POST | `me/submit/` | Seller | `DRAFT → PENDING` when required details are complete |
+| POST | `me/resubmit/` | Seller | `REJECTED → PENDING`; changes are optional, rejection reason is cleared |
+| GET | `admin/?status=PENDING&page=1&page_size=20` | Admin | Paginated list, optional status filter |
+| GET | `admin/{id}/` | Admin | Shop with owner and reviewer |
+| POST | `admin/{id}/approve/` | Admin | `PENDING → APPROVED` |
+| POST | `admin/{id}/reject/` | Admin | `PENDING → REJECTED`, body `{"reason": "..."}` required |
+| POST | `admin/{id}/suspend/` | Admin | `APPROVED → SUSPENDED`, body `{"reason": "..."}` required; stores `suspension_reason` and `suspended_at` |
+| POST | `admin/{id}/reactivate/` | Admin | `SUSPENDED → APPROVED`; clears the suspension fields |
+
+Lifecycle: `DRAFT → PENDING → APPROVED ⇄ SUSPENDED`, `PENDING → REJECTED → PENDING`. Any other transition returns `409`. Admin actions record `reviewed_by` and `reviewed_at`.
+
+Required for submission: `name`, `description`, `business_email`, `business_phone`, `address`, `city`, `state`, `postal_code`, `country`. `gst_number` is optional, validated as a 15-character GSTIN and unique across shops.
+
+Editing rules: all details are editable in `DRAFT` and `REJECTED`; nothing is editable in `PENDING` or `SUSPENDED`; in `APPROVED`, `name` and `gst_number` are locked.
+
+Slug: generated once from the name at creation and never changed afterwards, including on rename, so URLs built from it stay valid. It is not editable through the API or model forms.
+
+History: the shop stores only its current review state. Earlier rejection and suspension reasons are not kept after resubmission or reactivation; an audit history table would be needed for that.
+
+Only `APPROVED` shops can sell. Future product and order code must obtain the shop through `ShopService.get_sellable_shop(user)`, which rejects every other status.
+
+## Product management API
+
+Base paths: `/api/products/` and `/api/categories/`. The product's shop is always the authenticated seller's shop; `shop`, `slug`, `is_active` and unknown fields are rejected with `400`.
+
+| Method | Endpoint | Role | Purpose |
+|---|---|---|---|
+| GET | `/api/products/` | Public | Browse visible products |
+| GET | `/api/products/search/?search=...` | Public | Same as browse, `search` required |
+| GET | `/api/products/{slug}/` | Public | Visible product details |
+| POST | `/api/products/` | Seller (approved shop) | Create product |
+| GET | `/api/products/my/` | Seller | Own products (any status), filters `search`, `category`, `is_active` |
+| GET, PATCH | `/api/products/my/{id}/` | Seller | View / update own product |
+| POST | `/api/products/my/{id}/activate/`, `deactivate/` | Seller (approved shop) | Toggle `is_active` |
+| POST | `/api/products/my/{id}/images/` | Seller (approved shop) | Multipart `image`, optional `alt_text`, `is_primary` |
+| DELETE | `/api/products/my/{id}/images/{image_id}/` | Seller (approved shop) | Remove image |
+| GET | `/api/products/admin/` | Admin | All products, filters plus `shop`, `is_active` |
+| GET | `/api/products/admin/{id}/` | Admin | Any product |
+| POST | `/api/products/admin/{id}/activate/`, `deactivate/` | Admin | Toggle `is_active` |
+| GET | `/api/categories/` | Public | Active categories |
+| GET | `/api/categories/{slug}/products/` | Public | Visible products in an active category |
+| GET, POST | `/api/categories/admin/` | Admin | List (`?is_active=`) / create (`name`, `description`, `is_active`) |
+| GET, PATCH | `/api/categories/admin/{id}/` | Admin | View / update category |
+
+Product fields: `category` (active category id), `name`, `short_description`, `description`, `sku`, `price`, optional `discount_price`, `brand`. Responses add `slug`, `effective_price` (discount or price), `main_image`, `images`, `category`, `shop`, and `is_active` for seller/admin views.
+
+Rules:
+
+- Creating, updating, activating and image changes require an `APPROVED` shop (`ShopService.get_sellable_shop`). Sellers with suspended or other shops can still read their own products.
+- Another seller's product returns `404`.
+- `price > 0`; `discount_price` must be lower than `price` (checked on create and on every update, and by a database constraint).
+- SKU is upper-cased and unique per shop. The same SKU may exist in different shops.
+- Product and category slugs are generated once, stay stable on rename, are globally unique and never equal a route name (`my`, `search`, `admin`).
+- Category names are unique case-insensitively. Only admins manage categories.
+- Public queries return only products that are active, in an active category and in an `APPROVED` shop.
+- Products are never hard-deleted (future orders will reference them). Use deactivation. Shops and categories with products are protected from deletion.
+
+Browse query parameters: `search` (name, descriptions, exact SKU), `category`, `brand` (case-insensitive), `min_price` / `max_price` (on effective price), `ordering` (`newest` default, `oldest`, `price`, `-price`, `name`, `-name`), `page`, `page_size` (max 100).
+
+Images: JPEG, PNG or WebP, up to 5 MB, max 8 per product. Type is checked by extension and file signature. The first image becomes the main image; deleting the main image promotes the oldest remaining one. Files are stored under `MEDIA_ROOT` (`media/`, git-ignored) and served by Django only when `DEBUG=True`.
+
+## Inventory management API
+
+Base path: `/api/inventory/`. Every product has exactly one inventory row, created in the same transaction as the product. `POST /api/products/` accepts an optional `initial_quantity` (0 to 1,000,000), which is recorded as a `STOCK_IN` movement with reason `Initial stock`.
+
+| Method | Endpoint | Role | Purpose |
+|---|---|---|---|
+| GET | `my/?search=&category=` | Seller | Own inventory, paginated |
+| GET | `my/low-stock/` | Seller | Own products with `available_quantity <= low_stock_threshold`, lowest first |
+| GET, PATCH | `my/{product_id}/` | Seller | View stock / set `low_stock_threshold` |
+| POST | `my/{product_id}/stock-in/` | Seller (approved shop) | `quantity` (> 0), optional `reason`, `reference` |
+| POST | `my/{product_id}/stock-out/` | Seller (approved shop) | `quantity` (> 0), `reason` required |
+| POST | `my/{product_id}/adjust/` | Seller (approved shop) | `new_quantity` (≥ 0, must differ from current), `reason` required |
+| GET | `my/{product_id}/movements/?movement_type=&date_from=&date_to=` | Seller | Movement history, newest first |
+| GET | `admin/?shop=&search=&category=` | Admin | Inventory across shops |
+| GET | `admin/low-stock/?shop=` | Admin | Low stock across shops |
+| GET | `admin/{product_id}/` | Admin | Any inventory |
+| POST | `admin/{product_id}/adjust/` | Admin | Correction with `new_quantity` and required `reason` |
+| GET | `admin/movements/?shop=&product=&movement_type=&reference=&date_from=&date_to=` | Admin | All movements |
+| GET | `admin/{product_id}/movements/` | Admin | One product's movements |
+
+Rules:
+
+- Stock never changes without a `StockMovement` row storing `movement_type`, `quantity`, `previous_quantity`, `new_quantity`, `reason`, `reference`, `performed_by` and a server timestamp. There is no API to edit or delete movements, and inventories with movements cannot be deleted (`PROTECT`).
+- Writes need an `APPROVED` shop; sellers with other shop statuses can still read. Another seller's product returns `404`.
+- Movement types: `STOCK_IN`, `STOCK_OUT`, `ADJUSTMENT`, `ORDER_DEDUCTION`, `ORDER_RESTORATION`.
+- Sellers see `performed_by_role` only; admins also see who performed each movement.
+- Customers see `in_stock` (true/false) on public products and can filter with `?in_stock=true|false`. Exact quantities and movements are never public.
+- There are no reserved quantities yet; the checkout design does not need them.
+
+### Order integration (`OrderStockService`)
+
+For the future orders module. No order model exists yet.
+
+| Method | Behaviour |
+|---|---|
+| `has_sufficient_stock(items)` | Read-only pre-check. Not a guarantee; the deduction re-checks under lock |
+| `deduct_for_order(reference, items, performed_by=None)` | All-or-nothing deduction for `{product_id: quantity}`. `InsufficientStock` lists short products. Repeating the same `reference` returns the existing movements without deducting again |
+| `restore_for_order(reference, performed_by=None)` | Returns exactly what was deducted for `reference`. Repeating it is a no-op. `OrderDeductionNotFound` if nothing was deducted |
+
+When to deduct (at order placement or after payment) and which cancellations restore stock are decisions for the orders module (open decision D10 in `docs/`). Partial cancellations are not supported yet.
+
+### Concurrency
+
+Every stock change runs in a transaction:
+
+1. Lock the inventory row with `select_for_update()` (rows sorted by product id for multi-item orders, to avoid deadlocks).
+2. Compute the new quantity and reject negatives.
+3. Write with a compare-and-set update (`WHERE available_quantity = <value read>`). If another writer changed the row, the request fails with `409` instead of overwriting it.
+4. Insert the movement row.
+
+Database constraints back this up: `available_quantity >= 0`, movement quantities must be consistent (`new = previous ± quantity`), order movements need a `reference`, and a unique constraint allows one deduction and one restoration per inventory and reference.
+
+SQLite ignores `select_for_update()` and locks the whole database for writes. The compare-and-set update and the constraints still prevent overselling, but a concurrent writer can fail with a lock or conflict error instead of waiting, so callers should retry. On PostgreSQL the row lock makes concurrent requests wait their turn, with no code change needed.
+
+## Testing password reset locally
+
+With `DEBUG=True` and `EMAIL_BACKEND=django.core.mail.backends.console.EmailBackend`, reset emails are printed to the `runserver` console instead of being sent:
+
+1. `POST /api/users/forgot-password/` with a registered email.
+2. Copy `uid` and `token` from the link printed in the server console.
+3. `POST /api/users/reset-password/` with `uid`, `token`, `new_password`.
+
+The token never appears in API responses. In production set `DEBUG=False` and configure the SMTP variables; the console backend is only the default when `DEBUG=True`.
+
+## Running tests
+
+```bash
+python manage.py test
+```
+
+Tests use an in-memory database and Django's in-memory email backend; no email is sent. `SECRET_KEY` must be set in the environment or `.env`.

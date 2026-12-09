@@ -1,0 +1,43 @@
+from django.urls import path
+
+from src.products_app.controllers.admin_product_controller import (
+    AdminProductActivateController,
+    AdminProductDeactivateController,
+    AdminProductDetailController,
+    AdminProductListController,
+)
+from src.products_app.controllers.catalog_controller import (
+    ProductCollectionController,
+    ProductDetailController,
+    ProductSearchController,
+)
+from src.products_app.controllers.seller_product_controller import (
+    SellerProductActivateController,
+    SellerProductDeactivateController,
+    SellerProductDetailController,
+    SellerProductImageDetailController,
+    SellerProductImageListController,
+    SellerProductListController,
+)
+
+app_name = "products"
+
+urlpatterns = [
+    path("", ProductCollectionController.as_view(), name="collection"),
+    path("search/", ProductSearchController.as_view(), name="search"),
+    path("my/", SellerProductListController.as_view(), name="my-list"),
+    path("my/<int:product_id>/", SellerProductDetailController.as_view(), name="my-detail"),
+    path("my/<int:product_id>/activate/", SellerProductActivateController.as_view(), name="my-activate"),
+    path("my/<int:product_id>/deactivate/", SellerProductDeactivateController.as_view(), name="my-deactivate"),
+    path("my/<int:product_id>/images/", SellerProductImageListController.as_view(), name="my-images"),
+    path(
+        "my/<int:product_id>/images/<int:image_id>/",
+        SellerProductImageDetailController.as_view(),
+        name="my-image-detail",
+    ),
+    path("admin/", AdminProductListController.as_view(), name="admin-list"),
+    path("admin/<int:product_id>/", AdminProductDetailController.as_view(), name="admin-detail"),
+    path("admin/<int:product_id>/activate/", AdminProductActivateController.as_view(), name="admin-activate"),
+    path("admin/<int:product_id>/deactivate/", AdminProductDeactivateController.as_view(), name="admin-deactivate"),
+    path("<slug:slug>/", ProductDetailController.as_view(), name="detail"),
+]

@@ -1,0 +1,10 @@
+{% extends "emails/base_email.html" %}
+{% block content %}
+<p style="margin:0 0 16px;">Welcome to ShopSphere! Your account has been created successfully.</p>
+{% if is_seller %}
+<p style="margin:0 0 16px;">As a seller, your next step is to set up your shop and submit it for review. Once an admin approves it, you can start selling.</p>
+{% else %}
+<p style="margin:0 0 16px;">You can now browse products from independent shops, save your addresses and add items to your cart.</p>
+{% endif %}
+{% endblock %}
+{% block action %}{% include "emails/action_button.html" with action_url=frontend_url action_label="Go to ShopSphere" %}{% endblock %}
