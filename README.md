@@ -531,3 +531,4 @@ python manage.py test
 ```
 
 Tests use an in-memory database and Django's in-memory email backend; no email is sent. `SECRET_KEY` must be set in the environment or `.env`. Run them with `APP_ENV=DEV` (the default): with `APP_ENV=PROD` Django would try to create a test database on Supabase.
+
