@@ -98,7 +98,8 @@ class CloudinaryImageStorage(ImageStorage):
             format=upload_result.get("format"),
             width=settings.PRODUCT_IMAGE_THUMBNAIL_DIMENSION,
             height=settings.PRODUCT_IMAGE_THUMBNAIL_DIMENSION,
-            crop="limit",
+            crop="lfill",
             quality="auto",
+            fetch_format="auto",
         )
         return url

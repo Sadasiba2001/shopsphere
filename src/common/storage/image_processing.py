@@ -10,6 +10,7 @@ ACCEPTED_FORMATS = ("JPEG", "PNG", "WEBP")
 OUTPUT_FORMAT = "WEBP"
 OUTPUT_EXTENSION = ".webp"
 MAX_PIXELS = 50_000_000
+SQUARE_TOLERANCE = 0.01
 DECODE_ERRORS = (OSError, SyntaxError, ValueError, Image.DecompressionBombError)
 
 
@@ -25,12 +26,9 @@ class ImageProcessor:
 
     def process(self, uploaded_file):
         image = self._decode(uploaded_file)
-        if min(image.size) < settings.PRODUCT_IMAGE_MIN_DIMENSION:
-            raise InvalidImage(
-                f"The image must be at least {settings.PRODUCT_IMAGE_MIN_DIMENSION} pixels wide and tall."
-            )
+        self._ensure_acceptable_dimensions(image)
         full_size = self._fit(image, settings.PRODUCT_IMAGE_MAX_DIMENSION)
-        thumbnail = self._fit(image, settings.PRODUCT_IMAGE_THUMBNAIL_DIMENSION)
+        thumbnail = self._square(image, settings.PRODUCT_IMAGE_THUMBNAIL_DIMENSION)
         return ProcessedImage(
             content=self._encode(full_size),
             thumbnail=self._encode(thumbnail),
@@ -58,6 +56,24 @@ class ImageProcessor:
         converted = image.convert("RGBA" if image.has_transparency_data else "RGB")
         converted.info.pop("icc_profile", None)
         return converted
+
+    @staticmethod
+    def _ensure_acceptable_dimensions(image):
+        minimum = settings.PRODUCT_IMAGE_MIN_DIMENSION
+        if min(image.size) < minimum:
+            raise InvalidImage(
+                f"The image must be at least {minimum} × {minimum} pixels. "
+                f"This one is {image.width} × {image.height}."
+            )
+        if max(image.size) - min(image.size) > max(image.size) * SQUARE_TOLERANCE:
+            raise InvalidImage(
+                f"The image must be square (1:1). This one is {image.width} × {image.height} pixels."
+            )
+
+    @staticmethod
+    def _square(image, side):
+        side = min(side, *image.size)
+        return ImageOps.fit(image, (side, side), Image.Resampling.LANCZOS)
 
     @staticmethod
     def _fit(image, longest_side):

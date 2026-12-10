@@ -20,7 +20,14 @@ CATEGORIES_URL = reverse("categories:list")
 ADMIN_CATEGORIES_URL = reverse("categories:admin-collection")
 
 
-def image_bytes(image_format="PNG", size=(200, 200), mode="RGB", color="navy", **options):
+IMAGE_DIMENSION_SETTINGS = {
+    "PRODUCT_IMAGE_MIN_DIMENSION": 600,
+    "PRODUCT_IMAGE_MAX_DIMENSION": 1200,
+    "PRODUCT_IMAGE_THUMBNAIL_DIMENSION": 400,
+}
+
+
+def image_bytes(image_format="PNG", size=(600, 600), mode="RGB", color="navy", **options):
     buffer = BytesIO()
     Image.new(mode, size, color).save(buffer, format=image_format, **options)
     return buffer.getvalue()
@@ -111,7 +118,7 @@ class TemporaryMediaMixin:
     def setUp(self):
         super().setUp()
         self.media_root = tempfile.mkdtemp()
-        media_override = override_settings(MEDIA_ROOT=self.media_root)
+        media_override = override_settings(MEDIA_ROOT=self.media_root, **IMAGE_DIMENSION_SETTINGS)
         media_override.enable()
         self.addCleanup(media_override.disable)
         self.addCleanup(shutil.rmtree, self.media_root, True)
