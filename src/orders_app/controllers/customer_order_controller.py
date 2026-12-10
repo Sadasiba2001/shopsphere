@@ -24,7 +24,7 @@ class CustomerOrderCollectionController(APIView):
 
     def post(self, request):
         data = validated_body(PlaceOrderSerializer, request)
-        order = OrderPlacementService().place_order(request.user, data["address_id"], data["customer_notes"])
+        order = OrderPlacementService().place_order(request.user, **data)
         return item_response(request, "order", order, OrderSerializer, "Order placed successfully.", status.HTTP_201_CREATED)
 
 

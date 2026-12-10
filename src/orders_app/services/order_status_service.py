@@ -75,13 +75,15 @@ class OrderStatusService:
         active_items = [item for item in items if item.status != OrderStatus.CANCELLED]
         subtotal = money(sum((item.unit_price * item.quantity for item in active_items), ZERO))
         discount_amount = money(sum((item.discount_amount for item in active_items), ZERO))
+        delivery_charge = order.delivery_charge if active_items else ZERO
         previous_status = order.status
         new_status = derive_order_status([item.status for item in items])
         self._order_repository.update_order(order, {
             "status": new_status,
             "subtotal": subtotal,
             "discount_amount": discount_amount,
-            "total_amount": money(subtotal - discount_amount + order.delivery_charge),
+            "delivery_charge": delivery_charge,
+            "total_amount": money(subtotal - discount_amount + delivery_charge),
         })
         if new_status != previous_status:
             self._history_repository.record(order, new_status, changed_by, previous_status=previous_status, reason=reason)

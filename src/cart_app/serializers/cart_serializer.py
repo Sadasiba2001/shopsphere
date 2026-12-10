@@ -43,6 +43,7 @@ class CartSerializer(serializers.Serializer):
     item_count = serializers.IntegerField(read_only=True)
     subtotal = serializers.DecimalField(**MONEY_FIELD_OPTIONS)
     discount_total = serializers.DecimalField(**MONEY_FIELD_OPTIONS)
+    delivery_charge = serializers.DecimalField(**MONEY_FIELD_OPTIONS)
     total = serializers.DecimalField(**MONEY_FIELD_OPTIONS)
     has_issues = serializers.BooleanField(read_only=True)
 

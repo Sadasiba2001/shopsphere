@@ -12,6 +12,7 @@ MONEY_FIELD_OPTIONS = {"max_digits": 14, "decimal_places": 2, "read_only": True}
 class PlaceOrderSerializer(RejectUnknownFieldsMixin, serializers.Serializer):
     address_id = serializers.IntegerField(min_value=1)
     customer_notes = serializers.CharField(max_length=500, required=False, allow_blank=True, default="")
+    expected_total = serializers.DecimalField(max_digits=14, decimal_places=2, required=False)
 
 
 class CancelOrderSerializer(RejectUnknownFieldsMixin, serializers.Serializer):

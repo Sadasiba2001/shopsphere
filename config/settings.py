@@ -42,6 +42,7 @@ INSTALLED_APPS = [
     'src.customers_app',
     'src.cart_app',
     'src.notifications_app',
+    'src.delivery_app',
     'src.orders_app',
     'src.payments_app',
 ]

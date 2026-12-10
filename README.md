@@ -328,6 +328,19 @@ Database constraints back this up: `available_quantity >= 0`, movement quantitie
 
 SQLite ignores `select_for_update()` and locks the whole database for writes. The compare-and-set update and the constraints still prevent overselling, but a concurrent writer can fail with a lock or conflict error instead of waiting, so callers should retry. On PostgreSQL the row lock makes concurrent requests wait their turn, with no code change needed.
 
+## Delivery charges API
+
+| Method | Path | Purpose |
+|---|---|---|
+| GET | `/api/delivery/admin/pricing/` | Pricing changes, newest first. The first one is in use |
+| POST | `/api/delivery/admin/pricing/` | Admin only. Body `charge`, optional `free_delivery_minimum` |
+
+- One charge applies per order. Delivery is free when the items total after discounts reaches `free_delivery_minimum`.
+- Delivery is free until an admin sets a charge.
+- The backend adds `delivery_charge` to the cart, checkout and order. Clients cannot send it.
+- An order keeps the charge it was placed with. Cancelling some items keeps the charge, and cancelling everything removes it.
+- `POST /api/customer/orders/` accepts `expected_total`. If the total changed since checkout, it returns `409` and no order is created.
+
 ## Orders API
 
 One order can contain items from several shops. Each item has its own status, and the order status follows the least advanced active item.

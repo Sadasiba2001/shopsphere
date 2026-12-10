@@ -27,3 +27,7 @@ class ItemsNotEligible(ConflictError):
 
     def __init__(self, done_label):
         super().__init__(f"One or more of these items can no longer be {done_label}.")
+
+
+class OrderTotalChanged(ConflictError):
+    default_message = "The order total has changed. Review the updated summary and place the order again."

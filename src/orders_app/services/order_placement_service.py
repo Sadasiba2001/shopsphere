@@ -6,7 +6,7 @@ from django.utils import timezone
 from src.cart_app.services.cart_service import CartService
 from src.cart_app.services.checkout_service import CheckoutService
 from src.inventory_app.services.order_stock_service import OrderStockService
-from src.orders_app.exceptions import OrderNumberUnavailable
+from src.orders_app.exceptions import OrderNumberUnavailable, OrderTotalChanged
 from src.orders_app.models import OrderStatus
 from src.orders_app.repositories.order_repository import OrderRepository
 from src.orders_app.repositories.order_status_history_repository import OrderStatusHistoryRepository
@@ -48,9 +48,11 @@ class OrderPlacementService:
         self._stock_service = stock_service or OrderStockService()
         self._notifications = notifications or OrderNotificationService()
 
-    def place_order(self, customer, address_id, customer_notes=""):
+    def place_order(self, customer, address_id, customer_notes="", expected_total=None):
         with transaction.atomic():
             checkout = self._checkout_service.preview(customer, address_id)
+            if expected_total is not None and expected_total != checkout.summary.total:
+                raise OrderTotalChanged()
             order = self._create_order(customer, checkout, customer_notes)
             items = self._order_repository.create_items(order, [self._item_fields(line) for line in checkout.summary.lines])
             self._history_repository.record(order, OrderStatus.PENDING, customer)
@@ -67,6 +69,7 @@ class OrderPlacementService:
             "status": OrderStatus.PENDING,
             "subtotal": summary.subtotal,
             "discount_amount": summary.discount_total,
+            "delivery_charge": summary.delivery_charge,
             "total_amount": summary.total,
             "delivery_address": {field: getattr(checkout.address, field) for field in ADDRESS_SNAPSHOT_FIELDS},
             "customer_notes": customer_notes,

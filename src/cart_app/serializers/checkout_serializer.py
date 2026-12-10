@@ -15,4 +15,5 @@ class CheckoutPreviewSerializer(serializers.Serializer):
     item_count = serializers.IntegerField(source="summary.item_count", read_only=True)
     subtotal = serializers.DecimalField(source="summary.subtotal", **MONEY_FIELD_OPTIONS)
     discount_total = serializers.DecimalField(source="summary.discount_total", **MONEY_FIELD_OPTIONS)
+    delivery_charge = serializers.DecimalField(source="summary.delivery_charge", **MONEY_FIELD_OPTIONS)
     total = serializers.DecimalField(source="summary.total", **MONEY_FIELD_OPTIONS)
