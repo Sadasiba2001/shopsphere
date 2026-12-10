@@ -6,7 +6,13 @@ from django.core.exceptions import ImproperlyConfigured
 from django.db import connection
 from django.test import SimpleTestCase
 
-from configure.env_config import POSTGRES_SETTINGS, AppEnvironment, get_app_environment, get_databases
+from configure.env_config import (
+    POSTGRES_SETTINGS,
+    AppEnvironment,
+    get_app_environment,
+    get_databases,
+    get_image_storage_provider,
+)
 
 SQLITE_PATH = Path("db.sqlite3")
 SECRET_PASSWORD = "not-a-real-password"
@@ -92,3 +98,22 @@ class DatabaseSelectionTests(SimpleTestCase):
 
     def test_test_suite_runs_on_sqlite_in_dev(self):
         self.assertEqual(connection.vendor, "sqlite")
+
+
+class ImageStorageProviderTests(SimpleTestCase):
+
+    def provider(self, app_environment, value=""):
+        with mock.patch.dict(os.environ, {"PRODUCT_IMAGE_STORAGE": value}):
+            return get_image_storage_provider(app_environment)
+
+    def test_default_depends_on_the_environment(self):
+        self.assertEqual(self.provider(AppEnvironment.DEV), "local")
+        self.assertEqual(self.provider(AppEnvironment.PROD), "cloudinary")
+
+    def test_explicit_value_wins(self):
+        self.assertEqual(self.provider(AppEnvironment.DEV, "Cloudinary"), "cloudinary")
+        self.assertEqual(self.provider(AppEnvironment.PROD, "local"), "local")
+
+    def test_unknown_provider_stops_startup(self):
+        with self.assertRaisesMessage(ImproperlyConfigured, "PRODUCT_IMAGE_STORAGE"):
+            self.provider(AppEnvironment.DEV, "ftp")

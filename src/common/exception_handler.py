@@ -11,6 +11,7 @@ from src.common.exceptions import (
     ForbiddenError,
     InvalidInputError,
     NotFoundError,
+    ServiceUnavailableError,
 )
 from src.common.responses import error_body
 
@@ -24,6 +25,7 @@ DOMAIN_ERROR_STATUS_CODES = (
     (NotFoundError, status.HTTP_404_NOT_FOUND),
     (ConflictError, status.HTTP_409_CONFLICT),
     (BadGatewayError, status.HTTP_502_BAD_GATEWAY),
+    (ServiceUnavailableError, status.HTTP_503_SERVICE_UNAVAILABLE),
 )
 
 

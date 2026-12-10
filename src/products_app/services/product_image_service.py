@@ -2,7 +2,7 @@ from django.db import transaction
 
 from src.common.storage.image_processing import ImageProcessor
 from src.common.storage.image_storage import ImageFolder, StoredImage
-from src.common.storage.local_storage import LocalImageStorage
+from src.common.storage.storage_selection import delete_after_commit, get_image_storage
 from src.products_app.exceptions import ProductImageLimitReached, ProductImageNotFound
 from src.products_app.repositories.product_image_repository import ProductImageRepository
 from src.products_app.repositories.product_repository import ProductRepository
@@ -12,7 +12,7 @@ MAX_IMAGES_PER_PRODUCT = 8
 
 
 def stored_image_of(image):
-    return StoredImage(image=image.image, thumbnail=image.thumbnail)
+    return StoredImage(image=image.image, thumbnail=image.thumbnail, public_id=image.image_public_id)
 
 
 class ProductImageService:
@@ -28,7 +28,7 @@ class ProductImageService:
         self._image_repository = image_repository
         self._product_repository = product_repository
         self._product_service = product_service or ProductService()
-        self._image_storage = image_storage or LocalImageStorage()
+        self._image_storage = image_storage or get_image_storage()
         self._image_processor = image_processor or ImageProcessor()
 
     def add_image(self, owner, product_id, image, alt_text="", is_primary=False):
@@ -109,4 +109,4 @@ class ProductImageService:
 
     def _schedule_cleanup(self, image):
         if not self._image_repository.is_referenced_by_orders(image):
-            self._image_storage.delete_after_commit(stored_image_of(image))
+            delete_after_commit(stored_image_of(image))

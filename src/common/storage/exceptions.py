@@ -1,4 +1,8 @@
-from src.common.exceptions import BadGatewayError, InvalidInputError
+from src.common.exceptions import BadGatewayError, InvalidInputError, ServiceUnavailableError
+
+
+class ImageStorageNotConfigured(ServiceUnavailableError):
+    default_message = "Image storage is not configured."
 
 
 class ImageStorageError(BadGatewayError):

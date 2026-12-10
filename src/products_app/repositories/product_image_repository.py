@@ -9,6 +9,7 @@ class ProductImageRepository:
             product_id=product_id,
             image=stored_image.image,
             thumbnail=stored_image.thumbnail,
+            image_public_id=stored_image.public_id,
             width=dimensions[0],
             height=dimensions[1],
             alt_text=alt_text,
@@ -22,6 +23,7 @@ class ProductImageRepository:
             {
                 "image": stored_image.image,
                 "thumbnail": stored_image.thumbnail,
+                "image_public_id": stored_image.public_id,
                 "width": dimensions[0],
                 "height": dimensions[1],
             },

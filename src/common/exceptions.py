@@ -35,3 +35,7 @@ class ForbiddenError(DomainError):
 
 class BadGatewayError(DomainError):
     pass
+
+
+class ServiceUnavailableError(DomainError):
+    pass

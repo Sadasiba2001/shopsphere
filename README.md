@@ -47,6 +47,9 @@ python -c "import secrets; print(secrets.token_urlsafe(50))"
 | `EMAIL_BACKEND` | console when `DEBUG=True`, otherwise SMTP | Django email backend |
 | `EMAIL_HOST`, `EMAIL_PORT`, `EMAIL_HOST_USER`, `EMAIL_HOST_PASSWORD`, `EMAIL_USE_TLS`, `EMAIL_TIMEOUT` | `localhost`, `587`, empty, empty, `True`, `10` | SMTP settings (used only with the SMTP backend) |
 | `DEFAULT_FROM_EMAIL` | `no-reply@shopsphere.local` | Sender address |
+| `PRODUCT_IMAGE_STORAGE` | `local` in DEV, `cloudinary` in PROD | Where new product images are stored |
+| `CLOUD_NAME`, `API_KEY`, `API_SECRET` | empty | Cloudinary credentials, needed when storage is `cloudinary` |
+| `CLOUDINARY_TIMEOUT` | `30` | Cloudinary request timeout in seconds |
 | `PRODUCT_IMAGE_MIN_DIMENSION` | `100` | Shortest accepted side of an uploaded product image, in pixels |
 | `PRODUCT_IMAGE_MAX_DIMENSION` | `1600` | Longest side of the stored image; larger uploads are scaled down |
 | `PRODUCT_IMAGE_THUMBNAIL_DIMENSION` | `400` | Longest side of the thumbnail |
@@ -250,7 +253,20 @@ Every upload goes through the same steps:
 
 If saving fails, the stored files are removed again. Replaced and deleted files are cleaned up after the database commit, except files that a past order still shows.
 
-Files are stored under `MEDIA_ROOT` (`media/`, git-ignored) and served by Django only when `DEBUG=True`.
+### Image storage
+
+| `PRODUCT_IMAGE_STORAGE` | Behaviour |
+|---|---|
+| `local` (default in DEV) | Files go to `MEDIA_ROOT` (`media/`, git-ignored). Django serves them only when `DEBUG=True` |
+| `cloudinary` (default in PROD) | Images are uploaded to the `shopsphere/products` folder of your Cloudinary account and served over HTTPS |
+
+Cloudinary setup:
+
+1. Copy the cloud name, API key and API secret from the Cloudinary console.
+2. Set `CLOUD_NAME`, `API_KEY` and `API_SECRET` in the environment. They are only used by the backend.
+3. Set `PRODUCT_IMAGE_STORAGE=cloudinary` to try it outside production.
+
+API responses have the same shape for both providers. Existing images keep working after switching, because each image remembers where it is stored. Missing credentials return `503`, a failed upload returns `502`, and in both cases nothing is saved. An asset that cannot be deleted is logged with its public ID so it can be removed by hand.
 
 ## Inventory management API
 

@@ -1,7 +1,7 @@
 from django.db import IntegrityError, transaction
 from django.db.models import ProtectedError
 
-from src.common.storage.local_storage import LocalImageStorage
+from src.common.storage.storage_selection import delete_after_commit
 from src.inventory_app.repositories.inventory_repository import InventoryRepository
 from src.products_app.exceptions import ProductNotArchived
 from src.products_app.repositories.product_image_repository import ProductImageRepository
@@ -23,13 +23,11 @@ class ProductRemovalService:
         image_repository=ProductImageRepository,
         inventory_repository=InventoryRepository,
         product_service=None,
-        image_storage=None,
     ):
         self._product_repository = product_repository
         self._image_repository = image_repository
         self._inventory_repository = inventory_repository
         self._product_service = product_service or ProductService()
-        self._image_storage = image_storage or LocalImageStorage()
 
     def remove(self, owner, product_id):
         product = self._product_service.get_my_manageable_product(owner, product_id)
@@ -54,4 +52,4 @@ class ProductRemovalService:
             self._inventory_repository.delete_for_product(product.id)
             self._product_repository.delete(product)
             for image in images:
-                self._image_storage.delete_after_commit(stored_image_of(image))
+                delete_after_commit(stored_image_of(image))

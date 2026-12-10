@@ -1,7 +1,5 @@
 from dataclasses import dataclass
 
-from django.db import transaction
-
 
 class ImageFolder:
     PRODUCTS = "products"
@@ -11,6 +9,7 @@ class ImageFolder:
 class StoredImage:
     image: str
     thumbnail: str = ""
+    public_id: str = ""
 
 
 class ImageStorage:
@@ -28,6 +27,3 @@ class ImageStorage:
         except Exception:
             self.delete(stored_image)
             raise
-
-    def delete_after_commit(self, stored_image):
-        transaction.on_commit(lambda: self.delete(stored_image))
