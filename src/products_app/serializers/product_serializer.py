@@ -141,6 +141,24 @@ class ProductSerializer(serializers.ModelSerializer):
         return available_quantity_of(product) > 0
 
 
+class ProductSummarySerializer(ProductSerializer):
+
+    class Meta(ProductSerializer.Meta):
+        fields = (
+            "id",
+            "name",
+            "slug",
+            "brand",
+            "price",
+            "discount_price",
+            "in_stock",
+            "main_image",
+            "main_thumbnail",
+            "shop",
+        )
+        read_only_fields = fields
+
+
 class ManagedProductSerializer(ProductSerializer):
     available_quantity = serializers.SerializerMethodField()
 

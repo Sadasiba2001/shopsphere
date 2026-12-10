@@ -46,6 +46,7 @@ INSTALLED_APPS = [
     'src.orders_app',
     'src.payments_app',
     'src.reviews_app',
+    'src.wishlist_app',
 ]
 
 MIDDLEWARE = [

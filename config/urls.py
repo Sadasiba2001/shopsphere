@@ -16,6 +16,7 @@ urlpatterns = [
     path('api/customer/orders/', include('src.orders_app.customer_urls')),
     path('api/customer/payments/', include('src.payments_app.customer_urls')),
     path('api/customer/reviews/', include('src.reviews_app.customer_urls')),
+    path('api/customer/wishlist/', include('src.wishlist_app.urls')),
     path('api/customer/', include('src.cart_app.urls')),
     path('api/orders/', include('src.orders_app.urls')),
     path('api/delivery/', include('src.delivery_app.urls')),

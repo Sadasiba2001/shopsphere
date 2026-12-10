@@ -358,6 +358,17 @@ SQLite ignores `select_for_update()` and locks the whole database for writes. Th
 - Every activation and deactivation is kept in `moderations`. A deactivated review stays hidden after an edit, or after it is deleted and written again.
 - Products include `average_rating` and `review_count`, counted from active reviews only.
 
+## Wishlist API
+
+| Method | Path | Purpose |
+|---|---|---|
+| GET | `/api/customer/wishlist/` | Wishlist with `is_available` for each product |
+| POST | `/api/customer/wishlist/` | Add `product_id`. Returns `201`, or `200` if it is already there |
+| GET | `/api/customer/wishlist/product-ids/` | IDs only, to show the wishlist state on product pages |
+| DELETE | `/api/customer/wishlist/<product_id>/` | Remove a product |
+
+Products that are deactivated, or whose shop or category is not available, stay in the wishlist with `is_available` set to `false`. They cannot be added.
+
 ## Orders API
 
 One order can contain items from several shops. Each item has its own status, and the order status follows the least advanced active item.
