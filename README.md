@@ -160,7 +160,7 @@ Superusers get `role=ADMIN` and `is_staff=True`. The `IsAdmin` permission requir
 
 | Method | Endpoint | Role | Purpose |
 |---|---|---|---|
-| GET | `admin/?search=&role=&status=` | Admin | Paginated users. `search` matches email, name and phone; `status` is `ACTIVE`, `SUSPENDED` or `DEACTIVATED` |
+| GET | `admin/?search=&role=&status=` | Admin | Paginated users. `search` matches email, name and phone; `status` is `ACTIVE`, `SUSPENDED`, `DEACTIVATED` or `DELETED`; deleted accounts are only listed with `status=DELETED` |
 | GET | `admin/{id}/` | Admin | User plus the history of admin actions |
 | POST | `admin/{id}/suspend/` | Admin | `reason` required |
 | POST | `admin/{id}/deactivate/` | Admin | `reason` required |
@@ -171,6 +171,24 @@ Superusers get `role=ADMIN` and `is_staff=True`. The `IsAdmin` permission requir
 - Admins cannot change their own account, and admin, staff and superuser accounts are protected (`403`). Manage those on the server.
 - Invalid transitions return `409`. Every action is stored in `UserAdminAction` with the admin, reason and time.
 - No endpoint changes a user's role or privileges.
+
+### Account deletion
+
+| Method | Endpoint | Role | Purpose |
+|---|---|---|---|
+| GET | `me/deletion/` | Customer, seller | `can_delete` and the `blockers` that must be resolved first |
+| POST | `me/deletion/` | Customer, seller | Delete the signed-in account: `password`, `confirmation` (`"DELETE"`), optional `reason` |
+| GET | `admin/{id}/deletion/` | Admin | Eligibility, blockers and, once deleted, the audit record |
+| POST | `admin/{id}/deletion/` | Admin | Delete a customer or seller, `reason` required |
+| GET | `admin/deletions/?role=&initiated_by=` | Admin | Paginated deletion history; `initiated_by` is `SELF` or `ADMIN` |
+
+- Deletion is immediate and cannot be undone. The `User` row is kept, because orders, payments and stock movements refer to it, but it is anonymised, gets an unusable password and is set to `DELETED`. Every token stops working at once and the email can be registered again.
+- `409` with one entry per blocker in `errors`: `active_orders`, `pending_payments`, `pending_refunds` (including failed refunds that are still owed), `open_returns`, `shop_suspended` (self-service only; an admin can still delete).
+- Removed: addresses, cart, wishlist, order notes, the text of reviews the customer had withdrawn. Redacted on orders: recipient name, phone and street; city, state and postal code stay for tax records.
+- Sellers: products are archived and the shop becomes `CLOSED` without its contact details. Shop name and GST number stay on record, and a new shop can use the same GST number.
+- Kept: orders, items, payments, refunds, transactions, returns, stock movements, coupon redemptions, published reviews (shown as "Deleted user") and audit entries.
+- Admin, staff and superuser accounts cannot be deleted through the API, so the last administrator is always safe.
+- Each deletion is stored once in `AccountDeletion` with who performed it, the reason and the time. Deleted accounts receive no more emails.
 
 ### Role permissions
 
@@ -194,7 +212,7 @@ Base path: `/api/shops/`. One shop per seller (MVP). The owner is always the aut
 | POST | `admin/{id}/suspend/` | Admin | `APPROVED → SUSPENDED`, body `{"reason": "..."}` required; stores `suspension_reason` and `suspended_at` |
 | POST | `admin/{id}/reactivate/` | Admin | `SUSPENDED → APPROVED`; clears the suspension fields |
 
-Lifecycle: `DRAFT → PENDING → APPROVED ⇄ SUSPENDED`, `PENDING → REJECTED → PENDING`. Any other transition returns `409`. Admin actions record `reviewed_by` and `reviewed_at`.
+Lifecycle: `DRAFT → PENDING → APPROVED ⇄ SUSPENDED`, `PENDING → REJECTED → PENDING`. Any other transition returns `409`. Admin actions record `reviewed_by` and `reviewed_at`. `CLOSED` is final: it is set when the seller's account is deleted, and closed shops are only listed with `status=CLOSED`.
 
 Required for submission: `name`, `description`, `business_email`, `business_phone`, `address`, `city`, `state`, `postal_code`, `country`. `gst_number` is optional, validated as a 15-character GSTIN and unique across shops.
 

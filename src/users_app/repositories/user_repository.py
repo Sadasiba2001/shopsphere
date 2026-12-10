@@ -9,7 +9,8 @@ User = get_user_model()
 ACCOUNT_STATUS_FILTERS = {
     AccountStatus.ACTIVE: Q(is_active=True),
     AccountStatus.SUSPENDED: Q(is_active=False, suspended_at__isnull=False),
-    AccountStatus.DEACTIVATED: Q(is_active=False, suspended_at__isnull=True),
+    AccountStatus.DEACTIVATED: Q(is_active=False, suspended_at__isnull=True, deleted_at__isnull=True),
+    AccountStatus.DELETED: Q(deleted_at__isnull=False),
 }
 
 
@@ -68,6 +69,11 @@ class UserRepository:
         return User.objects.select_for_update().filter(pk=user_id).first()
 
     @staticmethod
+    def lock_active(user_ids):
+        users = User.objects.select_for_update(no_key=True).filter(pk__in=user_ids, is_active=True)
+        return set(users.order_by("pk").values_list("pk", flat=True))
+
+    @staticmethod
     def get_with_shop(user_id):
         return User.objects.select_related("shop").filter(pk=user_id).first()
 
@@ -85,4 +91,6 @@ class UserRepository:
             users = users.filter(role=filters["role"])
         if filters.get("status"):
             users = users.filter(ACCOUNT_STATUS_FILTERS[filters["status"]])
+        else:
+            users = users.filter(deleted_at__isnull=True)
         return users.order_by("-date_joined", "-id")

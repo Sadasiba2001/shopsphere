@@ -46,6 +46,10 @@ class RefundRepository:
         return Refund.objects.filter(source_reference=source_reference).exclude(status=RefundStatus.FAILED).exists()
 
     @staticmethod
+    def count_pending(order_ids):
+        return Refund.objects.filter(payment__order_id__in=order_ids, status=RefundStatus.PENDING).count()
+
+    @staticmethod
     def totals_for_payment(payment_id):
         totals = Refund.objects.filter(payment_id=payment_id).aggregate(
             reserved=Sum("amount", filter=~Q(status=RefundStatus.FAILED)),

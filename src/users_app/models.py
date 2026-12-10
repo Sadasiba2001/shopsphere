@@ -47,6 +47,7 @@ class AccountStatus(models.TextChoices):
     ACTIVE = "ACTIVE", "Active"
     SUSPENDED = "SUSPENDED", "Suspended"
     DEACTIVATED = "DEACTIVATED", "Deactivated"
+    DELETED = "DELETED", "Deleted"
 
 
 class User(AbstractBaseUser, PermissionsMixin):
@@ -71,6 +72,7 @@ class User(AbstractBaseUser, PermissionsMixin):
     is_staff = models.BooleanField(default=False)
     suspended_at = models.DateTimeField(null=True, blank=True)
     status_reason = models.TextField(blank=True)
+    deleted_at = models.DateTimeField(null=True, blank=True)
     date_joined = models.DateTimeField(auto_now_add=True)
 
     objects = UserManager()
@@ -85,13 +87,23 @@ class User(AbstractBaseUser, PermissionsMixin):
                 condition=Q(suspended_at__isnull=True) | Q(is_active=False),
                 name="users_user_suspended_is_inactive",
             ),
+            models.CheckConstraint(
+                condition=Q(deleted_at__isnull=True) | Q(is_active=False),
+                name="users_user_deleted_is_inactive",
+            ),
         ]
 
     def __str__(self):
         return self.email
 
     @property
+    def is_deleted(self):
+        return self.deleted_at is not None
+
+    @property
     def account_status(self):
+        if self.is_deleted:
+            return AccountStatus.DELETED
         if self.is_active:
             return AccountStatus.ACTIVE
         return AccountStatus.SUSPENDED if self.suspended_at else AccountStatus.DEACTIVATED
@@ -128,3 +140,34 @@ class UserAdminAction(models.Model):
     def __str__(self):
         return f"{self.action} user {self.user_id}"
 
+
+class DeletionInitiator(models.TextChoices):
+    SELF = "SELF", "Account owner"
+    ADMIN = "ADMIN", "Administrator"
+
+
+class AccountDeletion(models.Model):
+
+    Initiator = DeletionInitiator
+
+    user = models.OneToOneField(User, on_delete=models.PROTECT, related_name="deletion")
+    initiated_by = models.CharField(max_length=5, choices=DeletionInitiator.choices)
+    performed_by = models.ForeignKey(User, on_delete=models.PROTECT, related_name="performed_account_deletions")
+    reason = models.TextField(blank=True)
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        ordering = ["-created_at", "-id"]
+        constraints = [
+            models.CheckConstraint(
+                condition=Q(initiated_by__in=DeletionInitiator.values),
+                name="account_deletion_initiator_valid",
+            ),
+            models.CheckConstraint(
+                condition=Q(initiated_by=DeletionInitiator.SELF) | ~Q(reason=""),
+                name="account_deletion_by_admin_requires_reason",
+            ),
+        ]
+
+    def __str__(self):
+        return f"Deletion of user {self.user_id}"

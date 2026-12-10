@@ -10,6 +10,12 @@ FULFILMENT_FLOW = (
     OrderStatus.DELIVERED,
 )
 
+ACTIVE_ORDER_STATUSES = frozenset({
+    OrderStatus.PENDING,
+    OrderStatus.CONFIRMED,
+    OrderStatus.PROCESSING,
+    OrderStatus.SHIPPED,
+})
 PAYABLE_ORDER_STATUSES = frozenset({OrderStatus.PENDING, OrderStatus.CONFIRMED})
 
 

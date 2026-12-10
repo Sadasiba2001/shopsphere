@@ -1,6 +1,6 @@
-from django.db.models import OuterRef, Prefetch, Subquery
+from django.db.models import OuterRef, Prefetch, Q, Subquery
 
-from src.payments_app.models import Refund
+from src.payments_app.models import Refund, RefundStatus
 from src.returns_app.models import ReturnRequest, ReturnStatus, ReturnStatusHistory
 
 
@@ -66,6 +66,24 @@ class ReturnRepository:
             returns = returns.filter(reference__icontains=search) | returns.filter(
                 order_item__order__order_number__icontains=search
             )
+        return returns
+
+    @classmethod
+    def count_with_status(cls, statuses, customer_id=None, shop_id=None):
+        return cls._owned(ReturnRequest.objects.filter(status__in=statuses), customer_id, shop_id).count()
+
+    @classmethod
+    def list_completed_without_refund(cls, customer_id=None, shop_id=None):
+        missing_refund = Q(refund_status__isnull=True) | Q(refund_status=RefundStatus.FAILED)
+        completed = cls._detailed().filter(missing_refund, status=ReturnStatus.COMPLETED)
+        return list(cls._owned(completed, customer_id, shop_id))
+
+    @staticmethod
+    def _owned(returns, customer_id, shop_id):
+        if customer_id is not None:
+            returns = returns.filter(customer_id=customer_id)
+        if shop_id is not None:
+            returns = returns.filter(order_item__shop_id=shop_id)
         return returns
 
     @staticmethod

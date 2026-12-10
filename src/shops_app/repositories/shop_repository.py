@@ -1,6 +1,6 @@
 from django.utils import timezone
 
-from src.shops_app.models import Shop
+from src.shops_app.models import Shop, ShopApprovalStatus
 
 
 class ShopRepository:
@@ -19,11 +19,16 @@ class ShopRepository:
 
     @staticmethod
     def gst_number_in_use(gst_number, exclude_shop_id=None):
-        return Shop.objects.filter(gst_number=gst_number).exclude(pk=exclude_shop_id).exists()
+        open_shops = Shop.objects.exclude(approval_status=ShopApprovalStatus.CLOSED)
+        return open_shops.filter(gst_number=gst_number).exclude(pk=exclude_shop_id).exists()
 
     @staticmethod
     def get_by_owner(owner_id):
         return Shop.objects.filter(owner_id=owner_id).first()
+
+    @staticmethod
+    def lock_for_owner(owner_id):
+        return Shop.objects.select_for_update().filter(owner_id=owner_id).first()
 
     @staticmethod
     def get_by_slug(slug):
@@ -38,6 +43,8 @@ class ShopRepository:
         shops = Shop.objects.select_related("owner", "reviewed_by")
         if approval_status:
             shops = shops.filter(approval_status=approval_status)
+        else:
+            shops = shops.exclude(approval_status=ShopApprovalStatus.CLOSED)
         if search:
             shops = shops.filter(name__icontains=search)
         return shops
