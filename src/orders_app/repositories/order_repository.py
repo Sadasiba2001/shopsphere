@@ -33,6 +33,10 @@ class OrderRepository:
             status=OrderStatus.DELIVERED,
         ).exists()
 
+    @staticmethod
+    def find_item_for_customer(item_id, customer_id):
+        return OrderItem.objects.filter(pk=item_id, order__customer_id=customer_id).first()
+
     @classmethod
     def get_for_customer(cls, order_id, customer_id):
         return cls._with_items(Order.objects.filter(pk=order_id, customer_id=customer_id)).first()

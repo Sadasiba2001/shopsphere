@@ -23,7 +23,7 @@ from src.payments_app.models import (
     TransactionType,
 )
 from src.payments_app.repositories.payment_repository import PaymentRepository
-from src.payments_app.repositories.refund_repository import RefundRepository
+from src.payments_app.repositories.refund_repository import ZERO, RefundRepository
 from src.payments_app.repositories.transaction_repository import PaymentTransactionRepository
 from src.payments_app.services.payment_notification_service import PaymentNotificationService
 from src.payments_app.services.payment_policy import (
@@ -70,6 +70,24 @@ class RefundService:
         self._gateway.ensure_configured()
         return self._request(requested_by, payment_id, reason, trigger, self._fixed_amount(amount))
 
+    def ensure_available(self):
+        self._gateway.ensure_configured()
+
+    def refundable_amount_for_order(self, order_id):
+        payment = self._payment_repository.find_captured_for_order(order_id)
+        return None if payment is None else self._refundable_amount(payment)
+
+    def refund_return(self, requested_by, return_request):
+        payment = self._payment_repository.find_captured_for_order(return_request.order_item.order_id)
+        if payment is None:
+            raise PaymentNotFound()
+        return self._refund_returned_item(
+            requested_by,
+            payment.id,
+            return_request.refund_amount,
+            return_request.reference,
+        )
+
     def refund_cancellation(self, payment_id, requested_by=None, limit=None):
         return self._request(
             requested_by,
@@ -79,10 +97,29 @@ class RefundService:
             self._cancelled_amount(limit),
         )
 
-    def _request(self, requested_by, payment_id, reason, trigger, amount_for):
+    def _refund_returned_item(self, requested_by, payment_id, amount, return_reference):
+        self._gateway.ensure_configured()
+        return self._request(
+            requested_by,
+            payment_id,
+            f"Refund for return {return_reference}",
+            RefundTrigger.RETURN,
+            self._returned_amount(amount, return_reference),
+            return_reference,
+        )
+
+    def _request(self, requested_by, payment_id, reason, trigger, amount_for, source_reference=""):
         source = self._source_for(trigger)
         with transaction.atomic():
-            refund, payment = self._reserve(requested_by, payment_id, reason, trigger, source, amount_for)
+            refund, payment = self._reserve(
+                requested_by,
+                payment_id,
+                reason,
+                trigger,
+                source,
+                amount_for,
+                source_reference,
+            )
         if refund is None:
             return None
         try:
@@ -102,6 +139,11 @@ class RefundService:
         refund = self._require_refund(refund_id)
         if refund.status != RefundStatus.FAILED:
             raise RefundNotRetryable()
+        if refund.trigger == RefundTrigger.RETURN:
+            retried = self._refund_returned_item(admin, refund.payment_id, refund.amount, refund.source_reference)
+            if retried is None:
+                raise RefundNotRetryable("This return has already been refunded.")
+            return retried
         if refund.trigger != RefundTrigger.CANCELLATION:
             return self.create_refund(admin, refund.payment_id, refund.amount, refund.reason, refund.trigger)
         self._gateway.ensure_configured()
@@ -178,13 +220,24 @@ class RefundService:
 
         return amount_for
 
-    def _reserve(self, requested_by, payment_id, reason, trigger, source, amount_for):
+    def _returned_amount(self, amount, return_reference):
+        def amount_for(order, payment, refundable):
+            if self._refund_repository.has_active_refund_for(return_reference):
+                return ZERO
+            return min(amount, refundable)
+
+        return amount_for
+
+    def _refundable_amount(self, payment):
+        return payment.amount - self._refund_repository.totals_for_payment(payment.id).reserved
+
+    def _reserve(self, requested_by, payment_id, reason, trigger, source, amount_for, source_reference):
         payment = self._payment_repository.get_by_id(payment_id)
         if payment is None:
             raise PaymentNotFound()
         order = self._order_repository.lock(payment.order_id)
         payment = self._payment_repository.lock(payment.id)
-        refundable = payment.amount - self._refund_repository.totals_for_payment(payment.id).reserved
+        refundable = self._refundable_amount(payment)
         amount = amount_for(order, payment, refundable)
         if amount <= 0:
             return None, payment
@@ -193,6 +246,7 @@ class RefundService:
             payment=payment,
             amount=amount,
             trigger=trigger,
+            source_reference=source_reference,
             reason=reason,
             requested_by=requested_by,
             status=RefundStatus.PENDING,

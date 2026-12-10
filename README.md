@@ -60,6 +60,7 @@ python -c "import secrets; print(secrets.token_urlsafe(50))"
 | `RAZORPAY_TEST_API_KEY`, `RAZORPAY_TEST_API_SECRET` | empty | Razorpay Test Mode keys, see [Payments API](#payments-api-razorpay-test-mode) |
 | `RAZORPAY_WEBHOOK_SECRET` | empty | Secret entered when creating the Razorpay webhook |
 | `RAZORPAY_TIMEOUT` | `15` | Razorpay request timeout in seconds |
+| `RETURN_WINDOW_DAYS` | `7` | Days after delivery in which a customer can request a return |
 
 Email is configured through Django 6.1 `MAILERS`; do not add `EMAIL_*` Django settings directly to `settings.py`.
 
@@ -305,13 +306,13 @@ Rules:
 
 ### Order integration (`OrderStockService`)
 
-Used by the orders module. Stock is deducted when an order is placed and returned when an item is cancelled.
+Used by the orders module. Stock is deducted when an order is placed and returned when an item is cancelled or comes back in sellable condition.
 
 | Method | Behaviour |
 |---|---|
 | `has_sufficient_stock(items)` | Read-only pre-check. Not a guarantee; the deduction re-checks under lock |
 | `deduct_for_order(reference, items, performed_by=None)` | All-or-nothing deduction for `{product_id: quantity}`. `InsufficientStock` lists short products. Repeating the same `reference` returns the existing movements without deducting again |
-| `restore_for_order(reference, performed_by=None)` | Returns exactly what was deducted for `reference`. Repeating it is a no-op. `OrderDeductionNotFound` if nothing was deducted |
+| `restore_for_order(reference, performed_by=None, reason=...)` | Returns exactly what was deducted for `reference`. Repeating it is a no-op. `OrderDeductionNotFound` if nothing was deducted |
 
 Every order item has its own reference, so cancelling one item returns only that item's stock, and only once.
 
@@ -462,12 +463,51 @@ Payments only work with `APP_ENV=DEV` and `rzp_test_` keys. Without keys the end
 - Only references, the payment method and status fields are stored. Card details are never received or stored.
 - Order responses include `payment_status` and `is_payable`. `GET /api/orders/admin/` accepts `payment_status`.
 
+## Returns API
+
+Customers return whole order lines. Orders keep their status and totals; returns have their own status and history.
+
+### Workflow
+
+| Status | Meaning | Next |
+|---|---|---|
+| `REQUESTED` | Customer asked for a return | Seller accepts or disputes, admin decides, customer cancels |
+| `SELLER_ACCEPTED`, `SELLER_REJECTED` | The seller's answer, a recommendation for the admin | Admin decides, customer cancels |
+| `APPROVED` | The customer sends the item back | Admin completes or rejects, customer cancels |
+| `COMPLETED` | The item was received and the refund was started | Final |
+| `REJECTED`, `CANCELLED` | Closed without a refund | Final. Only a cancelled return can be requested again |
+
+### Rules
+
+- An item can be returned when it is `DELIVERED`, its order was paid, something is left to refund and no more than `RETURN_WINDOW_DAYS` have passed since delivery.
+- The refund is what the customer paid for the line after product and coupon discounts. Delivery charges are not refunded. It never exceeds what is left of the payment.
+- Stock policy: on completion the admin sends `restock`. `true` returns the quantity to inventory once, `false` is for damaged items.
+- The refund uses the normal Razorpay refund flow with trigger `RETURN`. If it fails, the return stays `COMPLETED` and the refund can be repeated from the return or the payment. A return is never refunded twice.
+- Every change is stored with the user, time and note. Customers, the seller and admins see the notes.
+
+### Endpoints
+
+| Method | Path | Access | Purpose |
+|---|---|---|---|
+| GET, POST | `/api/customer/returns/` | Customer | Own returns (filter `status`); request one with `order_item_id`, `reason`, `details` |
+| GET | `/api/customer/returns/<id>/` | Customer | Own return |
+| POST | `/api/customer/returns/<id>/cancel/` | Customer | Cancel an open return |
+| GET | `/api/customer/returns/order/<order_id>/` | Customer | Which items of an order can be returned, and why not |
+| GET | `/api/returns/seller/`, `/api/returns/seller/<id>/` | Seller | Returns of the seller's shop |
+| POST | `/api/returns/seller/<id>/accept/`, `/reject/` | Seller | Body `note` (required to reject) |
+| GET | `/api/returns/admin/`, `/api/returns/admin/<id>/` | Admin | All returns, filters `status`, `shop`, `search` |
+| POST | `/api/returns/admin/<id>/approve/`, `/reject/` | Admin | Body `note` (required to reject) |
+| POST | `/api/returns/admin/<id>/complete/` | Admin | Body `restock`, optional `note`. Starts the refund |
+| POST | `/api/returns/admin/<id>/refund/` | Admin | Repeats a failed or missing refund |
+
+Reasons: `DAMAGED`, `WRONG_ITEM`, `NOT_AS_DESCRIBED`, `NO_LONGER_NEEDED`, `OTHER` (needs `details`).
+
 ## Email notifications
 
 | Recipient | Emails |
 |---|---|
-| Customer | Welcome, password reset, order placed, payment received or failed, items cancelled, refund started and completed |
-| Seller | Welcome, shop approved, rejected, suspended or reactivated, new order, item status updates, items cancelled by the customer |
+| Customer | Welcome, password reset, order placed, payment received or failed, items cancelled, return approved or rejected, refund started and completed |
+| Seller | Welcome, shop approved, rejected, suspended or reactivated, new order, item status updates, items cancelled by the customer, return requested or approved |
 | Admin | A refund that failed or a second payment for a paid order |
 
 - Emails are sent only after the database change is committed. A failed email is logged and never changes the result of the request.

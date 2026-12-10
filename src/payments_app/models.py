@@ -95,6 +95,7 @@ class Refund(models.Model):
     razorpay_refund_id = models.CharField(max_length=GATEWAY_ID_LENGTH, unique=True, null=True, blank=True)
     status = models.CharField(max_length=10, choices=RefundStatus.choices, default=RefundStatus.PENDING)
     trigger = models.CharField(max_length=12, choices=RefundTrigger.choices, default=RefundTrigger.ADMIN)
+    source_reference = models.CharField(max_length=REFERENCE_LENGTH, blank=True, db_index=True)
     reason = models.CharField(max_length=REASON_LENGTH)
     failure_reason = models.CharField(max_length=REASON_LENGTH, blank=True)
     requested_by = models.ForeignKey(

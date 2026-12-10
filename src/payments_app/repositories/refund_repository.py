@@ -42,6 +42,10 @@ class RefundRepository:
         return refunds.aggregate(total=Sum("amount"))["total"] or ZERO
 
     @staticmethod
+    def has_active_refund_for(source_reference):
+        return Refund.objects.filter(source_reference=source_reference).exclude(status=RefundStatus.FAILED).exists()
+
+    @staticmethod
     def totals_for_payment(payment_id):
         totals = Refund.objects.filter(payment_id=payment_id).aggregate(
             reserved=Sum("amount", filter=~Q(status=RefundStatus.FAILED)),

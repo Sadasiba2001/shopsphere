@@ -47,6 +47,7 @@ INSTALLED_APPS = [
     'src.payments_app',
     'src.coupons_app',
     'src.reviews_app',
+    'src.returns_app',
     'src.wishlist_app',
 ]
 
@@ -185,6 +186,8 @@ RAZORPAY_KEY_ID = env.get_str("RAZORPAY_TEST_API_KEY", "")
 RAZORPAY_KEY_SECRET = env.get_str("RAZORPAY_TEST_API_SECRET", "")
 RAZORPAY_WEBHOOK_SECRET = env.get_str("RAZORPAY_WEBHOOK_SECRET", "")
 RAZORPAY_TIMEOUT = env.get_int("RAZORPAY_TIMEOUT", 15)
+
+RETURN_WINDOW_DAYS = env.get_int("RETURN_WINDOW_DAYS", 7)
 
 
 AUTH_USER_MODEL = "users_app.User"
