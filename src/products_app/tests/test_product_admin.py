@@ -62,10 +62,10 @@ class AdminProductTests(ProductApiTestCase):
         self.product.refresh_from_db()
         self.assertTrue(self.product.is_active)
 
-    def test_no_product_delete_endpoint_is_exposed(self):
-        self.authenticate(self.seller)
+    def test_admin_has_no_product_delete_endpoint(self):
+        self.authenticate(self.admin)
 
-        response = self.client.delete(admin_product_url(self.product.id).replace("admin", "my"))
+        response = self.client.delete(admin_product_url(self.product.id))
 
         self.assertEqual(response.status_code, status.HTTP_405_METHOD_NOT_ALLOWED)
         self.assertTrue(Product.objects.filter(pk=self.product.pk).exists())

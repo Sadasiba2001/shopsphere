@@ -2,6 +2,7 @@ from django.urls import path
 
 from src.orders_app.controllers.admin_order_controller import AdminOrderDetailController, AdminOrderListController
 from src.orders_app.controllers.seller_order_controller import (
+    SellerOrderCancelController,
     SellerOrderDetailController,
     SellerOrderListController,
     SellerOrderTransitionController,
@@ -13,6 +14,7 @@ app_name = "orders"
 urlpatterns = [
     path("seller/", SellerOrderListController.as_view(), name="seller-list"),
     path("seller/<int:order_id>/", SellerOrderDetailController.as_view(), name="seller-detail"),
+    path("seller/<int:order_id>/cancel/", SellerOrderCancelController.as_view(), name="seller-cancel"),
     *[
         path(
             f"seller/<int:order_id>/{action}/",

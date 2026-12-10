@@ -9,6 +9,7 @@ from src.payments_app.serializers.payment_serializer import (
     CreateRefundSerializer,
 )
 from src.payments_app.services.payment_query_service import PaymentQueryService
+from src.payments_app.services.payment_sync_service import PaymentSyncService
 from src.payments_app.services.refund_service import RefundService
 from src.users_app.permissions import IsAdmin
 
@@ -44,3 +45,34 @@ class AdminRefundCreateController(APIView):
             "Refund requested successfully.",
             status.HTTP_201_CREATED,
         )
+
+
+class AdminPaymentSyncController(APIView):
+    permission_classes = [IsAdmin]
+
+    def post(self, request, payment_id):
+        payment = PaymentSyncService().sync_payment(payment_id)
+        return item_response(request, "payment", payment, AdminPaymentSerializer, "Payment status updated.")
+
+
+class AdminRefundRetryController(APIView):
+    permission_classes = [IsAdmin]
+
+    def post(self, request, refund_id):
+        refund = RefundService().retry_refund(request.user, refund_id)
+        return item_response(
+            request,
+            "refund",
+            refund,
+            AdminRefundSerializer,
+            "Refund requested successfully.",
+            status.HTTP_201_CREATED,
+        )
+
+
+class AdminRefundSyncController(APIView):
+    permission_classes = [IsAdmin]
+
+    def post(self, request, refund_id):
+        refund = RefundService().sync_refund(refund_id)
+        return item_response(request, "refund", refund, AdminRefundSerializer, "Refund status updated.")

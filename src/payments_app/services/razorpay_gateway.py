@@ -76,6 +76,18 @@ class RazorpayGateway:
             lambda client: client.payment.fetch(razorpay_payment_id, timeout=self._config.timeout),
         )
 
+    def list_order_payments(self, razorpay_order_id):
+        return self._list(
+            "order.payments",
+            lambda client: client.order.payments(razorpay_order_id, timeout=self._config.timeout),
+        )
+
+    def list_refunds(self, razorpay_payment_id):
+        return self._list(
+            "payment.refunds",
+            lambda client: client.payment.fetch_multiple_refund(razorpay_payment_id, timeout=self._config.timeout),
+        )
+
     def create_refund(self, razorpay_payment_id, amount_paise, receipt, notes):
         payload = {"amount": amount_paise, "receipt": receipt, "notes": notes}
         return self._call(
@@ -108,6 +120,9 @@ class RazorpayGateway:
     def _client(self):
         self._config.require_api_credentials()
         return razorpay.Client(auth=(self._config.key_id, self._config.key_secret))
+
+    def _list(self, operation, request):
+        return self._call(operation, request).get("items", [])
 
     def _call(self, operation, request):
         client = self._client()

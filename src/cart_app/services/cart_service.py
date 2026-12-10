@@ -3,6 +3,7 @@ from django.db import IntegrityError, transaction
 from src.cart_app.exceptions import CartChangedConcurrently, CartItemNotFound, ProductUnavailable
 from src.cart_app.repositories.cart_repository import CartRepository
 from src.cart_app.services.cart_pricing import LineStatus, price_line, summarize
+from src.delivery_app.services.delivery_pricing_service import DeliveryPricingService
 from src.inventory_app.exceptions import InsufficientStock
 from src.inventory_app.services.order_stock_service import OrderStockService
 from src.products_app.repositories.product_repository import ProductRepository
@@ -10,16 +11,24 @@ from src.products_app.repositories.product_repository import ProductRepository
 
 class CartService:
 
-    def __init__(self, cart_repository=CartRepository, product_repository=ProductRepository, stock_service=None):
+    def __init__(
+        self,
+        cart_repository=CartRepository,
+        product_repository=ProductRepository,
+        stock_service=None,
+        delivery_service=None,
+    ):
         self._cart_repository = cart_repository
         self._product_repository = product_repository
         self._stock_service = stock_service or OrderStockService()
+        self._delivery_service = delivery_service or DeliveryPricingService()
 
     def get_my_cart(self, customer):
         cart = self._cart_repository.get_or_create(customer.id)
         items = self._cart_repository.list_items(cart.id)
         visible_ids = self._product_repository.visible_ids([item.product_id for item in items])
-        return summarize([price_line(item, self._status_of(item, visible_ids)) for item in items])
+        lines = [price_line(item, self._status_of(item, visible_ids)) for item in items]
+        return summarize(lines, self._delivery_service.charge_for)
 
     def add_item(self, customer, product_id, quantity):
         product = self._product_repository.get_visible_by_id(product_id)

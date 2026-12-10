@@ -2,7 +2,7 @@ from django.db import IntegrityError, transaction
 
 from src.common.slugs import generate_unique_slug
 from src.inventory_app.services.inventory_initializer import InventoryInitializer
-from src.products_app.exceptions import InvalidDiscountPrice, ProductNotFound, SkuInUse
+from src.products_app.exceptions import InvalidDiscountPrice, ProductArchived, ProductNotFound, SkuInUse
 from src.products_app.repositories.product_repository import ProductRepository
 from src.products_app.services.category_service import CategoryService
 from src.shops_app.services.shop_service import ShopService
@@ -63,7 +63,13 @@ class ProductService:
 
     def get_my_manageable_product(self, owner, product_id):
         shop = self._shop_service.get_sellable_shop(owner)
-        return self._get_shop_product(shop.id, product_id)
+        product = self._get_shop_product(shop.id, product_id)
+        if product.is_archived:
+            raise ProductArchived()
+        return product
+
+    def ensure_can_manage(self, owner):
+        self._shop_service.get_sellable_shop(owner)
 
     def update_my_product(self, owner, product_id, changes):
         product = self.get_my_manageable_product(owner, product_id)

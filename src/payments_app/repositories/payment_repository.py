@@ -25,6 +25,10 @@ class PaymentRepository:
         return Payment.objects.filter(order_id=order_id, status__in=open_statuses).first()
 
     @staticmethod
+    def find_captured_for_order(order_id):
+        return Payment.objects.filter(order_id=order_id, status__in=CAPTURED_PAYMENT_STATUSES).first()
+
+    @staticmethod
     def captured_exists_for_order(order_id, exclude_payment_id=None):
         payments = Payment.objects.filter(order_id=order_id, status__in=CAPTURED_PAYMENT_STATUSES)
         if exclude_payment_id is not None:
@@ -43,10 +47,12 @@ class PaymentRepository:
         return cls._with_details(Payment.objects.filter(pk=payment_id, customer_id=customer_id)).first()
 
     @classmethod
-    def list_for_customer(cls, customer_id, status=None):
+    def list_for_customer(cls, customer_id, filters):
         payments = Payment.objects.filter(customer_id=customer_id)
-        if status:
-            payments = payments.filter(status=status)
+        if filters.get("status"):
+            payments = payments.filter(status=filters["status"])
+        if filters.get("order") is not None:
+            payments = payments.filter(order_id=filters["order"])
         return cls._with_details(payments)
 
     @classmethod

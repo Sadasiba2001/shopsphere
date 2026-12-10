@@ -13,8 +13,8 @@ class PaymentQueryService:
     def __init__(self, payment_repository=PaymentRepository):
         self._payment_repository = payment_repository
 
-    def list_my_payments(self, customer, status=None):
-        return self._payment_repository.list_for_customer(customer.id, status)
+    def list_my_payments(self, customer, filters):
+        return self._payment_repository.list_for_customer(customer.id, filters)
 
     def get_my_payment(self, customer, payment_id):
         return require_payment(self._payment_repository.get_for_customer(payment_id, customer.id))

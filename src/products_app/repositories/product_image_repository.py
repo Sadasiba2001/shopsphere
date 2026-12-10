@@ -4,14 +4,41 @@ from src.products_app.models import ProductImage
 class ProductImageRepository:
 
     @staticmethod
-    def create(product_id, image_url, image_public_id, alt_text, is_primary):
+    def create(product_id, stored_image, dimensions, alt_text, is_primary):
         return ProductImage.objects.create(
             product_id=product_id,
-            image=image_url,
-            image_public_id=image_public_id,
+            image=stored_image.image,
+            thumbnail=stored_image.thumbnail,
+            image_public_id=stored_image.public_id,
+            width=dimensions[0],
+            height=dimensions[1],
             alt_text=alt_text,
             is_primary=is_primary,
         )
+
+    @classmethod
+    def replace_file(cls, image, stored_image, dimensions):
+        return cls.update_fields(
+            image,
+            {
+                "image": stored_image.image,
+                "thumbnail": stored_image.thumbnail,
+                "image_public_id": stored_image.public_id,
+                "width": dimensions[0],
+                "height": dimensions[1],
+            },
+        )
+
+    @staticmethod
+    def update_fields(image, changes):
+        for field_name, value in changes.items():
+            setattr(image, field_name, value)
+        image.save(update_fields=list(changes))
+        return image
+
+    @staticmethod
+    def list_for_product(product_id):
+        return list(ProductImage.objects.filter(product_id=product_id))
 
     @staticmethod
     def count_for_product(product_id):

@@ -16,6 +16,7 @@ from src.inventory_app.services.stock_ledger import StockLedger
 
 ORDER_DEDUCTION_REASON = "Order placed"
 ORDER_RESTORATION_REASON = "Order cancelled"
+ITEM_RETURNED_REASON = "Item returned"
 MAX_REFERENCE_LENGTH = 64
 
 
@@ -60,7 +61,7 @@ class OrderStockService:
         except IntegrityError as error:
             return self._existing_or_raise(reference, MovementType.ORDER_DEDUCTION, error)
 
-    def restore_for_order(self, reference, performed_by=None):
+    def restore_for_order(self, reference, performed_by=None, reason=ORDER_RESTORATION_REASON):
         reference = self._normalize_reference(reference)
         try:
             with transaction.atomic():
@@ -78,7 +79,7 @@ class OrderStockService:
                         MovementType.ORDER_RESTORATION,
                         inventories[deduction.inventory_id].available_quantity + deduction.quantity,
                         performed_by,
-                        ORDER_RESTORATION_REASON,
+                        reason,
                         reference,
                     )
                     for deduction in deductions

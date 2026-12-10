@@ -46,7 +46,21 @@ python -c "import secrets; print(secrets.token_urlsafe(50))"
 | `PASSWORD_RESET_FRONTEND_URL` | `http://localhost:3000/reset-password` | Frontend page that receives `uid` and `token` |
 | `EMAIL_BACKEND` | console when `DEBUG=True`, otherwise SMTP | Django email backend |
 | `EMAIL_HOST`, `EMAIL_PORT`, `EMAIL_HOST_USER`, `EMAIL_HOST_PASSWORD`, `EMAIL_USE_TLS`, `EMAIL_TIMEOUT` | `localhost`, `587`, empty, empty, `True`, `10` | SMTP settings (used only with the SMTP backend) |
+| `EMAIL_SEND_IN_BACKGROUND` | `False` in DEV, `True` in PROD | Send order and payment emails in a background thread |
+| `RESEND_API_KEY` | empty | Resend key, needed when `APP_ENV=PROD` |
+| `FRONTEND_BASE_URL` | `http://localhost:3000` | Base address for links in emails |
 | `DEFAULT_FROM_EMAIL` | `no-reply@shopsphere.local` | Sender address |
+| `PRODUCT_IMAGE_STORAGE` | `local` in DEV, `cloudinary` in PROD | Where new product images are stored |
+| `CLOUD_NAME`, `API_KEY`, `API_SECRET` | empty | Cloudinary credentials, needed when storage is `cloudinary` |
+| `CLOUDINARY_TIMEOUT` | `30` | Cloudinary request timeout in seconds |
+| `PRODUCT_IMAGE_MIN_DIMENSION` | `100` | Shortest accepted side of an uploaded product image, in pixels |
+| `PRODUCT_IMAGE_MAX_DIMENSION` | `1600` | Longest side of the stored image; larger uploads are scaled down |
+| `PRODUCT_IMAGE_THUMBNAIL_DIMENSION` | `400` | Longest side of the thumbnail |
+| `PRODUCT_IMAGE_QUALITY` | `88` | WebP quality (1 to 100) |
+| `RAZORPAY_TEST_API_KEY`, `RAZORPAY_TEST_API_SECRET` | empty | Razorpay Test Mode keys, see [Payments API](#payments-api-razorpay-test-mode) |
+| `RAZORPAY_WEBHOOK_SECRET` | empty | Secret entered when creating the Razorpay webhook |
+| `RAZORPAY_TIMEOUT` | `15` | Razorpay request timeout in seconds |
+| `RETURN_WINDOW_DAYS` | `7` | Days after delivery in which a customer can request a return |
 
 Email is configured through Django 6.1 `MAILERS`; do not add `EMAIL_*` Django settings directly to `settings.py`.
 
@@ -142,6 +156,22 @@ python manage.py createsuperuser
 
 Superusers get `role=ADMIN` and `is_staff=True`. The `IsAdmin` permission requires both.
 
+### Admin user management
+
+| Method | Endpoint | Role | Purpose |
+|---|---|---|---|
+| GET | `admin/?search=&role=&status=` | Admin | Paginated users. `search` matches email, name and phone; `status` is `ACTIVE`, `SUSPENDED` or `DEACTIVATED` |
+| GET | `admin/{id}/` | Admin | User plus the history of admin actions |
+| POST | `admin/{id}/suspend/` | Admin | `reason` required |
+| POST | `admin/{id}/deactivate/` | Admin | `reason` required |
+| POST | `admin/{id}/reactivate/` | Admin | Optional `reason`, kept as a note |
+
+- Suspension is a temporary block, deactivation closes the account. Both set `is_active=False`, so sign-in, token refresh and every existing access token are rejected at once. Data is never deleted.
+- While a seller is suspended or deactivated, their products are hidden from customers and cannot be ordered.
+- Admins cannot change their own account, and admin, staff and superuser accounts are protected (`403`). Manage those on the server.
+- Invalid transitions return `409`. Every action is stored in `UserAdminAction` with the admin, reason and time.
+- No endpoint changes a user's role or privileges.
+
 ### Role permissions
 
 `src/users_app/permissions.py` provides `IsCustomer`, `IsSeller` and `IsAdmin`. They read the role of the authenticated user loaded from the database, never from the request payload.
@@ -186,12 +216,16 @@ Base paths: `/api/products/` and `/api/categories/`. The product's shop is alway
 | GET | `/api/products/search/?search=...` | Public | Same as browse, `search` required |
 | GET | `/api/products/{slug}/` | Public | Visible product details |
 | POST | `/api/products/` | Seller (approved shop) | Create product |
-| GET | `/api/products/my/` | Seller | Own products (any status), filters `search`, `category`, `is_active` |
+| GET | `/api/products/my/` | Seller | Own products (any status), filters `search`, `category`, `is_active`, `archived` (default `false`) |
 | GET, PATCH | `/api/products/my/{id}/` | Seller | View / update own product |
 | POST | `/api/products/my/{id}/activate/`, `deactivate/` | Seller (approved shop) | Toggle `is_active` |
 | POST | `/api/products/my/{id}/images/` | Seller (approved shop) | Multipart `image`, optional `alt_text`, `is_primary` |
+| PATCH | `/api/products/my/{id}/images/{image_id}/` | Seller (approved shop) | `is_primary: true` makes it the main image, `alt_text` changes the description |
+| POST | `/api/products/my/{id}/images/{image_id}/replace/` | Seller (approved shop) | Multipart `image`; keeps position, alt text and main status |
 | DELETE | `/api/products/my/{id}/images/{image_id}/` | Seller (approved shop) | Remove image |
-| GET | `/api/products/admin/` | Admin | All products, filters plus `shop`, `is_active` |
+| DELETE | `/api/products/my/{id}/` | Seller (approved shop) | Delete or archive, see below. Returns `data.result` as `DELETED` or `ARCHIVED` |
+| POST | `/api/products/my/{id}/restore/` | Seller (approved shop) | Restore an archived product as inactive |
+| GET | `/api/products/admin/` | Admin | All products, filters plus `shop`, `is_active`, `archived` (default `false`) |
 | GET | `/api/products/admin/{id}/` | Admin | Any product |
 | POST | `/api/products/admin/{id}/activate/`, `deactivate/` | Admin | Toggle `is_active` |
 | GET | `/api/categories/` | Public | Active categories |
@@ -210,11 +244,36 @@ Rules:
 - Product and category slugs are generated once, stay stable on rename, are globally unique and never equal a route name (`my`, `search`, `admin`).
 - Category names are unique case-insensitively. Only admins manage categories.
 - Public queries return only products that are active, in an active category and in an `APPROVED` shop.
-- Products are never hard-deleted (future orders will reference them). Use deactivation. Shops and categories with products are protected from deletion.
+- Removing a product deletes it permanently only when it has no order or stock history. Otherwise it is archived: hidden from customers and from product and inventory lists, read-only, and its SKU stays reserved until it is restored. Orders are never affected. Shops and categories with products are protected from deletion.
 
 Browse query parameters: `search` (name, descriptions, exact SKU), `category`, `brand` (case-insensitive), `min_price` / `max_price` (on effective price), `ordering` (`newest` default, `oldest`, `price`, `-price`, `name`, `-name`), `page`, `page_size` (max 100).
 
-Images: JPEG, PNG or WebP, up to 5 MB, max 8 per product. Type is checked by extension and file signature. The first image becomes the main image; deleting the main image promotes the oldest remaining one. Files are stored under `MEDIA_ROOT` (`media/`, git-ignored) and served by Django only when `DEBUG=True`.
+Images: JPEG, PNG or WebP, up to 5 MB, max 8 per product. The first image becomes the main image; deleting the main image promotes the oldest remaining one.
+
+Every upload goes through the same steps:
+
+1. Extension, size and file signature are checked.
+2. The file is fully decoded. Damaged files, images below the minimum dimension and images above 50 megapixels are rejected with `400`.
+3. Camera rotation is applied and metadata such as location is removed.
+4. The image is scaled down to the maximum dimension with its aspect ratio kept. Small images are never enlarged.
+5. A WebP version and a thumbnail are stored. `image`, `thumbnail`, `width` and `height` are returned for every image, and products add `main_image` and `main_thumbnail`.
+
+If saving fails, the stored files are removed again. Replaced and deleted files are cleaned up after the database commit, except files that a past order still shows.
+
+### Image storage
+
+| `PRODUCT_IMAGE_STORAGE` | Behaviour |
+|---|---|
+| `local` (default in DEV) | Files go to `MEDIA_ROOT` (`media/`, git-ignored). Django serves them only when `DEBUG=True` |
+| `cloudinary` (default in PROD) | Images are uploaded to the `shopsphere/products` folder of your Cloudinary account and served over HTTPS |
+
+Cloudinary setup:
+
+1. Copy the cloud name, API key and API secret from the Cloudinary console.
+2. Set `CLOUD_NAME`, `API_KEY` and `API_SECRET` in the environment. They are only used by the backend.
+3. Set `PRODUCT_IMAGE_STORAGE=cloudinary` to try it outside production.
+
+API responses have the same shape for both providers. Existing images keep working after switching, because each image remembers where it is stored. Missing credentials return `503`, a failed upload returns `502`, and in both cases nothing is saved. An asset that cannot be deleted is logged with its public ID so it can be removed by hand.
 
 ## Inventory management API
 
@@ -247,15 +306,15 @@ Rules:
 
 ### Order integration (`OrderStockService`)
 
-For the future orders module. No order model exists yet.
+Used by the orders module. Stock is deducted when an order is placed and returned when an item is cancelled or comes back in sellable condition.
 
 | Method | Behaviour |
 |---|---|
 | `has_sufficient_stock(items)` | Read-only pre-check. Not a guarantee; the deduction re-checks under lock |
 | `deduct_for_order(reference, items, performed_by=None)` | All-or-nothing deduction for `{product_id: quantity}`. `InsufficientStock` lists short products. Repeating the same `reference` returns the existing movements without deducting again |
-| `restore_for_order(reference, performed_by=None)` | Returns exactly what was deducted for `reference`. Repeating it is a no-op. `OrderDeductionNotFound` if nothing was deducted |
+| `restore_for_order(reference, performed_by=None, reason=...)` | Returns exactly what was deducted for `reference`. Repeating it is a no-op. `OrderDeductionNotFound` if nothing was deducted |
 
-When to deduct (at order placement or after payment) and which cancellations restore stock are decisions for the orders module (open decision D10 in `docs/`). Partial cancellations are not supported yet.
+Every order item has its own reference, so cancelling one item returns only that item's stock, and only once.
 
 ### Concurrency
 
@@ -269,6 +328,191 @@ Every stock change runs in a transaction:
 Database constraints back this up: `available_quantity >= 0`, movement quantities must be consistent (`new = previous ± quantity`), order movements need a `reference`, and a unique constraint allows one deduction and one restoration per inventory and reference.
 
 SQLite ignores `select_for_update()` and locks the whole database for writes. The compare-and-set update and the constraints still prevent overselling, but a concurrent writer can fail with a lock or conflict error instead of waiting, so callers should retry. On PostgreSQL the row lock makes concurrent requests wait their turn, with no code change needed.
+
+## Delivery charges API
+
+| Method | Path | Purpose |
+|---|---|---|
+| GET | `/api/delivery/admin/pricing/` | Pricing changes, newest first. The first one is in use |
+| POST | `/api/delivery/admin/pricing/` | Admin only. Body `charge`, optional `free_delivery_minimum` |
+
+- One charge applies per order. Delivery is free when the items total after product discounts, before any coupon, reaches `free_delivery_minimum`.
+- Delivery is free until an admin sets a charge.
+- The backend adds `delivery_charge` to the cart, checkout and order. Clients cannot send it.
+- An order keeps the charge it was placed with. Cancelling some items keeps the charge, and cancelling everything removes it.
+- `POST /api/customer/orders/` accepts `expected_total`. If the total changed since checkout, it returns `409` and no order is created.
+
+## Coupons API
+
+| Method | Path | Purpose |
+|---|---|---|
+| GET, POST | `/api/coupons/admin/` | List (filters `search`, `is_active`) or create |
+| GET, PATCH | `/api/coupons/admin/<id>/` | View or edit. The code cannot be changed |
+| POST | `/api/coupons/admin/<id>/activate/`, `/deactivate/` | Switch a coupon on or off |
+
+Settings: `code`, `description`, `discount_type` (`FIXED`, `PERCENTAGE`), `discount_value`, `maximum_discount` (percentage only), `minimum_order_amount`, `starts_at`, `ends_at`, `usage_limit`, `usage_limit_per_customer` (default 1, `null` for no limit), and `products`, `categories`, `shops` as ID lists. Empty lists mean every product is eligible. Otherwise an item is eligible if it matches any of them.
+
+Customers send `coupon_code` to `POST /api/customer/checkout/preview/` and `POST /api/customer/orders/`. Leaving it out removes the coupon.
+
+- The backend calculates the discount. Problems are returned as `400` with the reason in `errors.coupon_code`.
+- When an order is placed, the coupon is locked and checked again, so usage limits hold for simultaneous orders.
+- The discount is split over the eligible items and stored with the order. Cancelling an item removes its share, so the refund is what was paid for it.
+- Cancelling the whole order gives the use back.
+- Delivery is never discounted, and a coupon cannot lower an order below ₹1.00, the smallest payable amount.
+
+## Reviews API
+
+| Method | Path | Who | Purpose |
+|---|---|---|---|
+| GET | `/api/products/<slug>/reviews/` | Public | Active reviews of a product |
+| GET, POST | `/api/customer/reviews/` | Customer | Own reviews, or add one (`product_id`, `rating` 1-5, optional `title`, `comment`) |
+| PATCH, DELETE | `/api/customer/reviews/<id>/` | Customer | Edit or delete an own review |
+| GET | `/api/customer/reviews/product/<product_id>/` | Customer | `can_review` and the customer's review of the product |
+| GET | `/api/reviews/seller/` | Seller | Active reviews of the seller's products. Filters `product`, `rating` |
+| GET | `/api/reviews/admin/`, `/api/reviews/admin/<id>/` | Admin | All reviews. Filters `search`, `product`, `rating`, `is_active` |
+| POST | `/api/reviews/admin/<id>/deactivate/` | Admin | Hide a review. `reason` is required |
+| POST | `/api/reviews/admin/<id>/activate/` | Admin | Show it again. `reason` is optional |
+
+- Customers can review a product once it has been delivered to them, with one review per product.
+- Every activation and deactivation is kept in `moderations`. A deactivated review stays hidden after an edit, or after it is deleted and written again.
+- Products include `average_rating` and `review_count`, counted from active reviews only.
+
+## Wishlist API
+
+| Method | Path | Purpose |
+|---|---|---|
+| GET | `/api/customer/wishlist/` | Wishlist with `is_available` for each product |
+| POST | `/api/customer/wishlist/` | Add `product_id`. Returns `201`, or `200` if it is already there |
+| GET | `/api/customer/wishlist/product-ids/` | IDs only, to show the wishlist state on product pages |
+| DELETE | `/api/customer/wishlist/<product_id>/` | Remove a product |
+
+Products that are deactivated, or whose shop or category is not available, stay in the wishlist with `is_available` set to `false`. They cannot be added.
+
+## Orders API
+
+One order can contain items from several shops. Each item has its own status, and the order status follows the least advanced active item.
+
+`PENDING → CONFIRMED → PROCESSING → SHIPPED → DELIVERED`, or `CANCELLED` from any status before `SHIPPED`.
+
+### Customer endpoints (`/api/customer/orders/`)
+
+| Method | Path | Purpose |
+|---|---|---|
+| GET, POST | `/` | List own orders (filter `status`), place an order with `address_id` and optional `customer_notes` |
+| GET | `/<id>/`, `/<id>/tracking/` | Order details and status history |
+| POST | `/<id>/cancel/` | Cancel every item that has not shipped, optional `reason` |
+| POST | `/<id>/items/<item_id>/cancel/` | Cancel one item, optional `reason` |
+
+### Seller endpoints (`/api/orders/seller/`)
+
+Sellers see and change only the items of their own shop.
+
+| Method | Path | Purpose |
+|---|---|---|
+| GET | `/`, `/<id>/` | Orders with own items, filter `status` |
+| POST | `/<id>/confirm/`, `/process/`, `/ship/`, `/deliver/` | Move own items forward |
+| POST | `/<id>/cancel/` | Cancel own items. `reason` is required, `item_ids` limits it to some items |
+
+Admins can read all orders at `/api/orders/admin/` but cannot change them.
+
+### Cancellation rules
+
+- Cancelling returns the item's stock once, recalculates the totals and records who cancelled it and why.
+- If the order was paid, the difference between the paid amount and the new total is refunded after the cancellation is saved. Repeating a cancellation never refunds twice.
+- A refund that Razorpay rejects never undoes the cancellation. It is stored as `FAILED` and an admin can retry it.
+- A payment that arrives after the order was cancelled is refunded automatically.
+
+## Payments API (Razorpay Test Mode)
+
+Payments only work with `APP_ENV=DEV` and `rzp_test_` keys. Without keys the endpoints return `503` and orders stay unpaid.
+
+### Setup
+
+1. In the Razorpay Dashboard switch to Test Mode and create API keys. Set `RAZORPAY_TEST_API_KEY` and `RAZORPAY_TEST_API_SECRET`.
+2. Add a webhook for `https://<public-backend-host>/api/payments/webhook/razorpay/` with the events `payment.captured`, `payment.failed`, `refund.created`, `refund.processed` and `refund.failed`. Set the same secret in `RAZORPAY_WEBHOOK_SECRET`. Razorpay cannot reach `localhost`, so use a tunnel when testing webhooks.
+3. Keep automatic capture enabled.
+
+### Customer endpoints (`/api/customer/payments/`)
+
+| Method | Path | Purpose |
+|---|---|---|
+| GET | `/` | Own payments, filters `status`, `order` |
+| GET | `/<id>/` | Own payment with refunds and history |
+| POST | `/initiate/` | Body `order_id`. Returns the values for Razorpay Checkout. Repeating it reuses the open payment |
+| POST | `/verify/` | Body `razorpay_order_id`, `razorpay_payment_id`, `razorpay_signature` |
+| POST | `/failure/` | Reports a failed attempt. The status is read from Razorpay |
+| POST | `/<id>/sync/` | Reads the status from Razorpay after an interrupted payment |
+
+### Admin and webhook endpoints (`/api/payments/`)
+
+| Method | Path | Purpose |
+|---|---|---|
+| GET | `/admin/` | All payments, filters `status`, `search`, `order_number`, `date_from`, `date_to` |
+| GET | `/admin/<id>/` | Payment with `refundable_amount`, refunds and transactions |
+| POST | `/admin/<id>/sync/` | Reads the payment status from Razorpay |
+| POST | `/admin/refunds/` | Body `payment_id`, `reason`, optional `amount` (omit for the full balance) |
+| POST | `/admin/refunds/<id>/retry/` | Repeats a failed refund |
+| POST | `/admin/refunds/<id>/sync/` | Reads the refund status from Razorpay |
+| POST | `/webhook/razorpay/` | Signed Razorpay webhooks |
+
+### Rules
+
+- The backend calculates the amount. An order becomes `PAID` only after the signature is valid and Razorpay reports a captured payment with the same order, amount and currency.
+- One captured payment per order is enforced by a database constraint.
+- Each webhook event is processed once, based on its event ID.
+- Only references, the payment method and status fields are stored. Card details are never received or stored.
+- Order responses include `payment_status` and `is_payable`. `GET /api/orders/admin/` accepts `payment_status`.
+
+## Returns API
+
+Customers return whole order lines. Orders keep their status and totals; returns have their own status and history.
+
+### Workflow
+
+| Status | Meaning | Next |
+|---|---|---|
+| `REQUESTED` | Customer asked for a return | Seller accepts or disputes, admin decides, customer cancels |
+| `SELLER_ACCEPTED`, `SELLER_REJECTED` | The seller's answer, a recommendation for the admin | Admin decides, customer cancels |
+| `APPROVED` | The customer sends the item back | Admin completes or rejects, customer cancels |
+| `COMPLETED` | The item was received and the refund was started | Final |
+| `REJECTED`, `CANCELLED` | Closed without a refund | Final. Only a cancelled return can be requested again |
+
+### Rules
+
+- An item can be returned when it is `DELIVERED`, its order was paid, something is left to refund and no more than `RETURN_WINDOW_DAYS` have passed since delivery.
+- The refund is what the customer paid for the line after product and coupon discounts. Delivery charges are not refunded. It never exceeds what is left of the payment.
+- Stock policy: on completion the admin sends `restock`. `true` returns the quantity to inventory once, `false` is for damaged items.
+- The refund uses the normal Razorpay refund flow with trigger `RETURN`. If it fails, the return stays `COMPLETED` and the refund can be repeated from the return or the payment. A return is never refunded twice.
+- Every change is stored with the user, time and note. Customers, the seller and admins see the notes.
+
+### Endpoints
+
+| Method | Path | Access | Purpose |
+|---|---|---|---|
+| GET, POST | `/api/customer/returns/` | Customer | Own returns (filter `status`); request one with `order_item_id`, `reason`, `details` |
+| GET | `/api/customer/returns/<id>/` | Customer | Own return |
+| POST | `/api/customer/returns/<id>/cancel/` | Customer | Cancel an open return |
+| GET | `/api/customer/returns/order/<order_id>/` | Customer | Which items of an order can be returned, and why not |
+| GET | `/api/returns/seller/`, `/api/returns/seller/<id>/` | Seller | Returns of the seller's shop |
+| POST | `/api/returns/seller/<id>/accept/`, `/reject/` | Seller | Body `note` (required to reject) |
+| GET | `/api/returns/admin/`, `/api/returns/admin/<id>/` | Admin | All returns, filters `status`, `shop`, `search` |
+| POST | `/api/returns/admin/<id>/approve/`, `/reject/` | Admin | Body `note` (required to reject) |
+| POST | `/api/returns/admin/<id>/complete/` | Admin | Body `restock`, optional `note`. Starts the refund |
+| POST | `/api/returns/admin/<id>/refund/` | Admin | Repeats a failed or missing refund |
+
+Reasons: `DAMAGED`, `WRONG_ITEM`, `NOT_AS_DESCRIBED`, `NO_LONGER_NEEDED`, `OTHER` (needs `details`).
+
+## Email notifications
+
+| Recipient | Emails |
+|---|---|
+| Customer | Welcome, password reset, order placed, payment received or failed, items cancelled, return approved or rejected, refund started and completed |
+| Seller | Welcome, shop approved, rejected, suspended or reactivated, new order, item status updates, items cancelled by the customer, return requested or approved |
+| Admin | A refund that failed or a second payment for a paid order |
+
+- Emails are sent only after the database change is committed. A failed email is logged and never changes the result of the request.
+- Emails follow real status changes, so repeated requests and duplicate webhooks don't send them again.
+- Payment emails contain the amount and order number only. No payment IDs, keys or gateway errors are included.
 
 ## Testing password reset locally
 

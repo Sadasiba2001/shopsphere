@@ -1,8 +1,9 @@
-from django.db.models import Q
+from django.db.models import Avg, Count, OuterRef, Q, Subquery
 from django.db.models.functions import Coalesce
 from django.utils import timezone
 
 from src.products_app.models import Product
+from src.reviews_app.models import ProductReview
 from src.shops_app.services.shop_status_policy import SELLABLE_STATUSES
 
 ORDERINGS = {
@@ -14,6 +15,15 @@ ORDERINGS = {
     "-name": ("-name", "-id"),
 }
 DEFAULT_ORDERING = "newest"
+
+
+def _review_summary(aggregate):
+    visible_reviews = ProductReview.objects.filter(
+        product_id=OuterRef("pk"),
+        is_active=True,
+        deleted_at__isnull=True,
+    )
+    return Subquery(visible_reviews.order_by().values("product_id").annotate(summary=aggregate).values("summary"))
 
 
 class ProductRepository:
@@ -74,11 +84,32 @@ class ProductRepository:
         Product.objects.filter(pk=product_id).update(is_active=is_active, updated_at=timezone.now())
 
     @staticmethod
+    def lock(product_id):
+        return Product.objects.select_for_update().filter(pk=product_id).first()
+
+    @staticmethod
+    def archive(product_id):
+        now = timezone.now()
+        Product.objects.filter(pk=product_id).update(is_active=False, archived_at=now, updated_at=now)
+
+    @staticmethod
+    def restore(product_id):
+        Product.objects.filter(pk=product_id).update(archived_at=None, updated_at=timezone.now())
+
+    @staticmethod
+    def delete(product):
+        product.delete()
+
+    @staticmethod
     def _base_queryset():
         return (
             Product.objects.select_related("shop", "category", "inventory")
             .prefetch_related("images")
-            .annotate(effective_price=Coalesce("discount_price", "price"))
+            .annotate(
+                effective_price=Coalesce("discount_price", "price"),
+                average_rating=_review_summary(Avg("rating")),
+                review_count=Coalesce(_review_summary(Count("id")), 0),
+            )
         )
 
     @classmethod
@@ -87,6 +118,7 @@ class ProductRepository:
             is_active=True,
             category__is_active=True,
             shop__approval_status__in=SELLABLE_STATUSES,
+            shop__owner__is_active=True,
         )
 
     @staticmethod
@@ -110,6 +142,8 @@ class ProductRepository:
             products = products.filter(brand__iexact=filters["brand"])
         if filters.get("is_active") is not None:
             products = products.filter(is_active=filters["is_active"])
+        if filters.get("archived") is not None:
+            products = products.filter(archived_at__isnull=not filters["archived"])
         if filters.get("in_stock") is True:
             products = products.filter(inventory__available_quantity__gt=0)
         if filters.get("in_stock") is False:

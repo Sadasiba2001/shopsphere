@@ -5,6 +5,7 @@ from django.db import transaction
 from src.orders_app.exceptions import OrderNotFound
 from src.orders_app.models import Order, OrderPaymentStatus
 from src.orders_app.repositories.order_repository import OrderRepository
+from src.orders_app.services.order_status_policy import PAYABLE_ORDER_STATUSES
 from src.payments_app.exceptions import OrderAlreadyPaid, OrderNotPayable, PaymentGatewayRejected
 from src.payments_app.models import DEFAULT_CURRENCY, PaymentStatus, TransactionSource, TransactionStatus, TransactionType
 from src.payments_app.repositories.payment_repository import PaymentRepository
@@ -12,7 +13,6 @@ from src.payments_app.repositories.transaction_repository import PaymentTransact
 from src.payments_app.services.payment_policy import (
     MINIMUM_PAYABLE_AMOUNT,
     OPEN_PAYMENT_STATUSES,
-    PAYABLE_ORDER_STATUSES,
     generate_reference,
     to_paise,
 )

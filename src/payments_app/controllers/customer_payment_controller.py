@@ -3,16 +3,17 @@ from rest_framework.views import APIView
 
 from src.common.controller_responses import item_response, paginated_response, validated_body, validated_query
 from src.payments_app.serializers.payment_serializer import (
+    CustomerPaymentListQuerySerializer,
     InitiatePaymentSerializer,
     PaymentCheckoutSerializer,
     PaymentFailureSerializer,
-    PaymentListQuerySerializer,
     PaymentSerializer,
     VerifyPaymentSerializer,
 )
 from src.payments_app.services.payment_callback_service import PaymentCallbackService
 from src.payments_app.services.payment_initiation_service import PaymentInitiationService
 from src.payments_app.services.payment_query_service import PaymentQueryService
+from src.payments_app.services.payment_sync_service import PaymentSyncService
 from src.users_app.permissions import IsCustomer
 
 
@@ -20,8 +21,8 @@ class CustomerPaymentListController(APIView):
     permission_classes = [IsCustomer]
 
     def get(self, request):
-        query = validated_query(PaymentListQuerySerializer, request)
-        payments = PaymentQueryService().list_my_payments(request.user, query.get("status"))
+        filters = validated_query(CustomerPaymentListQuerySerializer, request)
+        payments = PaymentQueryService().list_my_payments(request.user, filters)
         return paginated_response(request, self, payments, PaymentSerializer, "Payments retrieved successfully.")
 
 
@@ -74,4 +75,12 @@ class CustomerPaymentFailureController(APIView):
             data["razorpay_order_id"],
             data["razorpay_payment_id"],
         )
+        return item_response(request, "payment", payment, PaymentSerializer, "Payment status updated.")
+
+
+class CustomerPaymentSyncController(APIView):
+    permission_classes = [IsCustomer]
+
+    def post(self, request, payment_id):
+        payment = PaymentSyncService().sync_my_payment(request.user, payment_id)
         return item_response(request, "payment", payment, PaymentSerializer, "Payment status updated.")

@@ -5,7 +5,12 @@ from django.core import mail
 from django.test import override_settings
 from rest_framework import status
 
-from src.notifications_app.services.email_notifications import SHOP_APPROVED_SUBJECT, SHOP_REJECTED_SUBJECT
+from src.notifications_app.services.email_notifications import (
+    SHOP_APPROVED_SUBJECT,
+    SHOP_REACTIVATED_SUBJECT,
+    SHOP_REJECTED_SUBJECT,
+    SHOP_SUSPENDED_SUBJECT,
+)
 from src.shops_app.models import Shop
 from src.shops_app.tests.helpers import ShopApiTestCase, admin_url, create_shop
 
@@ -72,13 +77,21 @@ class ShopReviewEmailTests(ShopApiTestCase):
         self.assertNotEqual(repeated.status_code, status.HTTP_200_OK)
         self.assertEqual(len(mail.outbox), 1)
 
-    def test_suspension_sends_no_email(self):
+    def test_suspension_and_reactivation_email_the_owner_once(self):
         self.review("approve")
         mail.outbox.clear()
 
         self.review("suspend", {"reason": "Policy review."})
+        self.review("suspend", {"reason": "Policy review."})
 
-        self.assertEqual(len(mail.outbox), 0)
+        self.assertEqual([message.subject for message in mail.outbox], [SHOP_SUSPENDED_SUBJECT])
+        self.assertEqual(mail.outbox[0].to, [self.seller.email])
+        self.assertIn("Policy review.", mail.outbox[0].body)
+
+        self.review("reactivate")
+
+        self.assertEqual(mail.outbox[-1].subject, SHOP_REACTIVATED_SUBJECT)
+        self.assertEqual(len(mail.outbox), 2)
 
     def test_delivery_failure_does_not_break_approval(self):
         with mock.patch(DJANGO_SEND, side_effect=SMTPException), \

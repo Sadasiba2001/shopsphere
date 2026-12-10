@@ -1,10 +1,12 @@
 import shutil
 import tempfile
 from decimal import Decimal
+from io import BytesIO
 
 from django.core.files.uploadedfile import SimpleUploadedFile
 from django.test import override_settings
 from django.urls import reverse
+from PIL import Image
 
 from src.products_app.models import Category, Product
 from src.shops_app.models import Shop
@@ -17,8 +19,15 @@ ADMIN_PRODUCTS_URL = reverse("products:admin-list")
 CATEGORIES_URL = reverse("categories:list")
 ADMIN_CATEGORIES_URL = reverse("categories:admin-collection")
 
-PNG_BYTES = b"\x89PNG\r\n\x1a\n" + b"\x00" * 64
-JPEG_BYTES = b"\xff\xd8\xff\xe0" + b"\x00" * 64
+
+def image_bytes(image_format="PNG", size=(200, 200), mode="RGB", color="navy", **options):
+    buffer = BytesIO()
+    Image.new(mode, size, color).save(buffer, format=image_format, **options)
+    return buffer.getvalue()
+
+
+PNG_BYTES = image_bytes("PNG")
+JPEG_BYTES = image_bytes("JPEG")
 
 
 def my_product_url(product_id, action=None):
@@ -41,6 +50,10 @@ def my_images_url(product_id):
 
 def my_image_url(product_id, image_id):
     return reverse("products:my-image-detail", args=[product_id, image_id])
+
+
+def replace_image_url(product_id, image_id):
+    return reverse("products:my-image-replace", args=[product_id, image_id])
 
 
 def category_products_url(slug):

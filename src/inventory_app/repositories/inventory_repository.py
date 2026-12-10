@@ -41,6 +41,10 @@ class InventoryRepository:
         return inventory
 
     @staticmethod
+    def delete_for_product(product_id):
+        Inventory.objects.filter(product_id=product_id).delete()
+
+    @staticmethod
     def available_quantities(product_ids):
         return dict(
             Inventory.objects.filter(product_id__in=product_ids).values_list("product_id", "available_quantity")
@@ -60,6 +64,7 @@ class InventoryRepository:
 
     @staticmethod
     def _filtered(inventories, filters):
+        inventories = inventories.filter(product__archived_at__isnull=True)
         search = filters.get("search")
         if search:
             inventories = inventories.filter(Q(product__name__icontains=search) | Q(product__sku__icontains=search))

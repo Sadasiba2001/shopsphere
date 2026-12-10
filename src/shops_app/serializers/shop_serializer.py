@@ -60,6 +60,7 @@ class AdminActionReasonSerializer(RejectUnknownFieldsMixin, serializers.Serializ
 
 class ShopListQuerySerializer(serializers.Serializer):
     status = serializers.ChoiceField(choices=ShopApprovalStatus.choices, required=False)
+    search = serializers.CharField(max_length=150, required=False, allow_blank=True)
 
 
 class UserSummarySerializer(serializers.ModelSerializer):

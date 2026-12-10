@@ -10,5 +10,5 @@ class ImageStorageError(BadGatewayError):
 
 
 class InvalidImage(InvalidInputError):
-    default_message = "The file is not a valid image."
+    default_message = "The file is not a valid JPEG, PNG or WebP image."
     field = "image"

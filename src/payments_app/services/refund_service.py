@@ -1,17 +1,31 @@
+from datetime import timedelta
+
 from django.db import transaction
+from django.utils import timezone
 
 from src.orders_app.repositories.order_repository import OrderRepository
-from src.payments_app.exceptions import InvalidRefundAmount, PaymentGatewayRejected, PaymentNotFound, PaymentNotRefundable
+from src.payments_app.exceptions import (
+    InvalidRefundAmount,
+    PaymentGatewayNotConfigured,
+    PaymentGatewayRejected,
+    PaymentNotFound,
+    PaymentNotRefundable,
+    RefundNotFound,
+    RefundNotRetryable,
+    RefundStillInProgress,
+)
 from src.payments_app.models import (
     REASON_LENGTH,
     RefundStatus,
+    RefundTrigger,
     TransactionSource,
     TransactionStatus,
     TransactionType,
 )
 from src.payments_app.repositories.payment_repository import PaymentRepository
-from src.payments_app.repositories.refund_repository import RefundRepository
+from src.payments_app.repositories.refund_repository import ZERO, RefundRepository
 from src.payments_app.repositories.transaction_repository import PaymentTransactionRepository
+from src.payments_app.services.payment_notification_service import PaymentNotificationService
 from src.payments_app.services.payment_policy import (
     REFUNDABLE_PAYMENT_STATUSES,
     generate_reference,
@@ -23,11 +37,14 @@ from src.payments_app.services.payment_policy import (
 from src.payments_app.services.razorpay_gateway import RazorpayGateway
 
 REFUND_REFERENCE_PREFIX = "RFD"
+CANCELLATION_REFUND_REASON = "Refund for cancelled items"
 GATEWAY_REFUND_STATUSES = {
     "pending": RefundStatus.PENDING,
     "processed": RefundStatus.PROCESSED,
     "failed": RefundStatus.FAILED,
 }
+UNCONFIRMED_REFUND_WINDOW = timedelta(minutes=5)
+UNSENT_REFUND_FAILURE = "The payment gateway never received this refund."
 DEFAULT_REFUND_FAILURE = "The payment gateway reported that the refund failed."
 
 
@@ -40,16 +57,71 @@ class RefundService:
         refund_repository=RefundRepository,
         transaction_repository=PaymentTransactionRepository,
         order_repository=OrderRepository,
+        notifications=None,
     ):
         self._gateway = gateway or RazorpayGateway()
         self._payment_repository = payment_repository
         self._refund_repository = refund_repository
         self._transaction_repository = transaction_repository
         self._order_repository = order_repository
+        self._notifications = notifications or PaymentNotificationService()
 
-    def create_refund(self, admin, payment_id, amount, reason):
+    def create_refund(self, requested_by, payment_id, amount, reason, trigger=RefundTrigger.ADMIN):
         self._gateway.ensure_configured()
-        refund, payment = self._reserve(admin, payment_id, amount, reason)
+        return self._request(requested_by, payment_id, reason, trigger, self._fixed_amount(amount))
+
+    def ensure_available(self):
+        self._gateway.ensure_configured()
+
+    def refundable_amount_for_order(self, order_id):
+        payment = self._payment_repository.find_captured_for_order(order_id)
+        return None if payment is None else self._refundable_amount(payment)
+
+    def refund_return(self, requested_by, return_request):
+        payment = self._payment_repository.find_captured_for_order(return_request.order_item.order_id)
+        if payment is None:
+            raise PaymentNotFound()
+        return self._refund_returned_item(
+            requested_by,
+            payment.id,
+            return_request.refund_amount,
+            return_request.reference,
+        )
+
+    def refund_cancellation(self, payment_id, requested_by=None, limit=None):
+        return self._request(
+            requested_by,
+            payment_id,
+            CANCELLATION_REFUND_REASON,
+            RefundTrigger.CANCELLATION,
+            self._cancelled_amount(limit),
+        )
+
+    def _refund_returned_item(self, requested_by, payment_id, amount, return_reference):
+        self._gateway.ensure_configured()
+        return self._request(
+            requested_by,
+            payment_id,
+            f"Refund for return {return_reference}",
+            RefundTrigger.RETURN,
+            self._returned_amount(amount, return_reference),
+            return_reference,
+        )
+
+    def _request(self, requested_by, payment_id, reason, trigger, amount_for, source_reference=""):
+        source = self._source_for(trigger)
+        with transaction.atomic():
+            refund, payment = self._reserve(
+                requested_by,
+                payment_id,
+                reason,
+                trigger,
+                source,
+                amount_for,
+                source_reference,
+            )
+        if refund is None:
+            return None
         try:
             entity = self._gateway.create_refund(
                 payment.razorpay_payment_id,
@@ -57,10 +129,40 @@ class RefundService:
                 refund.reference,
                 {"refund_reference": refund.reference, "reason": reason},
             )
-        except PaymentGatewayRejected as error:
-            self._mark_failed(refund, error.message)
+        except (PaymentGatewayRejected, PaymentGatewayNotConfigured) as error:
+            self._mark_failed(refund, error.message, source)
             raise
-        self.apply_gateway_refund(refund, entity, TransactionSource.ADMIN)
+        self.apply_gateway_refund(refund, entity, source)
+        return self._refund_repository.get_with_payment(refund.id)
+
+    def retry_refund(self, admin, refund_id):
+        refund = self._require_refund(refund_id)
+        if refund.status != RefundStatus.FAILED:
+            raise RefundNotRetryable()
+        if refund.trigger == RefundTrigger.RETURN:
+            retried = self._refund_returned_item(admin, refund.payment_id, refund.amount, refund.source_reference)
+            if retried is None:
+                raise RefundNotRetryable("This return has already been refunded.")
+            return retried
+        if refund.trigger != RefundTrigger.CANCELLATION:
+            return self.create_refund(admin, refund.payment_id, refund.amount, refund.reason, refund.trigger)
+        self._gateway.ensure_configured()
+        retried = self.refund_cancellation(refund.payment_id, admin, limit=refund.amount)
+        if retried is None:
+            raise RefundNotRetryable("The cancelled items have already been refunded.")
+        return retried
+
+    def sync_refund(self, refund_id):
+        refund = self._require_refund(refund_id)
+        if refund.status != RefundStatus.PENDING:
+            return refund
+        entity = self._find_gateway_refund(refund)
+        if entity is not None:
+            self.apply_gateway_refund(refund, entity, TransactionSource.ADMIN)
+        elif refund.created_at > timezone.now() - UNCONFIRMED_REFUND_WINDOW:
+            raise RefundStillInProgress()
+        else:
+            self._mark_failed(refund, UNSENT_REFUND_FAILURE, TransactionSource.ADMIN)
         return self._refund_repository.get_with_payment(refund.id)
 
     def apply_gateway_refund(self, refund, entity, source):
@@ -77,42 +179,91 @@ class RefundService:
             self._refund_repository.update(refund, changes)
             self._record_outcome(payment, refund, source, entity)
             self._sync_statuses(order, payment)
+            self._notifications.refund_updated(refund, source)
         return refund
 
-    def _reserve(self, admin, payment_id, amount, reason):
-        with transaction.atomic():
-            payment = self._payment_repository.get_by_id(payment_id)
-            if payment is None:
-                raise PaymentNotFound()
-            order = self._order_repository.lock(payment.order_id)
-            payment = self._payment_repository.lock(payment.id)
+    @staticmethod
+    def _source_for(trigger):
+        return TransactionSource.ADMIN if trigger == RefundTrigger.ADMIN else TransactionSource.SYSTEM
+
+    def _require_refund(self, refund_id):
+        refund = self._refund_repository.get_with_payment(refund_id)
+        if refund is None:
+            raise RefundNotFound()
+        return refund
+
+    def _find_gateway_refund(self, refund):
+        entities = self._gateway.list_refunds(refund.payment.razorpay_payment_id)
+        for entity in entities:
+            same_refund = entity["id"] == refund.razorpay_refund_id or entity.get("receipt") == refund.reference
+            if same_refund and entity.get("amount") == to_paise(refund.amount):
+                return entity
+        return None
+
+    @staticmethod
+    def _fixed_amount(amount):
+        def amount_for(order, payment, refundable):
+            refund_amount = refundable if amount is None else amount
             if payment.status not in REFUNDABLE_PAYMENT_STATUSES:
                 raise PaymentNotRefundable()
-            refundable = payment.amount - self._refund_repository.totals_for_payment(payment.id).reserved
-            refund_amount = refundable if amount is None else amount
             if refundable <= 0 or refund_amount > refundable:
                 raise InvalidRefundAmount(f"Refund amount exceeds the refundable amount of {refundable}.")
-            refund = self._refund_repository.create(
-                reference=generate_reference(REFUND_REFERENCE_PREFIX),
-                payment=payment,
-                amount=refund_amount,
-                reason=reason,
-                requested_by=admin,
-                status=RefundStatus.PENDING,
-            )
-            self._transaction_repository.record(
-                payment,
-                TransactionType.REFUND_INITIATED,
-                TransactionStatus.PENDING,
-                TransactionSource.ADMIN,
-                refund.amount,
-                gateway_reference=refund.reference,
-                refund=refund,
-            )
-            self._sync_statuses(order, payment)
+            return refund_amount
+
+        return amount_for
+
+    def _cancelled_amount(self, limit):
+        def amount_for(order, payment, refundable):
+            already_refunded = self._refund_repository.reserved_total_for_trigger(payment.id, RefundTrigger.CANCELLATION)
+            due = payment.amount - order.total_amount - already_refunded
+            return min(due, refundable) if limit is None else min(due, refundable, limit)
+
+        return amount_for
+
+    def _returned_amount(self, amount, return_reference):
+        def amount_for(order, payment, refundable):
+            if self._refund_repository.has_active_refund_for(return_reference):
+                return ZERO
+            return min(amount, refundable)
+
+        return amount_for
+
+    def _refundable_amount(self, payment):
+        return payment.amount - self._refund_repository.totals_for_payment(payment.id).reserved
+
+    def _reserve(self, requested_by, payment_id, reason, trigger, source, amount_for, source_reference):
+        payment = self._payment_repository.get_by_id(payment_id)
+        if payment is None:
+            raise PaymentNotFound()
+        order = self._order_repository.lock(payment.order_id)
+        payment = self._payment_repository.lock(payment.id)
+        refundable = self._refundable_amount(payment)
+        amount = amount_for(order, payment, refundable)
+        if amount <= 0:
+            return None, payment
+        refund = self._refund_repository.create(
+            reference=generate_reference(REFUND_REFERENCE_PREFIX),
+            payment=payment,
+            amount=amount,
+            trigger=trigger,
+            source_reference=source_reference,
+            reason=reason,
+            requested_by=requested_by,
+            status=RefundStatus.PENDING,
+        )
+        self._transaction_repository.record(
+            payment,
+            TransactionType.REFUND_INITIATED,
+            TransactionStatus.PENDING,
+            source,
+            refund.amount,
+            gateway_reference=refund.reference,
+            refund=refund,
+        )
+        self._sync_statuses(order, payment)
         return refund, payment
 
-    def _mark_failed(self, refund, failure_reason):
+    def _mark_failed(self, refund, failure_reason, source):
         with transaction.atomic():
             order, payment, refund = self._lock(refund)
             if refund.status != RefundStatus.PENDING or refund.razorpay_refund_id:
@@ -125,7 +276,7 @@ class RefundService:
                 payment,
                 TransactionType.REFUND_FAILURE,
                 TransactionStatus.FAILED,
-                TransactionSource.ADMIN,
+                source,
                 refund.amount,
                 gateway_reference=refund.reference,
                 refund=refund,

@@ -34,7 +34,16 @@ class RefundRepository:
 
     @staticmethod
     def get_with_payment(refund_id):
-        return Refund.objects.select_related("payment", "requested_by").get(pk=refund_id)
+        return Refund.objects.select_related("payment__order", "payment__customer", "requested_by").filter(pk=refund_id).first()
+
+    @staticmethod
+    def reserved_total_for_trigger(payment_id, trigger):
+        refunds = Refund.objects.filter(payment_id=payment_id, trigger=trigger).exclude(status=RefundStatus.FAILED)
+        return refunds.aggregate(total=Sum("amount"))["total"] or ZERO
+
+    @staticmethod
+    def has_active_refund_for(source_reference):
+        return Refund.objects.filter(source_reference=source_reference).exclude(status=RefundStatus.FAILED).exists()
 
     @staticmethod
     def totals_for_payment(payment_id):

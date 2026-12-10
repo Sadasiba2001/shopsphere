@@ -4,7 +4,7 @@ from rest_framework import serializers
 
 from src.common.serializers import RejectUnknownFieldsMixin
 from src.payments_app.models import GATEWAY_ID_LENGTH, REASON_LENGTH, Payment, PaymentStatus, PaymentTransaction, Refund
-from src.payments_app.services.payment_policy import to_paise
+from src.payments_app.services.payment_policy import refundable_amount, to_paise
 
 MONEY_FIELD_OPTIONS = {"max_digits": 14, "decimal_places": 2, "read_only": True}
 GATEWAY_ID_FIELD_OPTIONS = {"max_length": GATEWAY_ID_LENGTH, "trim_whitespace": True}
@@ -33,6 +33,10 @@ class CreateRefundSerializer(RejectUnknownFieldsMixin, serializers.Serializer):
 
 class PaymentListQuerySerializer(serializers.Serializer):
     status = serializers.ChoiceField(choices=PaymentStatus.choices, required=False)
+
+
+class CustomerPaymentListQuerySerializer(PaymentListQuerySerializer):
+    order = serializers.IntegerField(min_value=1, required=False)
 
 
 class AdminPaymentListQuerySerializer(PaymentListQuerySerializer):
@@ -92,7 +96,7 @@ class AdminRefundSerializer(RefundSerializer):
     requested_by = serializers.SerializerMethodField()
 
     class Meta(RefundSerializer.Meta):
-        fields = (*RefundSerializer.Meta.fields, "payment_id", "failure_reason", "requested_by")
+        fields = (*RefundSerializer.Meta.fields, "payment_id", "trigger", "failure_reason", "requested_by")
         read_only_fields = fields
 
     def get_requested_by(self, refund):
@@ -132,12 +136,16 @@ class PaymentSerializer(serializers.ModelSerializer):
 
 class AdminPaymentSerializer(PaymentSerializer):
     customer = serializers.SerializerMethodField()
+    refundable_amount = serializers.SerializerMethodField()
     refunds = AdminRefundSerializer(many=True, read_only=True)
     transactions = AdminPaymentTransactionSerializer(many=True, read_only=True)
 
     class Meta(PaymentSerializer.Meta):
-        fields = (*PaymentSerializer.Meta.fields, "customer")
+        fields = (*PaymentSerializer.Meta.fields, "refundable_amount", "customer")
         read_only_fields = fields
+
+    def get_refundable_amount(self, payment):
+        return str(refundable_amount(payment))
 
     def get_customer(self, payment):
         customer = payment.customer

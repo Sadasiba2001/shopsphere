@@ -1,7 +1,7 @@
 from django.db.models import Prefetch
 from django.utils import timezone
 
-from src.orders_app.models import Order, OrderItem, OrderStatusHistory
+from src.orders_app.models import Order, OrderItem, OrderStatus, OrderStatusHistory
 
 
 class OrderRepository:
@@ -13,6 +13,29 @@ class OrderRepository:
     @staticmethod
     def create_items(order, items_fields):
         return OrderItem.objects.bulk_create([OrderItem(order=order, **fields) for fields in items_fields])
+
+    @staticmethod
+    def get_with_customer(order_id):
+        return Order.objects.select_related("customer").get(pk=order_id)
+
+    @staticmethod
+    def list_items_with_shops(order_id, item_ids=None):
+        items = OrderItem.objects.filter(order_id=order_id).select_related("shop__owner")
+        if item_ids is not None:
+            items = items.filter(pk__in=item_ids)
+        return list(items)
+
+    @staticmethod
+    def has_received_product(customer_id, product_id):
+        return OrderItem.objects.filter(
+            order__customer_id=customer_id,
+            product_id=product_id,
+            status=OrderStatus.DELIVERED,
+        ).exists()
+
+    @staticmethod
+    def find_item_for_customer(item_id, customer_id):
+        return OrderItem.objects.filter(pk=item_id, order__customer_id=customer_id).first()
 
     @classmethod
     def get_for_customer(cls, order_id, customer_id):
@@ -46,6 +69,8 @@ class OrderRepository:
         orders = Order.objects.select_related("customer")
         if filters.get("status"):
             orders = orders.filter(status=filters["status"])
+        if filters.get("payment_status"):
+            orders = orders.filter(payment_status=filters["payment_status"])
         if filters.get("search"):
             orders = orders.filter(order_number__icontains=filters["search"])
         if filters.get("customer") is not None:
@@ -83,13 +108,15 @@ class OrderRepository:
     @staticmethod
     def _with_items(orders, shop_id=None):
         items = OrderItem.objects.all()
+        history = OrderStatusHistory.objects.select_related("changed_by", "order_item")
         if shop_id is not None:
             items = items.filter(shop_id=shop_id)
+            history = history.filter(order_item__shop_id=shop_id)
         return orders.prefetch_related(
             Prefetch("items", queryset=items, to_attr="visible_items"),
             Prefetch(
                 "status_history",
-                queryset=OrderStatusHistory.objects.select_related("changed_by", "order_item"),
+                queryset=history,
                 to_attr="history",
             ),
         )

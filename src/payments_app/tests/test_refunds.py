@@ -1,12 +1,15 @@
+from datetime import timedelta
 from decimal import Decimal
 
 import requests
+from django.urls import reverse
+from django.utils import timezone
 from razorpay.errors import BadRequestError
 
 from src.inventory_app.models import Inventory
 from src.orders_app.models import OrderPaymentStatus
 from src.payments_app.models import PaymentStatus, PaymentTransaction, Refund, RefundStatus, TransactionType
-from src.payments_app.tests.helpers import PaymentApiTestCase, refund_entity
+from src.payments_app.tests.helpers import PaymentApiTestCase, admin_payment_url, refund_entity
 
 
 class RefundTests(PaymentApiTestCase):
@@ -64,6 +67,15 @@ class RefundTests(PaymentApiTestCase):
         self.assertEqual(final.status_code, 201, final.data)
         payment.refresh_from_db()
         self.assertEqual(payment.status, PaymentStatus.REFUNDED)
+
+    def test_admin_sees_the_remaining_refundable_amount(self):
+        payment = self.paid_payment()
+        self.refund(payment, "500.00")
+
+        data = self.client.get(admin_payment_url(payment.id)).data["data"]["payment"]
+
+        self.assertEqual(data["refundable_amount"], "1899.98")
+        self.assertEqual(data["refunds"][0]["trigger"], "ADMIN")
 
     def test_refund_exceeding_captured_amount_is_rejected(self):
         payment = self.paid_payment()
@@ -164,3 +176,47 @@ class RefundTests(PaymentApiTestCase):
         self.send_webhook("refund.processed", "refund", entity, event_id="evt_r2")
 
         self.assertEqual(PaymentTransaction.objects.filter(transaction_type=TransactionType.REFUND_SUCCESS).count(), 1)
+
+    def refund_action(self, refund, action):
+        self.authenticate(self.admin)
+        return self.client.post(reverse(f"payments:admin-refund-{action}", args=[refund.id]))
+
+    def test_failed_refund_can_be_retried(self):
+        payment = self.paid_payment()
+        self.razorpay.payment.refund.side_effect = BadRequestError("Insufficient balance.")
+        self.refund(payment, "100.00")
+        failed = Refund.objects.get()
+        self.razorpay.payment.refund.side_effect = self._gateway_refund
+
+        response = self.refund_action(failed, "retry")
+
+        self.assertEqual(response.status_code, 201, response.data)
+        self.assertEqual(response.data["data"]["refund"]["status"], RefundStatus.PROCESSED)
+        self.assertEqual(response.data["data"]["refund"]["amount"], "100.00")
+        self.assertEqual(self.refund_action(Refund.objects.last(), "retry").status_code, 409)
+
+    def test_sync_settles_refund_after_a_timeout(self):
+        payment = self.paid_payment()
+        self.razorpay.payment.refund.side_effect = requests.Timeout("timed out")
+        self.refund(payment, "100.00")
+        refund = Refund.objects.get()
+        self.razorpay.payment.fetch_multiple_refund.return_value = {"items": [refund_entity(refund)]}
+
+        response = self.refund_action(refund, "sync")
+
+        self.assertEqual(response.data["data"]["refund"]["status"], RefundStatus.PROCESSED)
+
+    def test_sync_releases_a_refund_the_gateway_never_received(self):
+        payment = self.paid_payment()
+        self.razorpay.payment.refund.side_effect = requests.Timeout("timed out")
+        self.refund(payment, "100.00")
+        refund = Refund.objects.get()
+        self.razorpay.payment.fetch_multiple_refund.return_value = {"items": []}
+
+        self.assertEqual(self.refund_action(refund, "sync").status_code, 409)
+
+        Refund.objects.update(created_at=timezone.now() - timedelta(minutes=10))
+        response = self.refund_action(refund, "sync")
+        payment.refresh_from_db()
+        self.assertEqual(response.data["data"]["refund"]["status"], RefundStatus.FAILED)
+        self.assertEqual(payment.status, PaymentStatus.SUCCESS)

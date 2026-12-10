@@ -3,12 +3,12 @@ from decimal import Decimal
 
 from django.utils import timezone
 
-from src.orders_app.models import OrderPaymentStatus, OrderStatus
-from src.payments_app.models import REASON_LENGTH, PaymentStatus
+from src.orders_app.models import OrderPaymentStatus
+from src.payments_app.models import REASON_LENGTH, PaymentStatus, RefundStatus
 
 PAISE_PER_RUPEE = 100
+ZERO = Decimal("0.00")
 MINIMUM_PAYABLE_AMOUNT = Decimal("1.00")
-PAYABLE_ORDER_STATUSES = frozenset({OrderStatus.PENDING, OrderStatus.CONFIRMED})
 REFUNDABLE_PAYMENT_STATUSES = frozenset({
     PaymentStatus.SUCCESS,
     PaymentStatus.REFUND_PENDING,
@@ -52,6 +52,14 @@ def safe_refund_metadata(entity):
 def failure_reason_from(entity, default="Payment failed."):
     reason = entity.get("error_description") or entity.get("error_reason") or default
     return str(reason)[:REASON_LENGTH]
+
+
+
+def refundable_amount(payment):
+    if payment.status not in REFUNDABLE_PAYMENT_STATUSES:
+        return ZERO
+    reserved = sum((refund.amount for refund in payment.refunds.all() if refund.status != RefundStatus.FAILED), ZERO)
+    return payment.amount - reserved
 
 
 def payment_status_after_refunds(amount, processed_total, has_pending):

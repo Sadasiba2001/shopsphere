@@ -78,15 +78,24 @@ class RefundStatus(models.TextChoices):
     FAILED = "FAILED", "Failed"
 
 
+class RefundTrigger(models.TextChoices):
+    ADMIN = "ADMIN", "Admin"
+    CANCELLATION = "CANCELLATION", "Order cancellation"
+    RETURN = "RETURN", "Return request"
+
+
 class Refund(models.Model):
 
     Status = RefundStatus
+    Trigger = RefundTrigger
 
     reference = models.CharField(max_length=REFERENCE_LENGTH, unique=True, editable=False)
     payment = models.ForeignKey(Payment, on_delete=models.PROTECT, related_name="refunds")
     amount = models.DecimalField(**MONEY_OPTIONS)
     razorpay_refund_id = models.CharField(max_length=GATEWAY_ID_LENGTH, unique=True, null=True, blank=True)
     status = models.CharField(max_length=10, choices=RefundStatus.choices, default=RefundStatus.PENDING)
+    trigger = models.CharField(max_length=12, choices=RefundTrigger.choices, default=RefundTrigger.ADMIN)
+    source_reference = models.CharField(max_length=REFERENCE_LENGTH, blank=True, db_index=True)
     reason = models.CharField(max_length=REASON_LENGTH)
     failure_reason = models.CharField(max_length=REASON_LENGTH, blank=True)
     requested_by = models.ForeignKey(
@@ -104,6 +113,7 @@ class Refund(models.Model):
         constraints = [
             models.CheckConstraint(condition=Q(status__in=RefundStatus.values), name="refund_status_valid"),
             models.CheckConstraint(condition=Q(amount__gt=0), name="refund_amount_positive"),
+            models.CheckConstraint(condition=Q(trigger__in=RefundTrigger.values), name="refund_trigger_valid"),
         ]
         indexes = [
             models.Index(fields=["payment", "status"], name="refund_payment_status_idx"),
@@ -132,6 +142,7 @@ class TransactionSource(models.TextChoices):
     CUSTOMER = "CUSTOMER", "Customer"
     ADMIN = "ADMIN", "Admin"
     WEBHOOK = "WEBHOOK", "Webhook"
+    SYSTEM = "SYSTEM", "System"
 
 
 class PaymentTransaction(models.Model):

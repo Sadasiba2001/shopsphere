@@ -57,6 +57,7 @@ class CartSummary:
     item_count: int
     subtotal: Decimal
     discount_total: Decimal
+    delivery_charge: Decimal
     total: Decimal
 
     @property
@@ -82,14 +83,17 @@ def price_line(item, status):
     )
 
 
-def summarize(lines):
+def summarize(lines, delivery_charge_for):
     counted = [line for line in lines if line.is_available]
     subtotal = money(sum((line.original_unit_price * line.quantity for line in counted), ZERO))
     discount_total = money(sum((line.discount for line in counted), ZERO))
+    items_total = money(subtotal - discount_total)
+    delivery_charge = money(delivery_charge_for(items_total) if counted else ZERO)
     return CartSummary(
         lines=lines,
         item_count=sum(line.quantity for line in counted),
         subtotal=subtotal,
         discount_total=discount_total,
-        total=money(subtotal - discount_total),
+        delivery_charge=delivery_charge,
+        total=money(items_total + delivery_charge),
     )

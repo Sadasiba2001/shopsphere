@@ -12,13 +12,36 @@ class ProductImageUploadSerializer(RejectUnknownFieldsMixin, serializers.Seriali
     is_primary = serializers.BooleanField(required=False, default=False)
 
 
+class ProductImageReplaceSerializer(RejectUnknownFieldsMixin, serializers.Serializer):
+    image = serializers.FileField(validators=[validate_image_file])
+
+
+class ProductImageUpdateSerializer(RejectUnknownFieldsMixin, serializers.Serializer):
+    alt_text = serializers.CharField(required=False, allow_blank=True, max_length=200)
+    is_primary = serializers.BooleanField(required=False)
+
+    def validate_is_primary(self, value):
+        if not value:
+            raise serializers.ValidationError("Choose another image as the main image instead.")
+        return value
+
+    def validate(self, attrs):
+        if not attrs:
+            raise serializers.ValidationError("Provide alt_text or is_primary.")
+        return attrs
+
+
 class ProductImageSerializer(serializers.ModelSerializer):
     image = serializers.SerializerMethodField()
+    thumbnail = serializers.SerializerMethodField()
 
     class Meta:
         model = ProductImage
-        fields = ("id", "image", "alt_text", "is_primary", "created_at")
+        fields = ("id", "image", "thumbnail", "width", "height", "alt_text", "is_primary", "created_at")
         read_only_fields = fields
 
     def get_image(self, product_image):
         return resolve_image_url(product_image.image, self.context.get("request"))
+
+    def get_thumbnail(self, product_image):
+        return resolve_image_url(product_image.thumbnail or product_image.image, self.context.get("request"))

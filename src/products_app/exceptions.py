@@ -5,6 +5,14 @@ class ProductNotFound(NotFoundError):
     default_message = "Product not found."
 
 
+class ProductArchived(ConflictError):
+    default_message = "This product is archived. Restore it first."
+
+
+class ProductNotArchived(ConflictError):
+    default_message = "This product is not archived."
+
+
 class CategoryNotFound(NotFoundError):
     default_message = "Category not found."
 

@@ -1,6 +1,6 @@
 from dataclasses import dataclass
 
-from src.orders_app.models import OrderStatus
+from src.orders_app.models import OrderPaymentStatus, OrderStatus
 
 FULFILMENT_FLOW = (
     OrderStatus.PENDING,
@@ -9,6 +9,8 @@ FULFILMENT_FLOW = (
     OrderStatus.SHIPPED,
     OrderStatus.DELIVERED,
 )
+
+PAYABLE_ORDER_STATUSES = frozenset({OrderStatus.PENDING, OrderStatus.CONFIRMED})
 
 
 @dataclass(frozen=True)
@@ -27,14 +29,14 @@ PROCESS = ItemTransition("process", frozenset({OrderStatus.CONFIRMED}), OrderSta
 SHIP = ItemTransition("ship", frozenset({OrderStatus.PROCESSING}), OrderStatus.SHIPPED, "shipped")
 DELIVER = ItemTransition("deliver", frozenset({OrderStatus.SHIPPED}), OrderStatus.DELIVERED, "delivered")
 
-CUSTOMER_CANCEL = ItemTransition(
-    "cancel",
-    frozenset({OrderStatus.PENDING, OrderStatus.CONFIRMED, OrderStatus.PROCESSING}),
-    OrderStatus.CANCELLED,
-    "cancelled",
-)
+CANCELLABLE_ITEM_STATUSES = frozenset({OrderStatus.PENDING, OrderStatus.CONFIRMED, OrderStatus.PROCESSING})
+CANCEL = ItemTransition("cancel", CANCELLABLE_ITEM_STATUSES, OrderStatus.CANCELLED, "cancelled")
 
 SELLER_TRANSITIONS = {transition.action: transition for transition in (CONFIRM, PROCESS, SHIP, DELIVER)}
+
+
+def is_payable(order):
+    return order.payment_status == OrderPaymentStatus.UNPAID and order.status in PAYABLE_ORDER_STATUSES
 
 
 def derive_order_status(item_statuses):

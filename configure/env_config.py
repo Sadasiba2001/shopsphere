@@ -46,3 +46,20 @@ def _postgres_database():
         **database,
         "OPTIONS": {"sslmode": "require"},
     }
+
+
+class ImageStorageProvider(StrEnum):
+    LOCAL = "local"
+    CLOUDINARY = "cloudinary"
+
+
+def get_image_storage_provider(app_environment):
+    default = ImageStorageProvider.CLOUDINARY if app_environment == AppEnvironment.PROD else ImageStorageProvider.LOCAL
+    value = env.get_str("PRODUCT_IMAGE_STORAGE", default).lower()
+    try:
+        return ImageStorageProvider(value)
+    except ValueError as error:
+        allowed = ", ".join(ImageStorageProvider)
+        raise ImproperlyConfigured(
+            f"The PRODUCT_IMAGE_STORAGE environment variable must be one of: {allowed}."
+        ) from error

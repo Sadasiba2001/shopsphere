@@ -31,6 +31,18 @@ class PaymentNotRefundable(ConflictError):
     default_message = "Only successful payments can be refunded."
 
 
+class RefundNotFound(NotFoundError):
+    default_message = "Refund not found."
+
+
+class RefundNotRetryable(ConflictError):
+    default_message = "Only failed refunds can be retried."
+
+
+class RefundStillInProgress(ConflictError):
+    default_message = "This refund was requested a moment ago. Check its status again in a few minutes."
+
+
 class InvalidRefundAmount(InvalidInputError):
     default_message = "Refund amount exceeds the refundable amount."
     field = "amount"

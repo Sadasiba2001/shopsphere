@@ -42,8 +42,13 @@ INSTALLED_APPS = [
     'src.customers_app',
     'src.cart_app',
     'src.notifications_app',
+    'src.delivery_app',
     'src.orders_app',
     'src.payments_app',
+    'src.coupons_app',
+    'src.reviews_app',
+    'src.returns_app',
+    'src.wishlist_app',
 ]
 
 MIDDLEWARE = [
@@ -124,6 +129,12 @@ MEDIA_ROOT = BASE_DIR / 'media'
 
 FILE_UPLOAD_PERMISSIONS = 0o644
 
+PRODUCT_IMAGE_MIN_DIMENSION = env.get_int("PRODUCT_IMAGE_MIN_DIMENSION", 100)
+PRODUCT_IMAGE_MAX_DIMENSION = env.get_int("PRODUCT_IMAGE_MAX_DIMENSION", 1600)
+PRODUCT_IMAGE_THUMBNAIL_DIMENSION = env.get_int("PRODUCT_IMAGE_THUMBNAIL_DIMENSION", 400)
+PRODUCT_IMAGE_QUALITY = env.get_int("PRODUCT_IMAGE_QUALITY", 88)
+PRODUCT_IMAGE_STORAGE = env_config.get_image_storage_provider(APP_ENV)
+
 CLOUDINARY_CLOUD_NAME = env.get_str("CLOUD_NAME", "")
 CLOUDINARY_API_KEY = env.get_str("API_KEY", "")
 CLOUDINARY_API_SECRET = env.get_str("API_SECRET", "")
@@ -165,6 +176,8 @@ RESEND_API_KEY = env.get_str("RESEND_API_KEY", "")
 
 RESEND_TIMEOUT = email_timeout
 
+EMAIL_SEND_IN_BACKGROUND = env.get_bool("EMAIL_SEND_IN_BACKGROUND", default=APP_ENV == AppEnvironment.PROD)
+
 FRONTEND_BASE_URL = env.get_str("FRONTEND_BASE_URL", "http://localhost:3000").rstrip("/")
 
 
@@ -173,6 +186,8 @@ RAZORPAY_KEY_ID = env.get_str("RAZORPAY_TEST_API_KEY", "")
 RAZORPAY_KEY_SECRET = env.get_str("RAZORPAY_TEST_API_SECRET", "")
 RAZORPAY_WEBHOOK_SECRET = env.get_str("RAZORPAY_WEBHOOK_SECRET", "")
 RAZORPAY_TIMEOUT = env.get_int("RAZORPAY_TIMEOUT", 15)
+
+RETURN_WINDOW_DAYS = env.get_int("RETURN_WINDOW_DAYS", 7)
 
 
 AUTH_USER_MODEL = "users_app.User"

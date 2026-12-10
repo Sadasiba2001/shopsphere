@@ -1,29 +1,20 @@
 import logging
 from dataclasses import dataclass
+from io import BytesIO
 
 import cloudinary.uploader
 import cloudinary.utils
 from cloudinary.exceptions import BadRequest
 from cloudinary.exceptions import Error as CloudinaryError
 from django.conf import settings
-from django.db import transaction
 
 from src.common.storage.exceptions import ImageStorageError, ImageStorageNotConfigured, InvalidImage
+from src.common.storage.image_storage import ImageStorage, StoredImage
 
 logger = logging.getLogger(__name__)
 
 ROOT_FOLDER = "shopsphere"
 DELETED_RESULTS = frozenset({"ok", "not found"})
-
-
-class ImageFolder:
-    PRODUCTS = "products"
-
-
-@dataclass(frozen=True)
-class StoredImage:
-    secure_url: str
-    public_id: str
 
 
 @dataclass(frozen=True)
@@ -53,17 +44,16 @@ class CloudinaryConfig:
         }
 
 
-class CloudinaryImageStorage:
+class CloudinaryImageStorage(ImageStorage):
 
     def __init__(self, config=None):
         self._config = config or CloudinaryConfig.from_settings()
 
-    def upload(self, uploaded_file, folder):
+    def save(self, processed_image, folder):
         options = self._config.request_options()
-        uploaded_file.seek(0)
         try:
             result = cloudinary.uploader.upload(
-                uploaded_file,
+                BytesIO(processed_image.content),
                 folder=f"{ROOT_FOLDER}/{folder}",
                 resource_type="image",
                 unique_filename=True,
@@ -76,11 +66,14 @@ class CloudinaryImageStorage:
         except CloudinaryError as error:
             logger.warning("Cloudinary image upload to %s failed: %s", folder, type(error).__name__)
             raise ImageStorageError() from error
-        return StoredImage(secure_url=result["secure_url"], public_id=result["public_id"])
+        return StoredImage(
+            image=result["secure_url"],
+            thumbnail=self._thumbnail_url(result),
+            public_id=result["public_id"],
+        )
 
-    def delete(self, public_id):
-        if not public_id:
-            return True
+    def delete(self, stored_image):
+        public_id = stored_image.public_id
         try:
             result = cloudinary.uploader.destroy(
                 public_id,
@@ -96,23 +89,16 @@ class CloudinaryImageStorage:
             return False
         return True
 
-    def delete_after_commit(self, public_id):
-        if public_id:
-            transaction.on_commit(lambda: self.delete(public_id))
-
-    def store(self, uploaded_file, folder, persist):
-        stored = self.upload(uploaded_file, folder)
-        try:
-            return persist(stored)
-        except Exception:
-            self.delete(stored.public_id)
-            raise
-
-    def replace(self, uploaded_file, folder, old_public_id, persist):
-        result = self.store(uploaded_file, folder, persist)
-        self.delete_after_commit(old_public_id)
-        return result
-
-    def secure_url(self, public_id):
-        url, _ = cloudinary.utils.cloudinary_url(public_id, secure=True, cloud_name=self._config.cloud_name)
+    def _thumbnail_url(self, upload_result):
+        url, _ = cloudinary.utils.cloudinary_url(
+            upload_result["public_id"],
+            cloud_name=self._config.cloud_name,
+            secure=True,
+            version=upload_result.get("version"),
+            format=upload_result.get("format"),
+            width=settings.PRODUCT_IMAGE_THUMBNAIL_DIMENSION,
+            height=settings.PRODUCT_IMAGE_THUMBNAIL_DIMENSION,
+            crop="limit",
+            quality="auto",
+        )
         return url

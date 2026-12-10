@@ -1,4 +1,4 @@
-from src.orders_app.models import OrderStatusHistory
+from src.orders_app.models import OrderStatus, OrderStatusHistory
 
 
 class OrderStatusHistoryRepository:
@@ -13,3 +13,12 @@ class OrderStatusHistoryRepository:
             changed_by=changed_by,
             reason=reason,
         )
+
+    @staticmethod
+    def delivered_dates(order_id):
+        deliveries = OrderStatusHistory.objects.filter(
+            order_id=order_id,
+            order_item__isnull=False,
+            new_status=OrderStatus.DELIVERED,
+        )
+        return dict(deliveries.values_list("order_item_id", "created_at"))

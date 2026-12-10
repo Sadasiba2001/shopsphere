@@ -1,7 +1,9 @@
 from src.common.exceptions import (
     AuthenticationError,
     ConflictError,
+    ForbiddenError,
     InvalidInputError,
+    NotFoundError,
 )
 
 
@@ -38,3 +40,22 @@ class WeakPassword(InvalidInputError):
 class SellerPhoneRequired(InvalidInputError):
     default_message = "Phone number is required for sellers."
     field = "phone"
+
+
+class UserNotFound(NotFoundError):
+    default_message = "User not found."
+
+
+class CannotManageOwnAccount(ForbiddenError):
+    default_message = "You cannot change the status of your own account."
+
+
+class ProtectedAdminAccount(ForbiddenError):
+    default_message = "Administrator accounts cannot be suspended or deactivated here."
+
+
+class InvalidAccountTransition(ConflictError):
+    field = "account_status"
+
+    def __init__(self, action, current_status):
+        super().__init__(f"Cannot {action.lower()} an account whose status is {current_status}.")

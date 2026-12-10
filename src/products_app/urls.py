@@ -17,7 +17,9 @@ from src.products_app.controllers.seller_product_controller import (
     SellerProductDetailController,
     SellerProductImageDetailController,
     SellerProductImageListController,
+    SellerProductImageReplaceController,
     SellerProductListController,
+    SellerProductRestoreController,
 )
 
 app_name = "products"
@@ -29,11 +31,17 @@ urlpatterns = [
     path("my/<int:product_id>/", SellerProductDetailController.as_view(), name="my-detail"),
     path("my/<int:product_id>/activate/", SellerProductActivateController.as_view(), name="my-activate"),
     path("my/<int:product_id>/deactivate/", SellerProductDeactivateController.as_view(), name="my-deactivate"),
+    path("my/<int:product_id>/restore/", SellerProductRestoreController.as_view(), name="my-restore"),
     path("my/<int:product_id>/images/", SellerProductImageListController.as_view(), name="my-images"),
     path(
         "my/<int:product_id>/images/<int:image_id>/",
         SellerProductImageDetailController.as_view(),
         name="my-image-detail",
+    ),
+    path(
+        "my/<int:product_id>/images/<int:image_id>/replace/",
+        SellerProductImageReplaceController.as_view(),
+        name="my-image-replace",
     ),
     path("admin/", AdminProductListController.as_view(), name="admin-list"),
     path("admin/<int:product_id>/", AdminProductDetailController.as_view(), name="admin-detail"),
