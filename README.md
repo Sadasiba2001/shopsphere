@@ -53,9 +53,9 @@ python -c "import secrets; print(secrets.token_urlsafe(50))"
 | `PRODUCT_IMAGE_STORAGE` | `local` in DEV, `cloudinary` in PROD | Where new product images are stored |
 | `CLOUD_NAME`, `API_KEY`, `API_SECRET` | empty | Cloudinary credentials, needed when storage is `cloudinary` |
 | `CLOUDINARY_TIMEOUT` | `30` | Cloudinary request timeout in seconds |
-| `PRODUCT_IMAGE_MIN_DIMENSION` | `100` | Shortest accepted side of an uploaded product image, in pixels |
-| `PRODUCT_IMAGE_MAX_DIMENSION` | `1600` | Longest side of the stored image; larger uploads are scaled down |
-| `PRODUCT_IMAGE_THUMBNAIL_DIMENSION` | `400` | Longest side of the thumbnail |
+| `PRODUCT_IMAGE_MIN_DIMENSION` | `600` | Shortest accepted side of an uploaded product image, in pixels |
+| `PRODUCT_IMAGE_MAX_DIMENSION` | `1200` | Longest side of the stored image; larger uploads are scaled down |
+| `PRODUCT_IMAGE_THUMBNAIL_DIMENSION` | `400` | Side of the square thumbnail |
 | `PRODUCT_IMAGE_QUALITY` | `88` | WebP quality (1 to 100) |
 | `RAZORPAY_TEST_API_KEY`, `RAZORPAY_TEST_API_SECRET` | empty | Razorpay Test Mode keys, see [Payments API](#payments-api-razorpay-test-mode) |
 | `RAZORPAY_WEBHOOK_SECRET` | empty | Secret entered when creating the Razorpay webhook |
@@ -248,15 +248,15 @@ Rules:
 
 Browse query parameters: `search` (name, descriptions, exact SKU), `category`, `brand` (case-insensitive), `min_price` / `max_price` (on effective price), `ordering` (`newest` default, `oldest`, `price`, `-price`, `name`, `-name`), `page`, `page_size` (max 100).
 
-Images: JPEG, PNG or WebP, up to 5 MB, max 8 per product. The first image becomes the main image; deleting the main image promotes the oldest remaining one.
+Images: square (1:1) JPEG, PNG or WebP, 1200 × 1200 px recommended, at least 600 × 600 px, up to 5 MB, max 8 per product. The first image becomes the main image; deleting the main image promotes the oldest remaining one.
 
 Every upload goes through the same steps:
 
 1. Extension, size and file signature are checked.
-2. The file is fully decoded. Damaged files, images below the minimum dimension and images above 50 megapixels are rejected with `400`.
-3. Camera rotation is applied and metadata such as location is removed.
+2. The file is fully decoded. Damaged files, images below the minimum dimension, images that are not square and images above 50 megapixels are rejected with `400`. A difference of up to 1% between width and height is accepted.
+3. Camera rotation is applied before the dimensions are checked, and metadata such as location is removed.
 4. The image is scaled down to the maximum dimension with its aspect ratio kept. Small images are never enlarged.
-5. A WebP version and a thumbnail are stored. `image`, `thumbnail`, `width` and `height` are returned for every image, and products add `main_image` and `main_thumbnail`.
+5. A WebP version and a square thumbnail are stored. With Cloudinary only one file is uploaded, and the thumbnail is a transformation URL with automatic quality and format. `image`, `thumbnail`, `width` and `height` are returned for every image, and products add `main_image` and `main_thumbnail`.
 
 If saving fails, the stored files are removed again. Replaced and deleted files are cleaned up after the database commit, except files that a past order still shows.
 

@@ -59,7 +59,7 @@ class ProductImageTests(ProductImageTestCase):
         stored = ProductImage.objects.get()
         self.assertTrue(default_storage.exists(stored.image))
         self.assertTrue(default_storage.exists(stored.thumbnail))
-        self.assertEqual((image_data["width"], image_data["height"]), (200, 200))
+        self.assertEqual((image_data["width"], image_data["height"]), (600, 600))
         detail = self.client.get(product_detail_url(self.product.slug))
         self.assertEqual(detail.data["data"]["product"]["main_image"], image_data["image"])
         self.assertEqual(detail.data["data"]["product"]["main_thumbnail"], image_data["thumbnail"])
@@ -88,7 +88,8 @@ class ProductImageTests(ProductImageTestCase):
             uploaded_image("empty.png", b"", "image/png"),
             uploaded_image("broken.png", b"\x89PNG\r\n\x1a\n" + b"\x00" * 64, "image/png"),
             uploaded_image("truncated.jpg", JPEG_BYTES[:200], "image/jpeg"),
-            uploaded_image("tiny.png", image_bytes(size=(40, 400)), "image/png"),
+            uploaded_image("tiny.png", image_bytes(size=(599, 599)), "image/png"),
+            uploaded_image("wide.png", image_bytes(size=(1200, 800)), "image/png"),
         )
         for image in cases:
             with self.subTest(name=image.name):
@@ -224,27 +225,40 @@ class ProductImageChangeTests(ProductImageTestCase):
         with self.captureOnCommitCallbacks(execute=True):
             response = self.client.post(
                 replace_image_url(self.product.id, old.id),
-                {"image": uploaded_image("new.jpg", image_bytes("JPEG", (300, 150)), "image/jpeg")},
+                {"image": uploaded_image("new.jpg", image_bytes("JPEG", (1200, 1200)), "image/jpeg")},
                 format="multipart",
             )
 
         self.assertEqual(response.status_code, status.HTTP_200_OK)
         image_data = response.data["data"]["image"]
-        self.assertEqual((image_data["width"], image_data["height"]), (300, 150))
+        self.assertEqual((image_data["width"], image_data["height"]), (1200, 1200))
         self.assertEqual((image_data["alt_text"], image_data["is_primary"]), ("Front", True))
         self.assertFalse(default_storage.exists(old.image))
         self.assertFalse(default_storage.exists(old.thumbnail))
         self.assertEqual(len(self.stored_files()), 4)
 
-    def test_invalid_replacement_keeps_current_image(self):
-        response = self.client.post(
-            replace_image_url(self.product.id, self.first["id"]),
-            {"image": uploaded_image("broken.png", b"\x89PNG\r\n\x1a\n" + b"\x00" * 64)},
-            format="multipart",
+    def test_replacing_keeps_the_image_order(self):
+        third = self.upload(self.product.id).data["data"]["image"]
+
+        self.client.post(
+            replace_image_url(self.product.id, self.second["id"]), {"image": uploaded_image()}, format="multipart"
         )
 
-        self.assertEqual(response.status_code, status.HTTP_400_BAD_REQUEST)
-        self.assertTrue(default_storage.exists(ProductImage.objects.get(pk=self.first["id"]).image))
+        images = self.client.get(my_product_url(self.product.id)).data["data"]["product"]["images"]
+        self.assertEqual([image["id"] for image in images], [self.first["id"], self.second["id"], third["id"]])
+
+    def test_invalid_replacement_keeps_current_image(self):
+        for content in (b"\x89PNG\r\n\x1a\n" + b"\x00" * 64, image_bytes(size=(1200, 800))):
+            with self.subTest(size=len(content)):
+                response = self.client.post(
+                    replace_image_url(self.product.id, self.first["id"]),
+                    {"image": uploaded_image("photo.png", content)},
+                    format="multipart",
+                )
+
+                self.assertEqual(response.status_code, status.HTTP_400_BAD_REQUEST)
+                self.assertIn("image", response.data["errors"])
+                self.assertTrue(default_storage.exists(ProductImage.objects.get(pk=self.first["id"]).image))
 
     def test_other_sellers_cannot_change_images(self):
         self.authenticate(self.other_seller)
