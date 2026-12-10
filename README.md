@@ -46,6 +46,9 @@ python -c "import secrets; print(secrets.token_urlsafe(50))"
 | `PASSWORD_RESET_FRONTEND_URL` | `http://localhost:3000/reset-password` | Frontend page that receives `uid` and `token` |
 | `EMAIL_BACKEND` | console when `DEBUG=True`, otherwise SMTP | Django email backend |
 | `EMAIL_HOST`, `EMAIL_PORT`, `EMAIL_HOST_USER`, `EMAIL_HOST_PASSWORD`, `EMAIL_USE_TLS`, `EMAIL_TIMEOUT` | `localhost`, `587`, empty, empty, `True`, `10` | SMTP settings (used only with the SMTP backend) |
+| `EMAIL_SEND_IN_BACKGROUND` | `False` in DEV, `True` in PROD | Send order and payment emails in a background thread |
+| `RESEND_API_KEY` | empty | Resend key, needed when `APP_ENV=PROD` |
+| `FRONTEND_BASE_URL` | `http://localhost:3000` | Base address for links in emails |
 | `DEFAULT_FROM_EMAIL` | `no-reply@shopsphere.local` | Sender address |
 | `PRODUCT_IMAGE_STORAGE` | `local` in DEV, `cloudinary` in PROD | Where new product images are stored |
 | `CLOUD_NAME`, `API_KEY`, `API_SECRET` | empty | Cloudinary credentials, needed when storage is `cloudinary` |
@@ -399,6 +402,18 @@ Payments only work with `APP_ENV=DEV` and `rzp_test_` keys. Without keys the end
 - Each webhook event is processed once, based on its event ID.
 - Only references, the payment method and status fields are stored. Card details are never received or stored.
 - Order responses include `payment_status` and `is_payable`. `GET /api/orders/admin/` accepts `payment_status`.
+
+## Email notifications
+
+| Recipient | Emails |
+|---|---|
+| Customer | Welcome, password reset, order placed, payment received or failed, items cancelled, refund started and completed |
+| Seller | Welcome, shop approved, rejected, suspended or reactivated, new order, item status updates, items cancelled by the customer |
+| Admin | A refund that failed or a second payment for a paid order |
+
+- Emails are sent only after the database change is committed. A failed email is logged and never changes the result of the request.
+- Emails follow real status changes, so repeated requests and duplicate webhooks don't send them again.
+- Payment emails contain the amount and order number only. No payment IDs, keys or gateway errors are included.
 
 ## Testing password reset locally
 

@@ -171,6 +171,8 @@ RESEND_API_KEY = env.get_str("RESEND_API_KEY", "")
 
 RESEND_TIMEOUT = email_timeout
 
+EMAIL_SEND_IN_BACKGROUND = env.get_bool("EMAIL_SEND_IN_BACKGROUND", default=APP_ENV == AppEnvironment.PROD)
+
 FRONTEND_BASE_URL = env.get_str("FRONTEND_BASE_URL", "http://localhost:3000").rstrip("/")
 
 

@@ -43,6 +43,10 @@ class UserRepository:
         return User.objects.filter(email__iexact=email, is_active=True).first()
 
     @staticmethod
+    def list_active_admins():
+        return list(User.objects.filter(role=User.Role.ADMIN, is_active=True))
+
+    @staticmethod
     def update_fields(user, changes):
         for field_name, value in changes.items():
             setattr(user, field_name, value)

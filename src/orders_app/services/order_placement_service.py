@@ -10,6 +10,7 @@ from src.orders_app.exceptions import OrderNumberUnavailable
 from src.orders_app.models import OrderStatus
 from src.orders_app.repositories.order_repository import OrderRepository
 from src.orders_app.repositories.order_status_history_repository import OrderStatusHistoryRepository
+from src.orders_app.services.order_notification_service import OrderNotificationService
 
 ORDER_NUMBER_ATTEMPTS = 5
 ADDRESS_SNAPSHOT_FIELDS = (
@@ -38,12 +39,14 @@ class OrderPlacementService:
         checkout_service=None,
         cart_service=None,
         stock_service=None,
+        notifications=None,
     ):
         self._order_repository = order_repository
         self._history_repository = history_repository
         self._checkout_service = checkout_service or CheckoutService()
         self._cart_service = cart_service or CartService()
         self._stock_service = stock_service or OrderStockService()
+        self._notifications = notifications or OrderNotificationService()
 
     def place_order(self, customer, address_id, customer_notes=""):
         with transaction.atomic():
@@ -54,6 +57,7 @@ class OrderPlacementService:
             for item in sorted(items, key=lambda order_item: order_item.product_id):
                 self._stock_service.deduct_for_order(item.stock_reference, {item.product_id: item.quantity}, customer)
             self._cart_service.clear(customer)
+            self._notifications.order_placed(order.id)
         return self._order_repository.get_for_customer(order.id, customer.id)
 
     def _create_order(self, customer, checkout, customer_notes):

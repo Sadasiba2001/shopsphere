@@ -34,7 +34,7 @@ class RefundRepository:
 
     @staticmethod
     def get_with_payment(refund_id):
-        return Refund.objects.select_related("payment", "requested_by").filter(pk=refund_id).first()
+        return Refund.objects.select_related("payment__order", "payment__customer", "requested_by").filter(pk=refund_id).first()
 
     @staticmethod
     def reserved_total_for_trigger(payment_id, trigger):

@@ -1,4 +1,6 @@
 import os
+import threading
+from concurrent.futures import ThreadPoolExecutor
 from smtplib import SMTPException
 from unittest import mock
 
@@ -10,7 +12,7 @@ from resend.exceptions import ResendError
 
 from configure.env_config import AppEnvironment, get_app_environment
 from src.notifications_app.services.email_senders import DjangoEmailSender, ResendEmailSender, get_email_sender
-from src.notifications_app.services.email_service import EmailService
+from src.notifications_app.services.email_service import BackgroundEmailService, EmailService
 
 TEST_API_KEY = "re_test_key_not_real"
 SENDER = "ShopSphere <no-reply@example.com>"
@@ -148,3 +150,38 @@ class EmailEnvironmentTests(SimpleTestCase):
     def test_invalid_app_env_is_rejected(self):
         with mock.patch.dict(os.environ, {"APP_ENV": "STAGING"}), self.assertRaises(ImproperlyConfigured):
             get_app_environment()
+
+
+class BackgroundEmailServiceTests(SimpleTestCase):
+
+    def setUp(self):
+        self.delivered = []
+        service = mock.Mock()
+        service.send.side_effect = lambda *message: self.delivered.append((threading.current_thread().name, message))
+        self.service = BackgroundEmailService(lambda: service)
+        self.wrapped = service
+
+    @override_settings(EMAIL_SEND_IN_BACKGROUND=False)
+    def test_sends_inline_by_default_in_dev(self):
+        self.service.send("asha@example.com", "Hello", "<p>Hi</p>")
+
+        self.assertEqual(self.delivered[0][0], threading.current_thread().name)
+
+    @override_settings(EMAIL_SEND_IN_BACKGROUND=True)
+    def test_sends_outside_the_request_thread(self):
+        with ThreadPoolExecutor(max_workers=1, thread_name_prefix="email-test") as executor, \
+                mock.patch.object(BackgroundEmailService, "_executor", executor):
+            self.service.send("asha@example.com", "Hello", "<p>Hi</p>")
+
+        self.assertTrue(self.delivered[0][0].startswith("email-test"))
+
+    @override_settings(EMAIL_SEND_IN_BACKGROUND=True)
+    def test_background_failure_is_logged_without_details(self):
+        self.wrapped.send.side_effect = RuntimeError("secret detail")
+
+        with self.assertLogs("src.notifications_app.services.email_service", "ERROR") as logs:
+            with ThreadPoolExecutor(max_workers=1) as executor, \
+                    mock.patch.object(BackgroundEmailService, "_executor", executor):
+                self.service.send("asha@example.com", "Hello", "<p>Hi</p>")
+
+        self.assertNotIn("secret detail", "".join(logs.output))

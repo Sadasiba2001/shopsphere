@@ -1,0 +1,7 @@
+{% extends "emails/base_email.html" %}
+{% block content %}
+<p style="margin:0 0 16px;">Your shop <strong>{{ shop_name }}</strong> has been suspended. Your products are hidden from customers and you can't update orders until it is reactivated.</p>
+{% include "emails/reason_box.html" with reason=suspension_reason %}
+<p style="margin:0 0 16px;">Contact ShopSphere support if you need help.</p>
+{% endblock %}
+{% block action %}{% include "emails/action_button.html" with action_label="View my shop" %}{% endblock %}

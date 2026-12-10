@@ -1,18 +1,14 @@
-from django.conf import settings
-from django.template.loader import render_to_string
-
-from src.notifications_app.services.email_service import EmailService
+from src.notifications_app.services.templated_notifications import TemplatedNotifications, frontend_link
 
 WELCOME_SUBJECT = "Welcome to ShopSphere"
 PASSWORD_RESET_SUBJECT = "Reset your ShopSphere password"
 SHOP_APPROVED_SUBJECT = "Your ShopSphere shop has been approved"
 SHOP_REJECTED_SUBJECT = "Update needed for your ShopSphere shop"
+SHOP_SUSPENDED_SUBJECT = "Your ShopSphere shop has been suspended"
+SHOP_REACTIVATED_SUBJECT = "Your ShopSphere shop is active again"
 
 
-class EmailNotifications:
-
-    def __init__(self, email_service=None):
-        self._email_service = email_service
+class EmailNotifications(TemplatedNotifications):
 
     def send_welcome(self, user):
         context = {"first_name": user.first_name, "is_seller": user.role == user.Role.SELLER}
@@ -41,11 +37,19 @@ class EmailNotifications:
         }
         return self._send(shop.owner.email, SHOP_REJECTED_SUBJECT, "emails/shop_rejected.html", context)
 
-    def _send(self, to, subject, template_name, context, text=None):
-        html = render_to_string(template_name, {"frontend_url": settings.FRONTEND_BASE_URL, **context})
-        return self._service().send(to, subject, html, text)
+    def send_shop_suspended(self, shop):
+        context = {
+            "first_name": shop.owner.first_name,
+            "shop_name": shop.name,
+            "suspension_reason": shop.suspension_reason,
+            "action_url": frontend_link("/seller/shop"),
+        }
+        return self._send(shop.owner.email, SHOP_SUSPENDED_SUBJECT, "emails/shop_suspended.html", context)
 
-    def _service(self):
-        if self._email_service is None:
-            self._email_service = EmailService()
-        return self._email_service
+    def send_shop_reactivated(self, shop):
+        context = {
+            "first_name": shop.owner.first_name,
+            "shop_name": shop.name,
+            "action_url": frontend_link("/seller/shop"),
+        }
+        return self._send(shop.owner.email, SHOP_REACTIVATED_SUBJECT, "emails/shop_reactivated.html", context)

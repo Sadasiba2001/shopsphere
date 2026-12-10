@@ -25,6 +25,7 @@ from src.payments_app.models import (
 from src.payments_app.repositories.payment_repository import PaymentRepository
 from src.payments_app.repositories.refund_repository import RefundRepository
 from src.payments_app.repositories.transaction_repository import PaymentTransactionRepository
+from src.payments_app.services.payment_notification_service import PaymentNotificationService
 from src.payments_app.services.payment_policy import (
     REFUNDABLE_PAYMENT_STATUSES,
     generate_reference,
@@ -56,12 +57,14 @@ class RefundService:
         refund_repository=RefundRepository,
         transaction_repository=PaymentTransactionRepository,
         order_repository=OrderRepository,
+        notifications=None,
     ):
         self._gateway = gateway or RazorpayGateway()
         self._payment_repository = payment_repository
         self._refund_repository = refund_repository
         self._transaction_repository = transaction_repository
         self._order_repository = order_repository
+        self._notifications = notifications or PaymentNotificationService()
 
     def create_refund(self, requested_by, payment_id, amount, reason, trigger=RefundTrigger.ADMIN):
         self._gateway.ensure_configured()
@@ -134,6 +137,7 @@ class RefundService:
             self._refund_repository.update(refund, changes)
             self._record_outcome(payment, refund, source, entity)
             self._sync_statuses(order, payment)
+            self._notifications.refund_updated(refund, source)
         return refund
 
     @staticmethod

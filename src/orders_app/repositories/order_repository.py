@@ -14,6 +14,17 @@ class OrderRepository:
     def create_items(order, items_fields):
         return OrderItem.objects.bulk_create([OrderItem(order=order, **fields) for fields in items_fields])
 
+    @staticmethod
+    def get_with_customer(order_id):
+        return Order.objects.select_related("customer").get(pk=order_id)
+
+    @staticmethod
+    def list_items_with_shops(order_id, item_ids=None):
+        items = OrderItem.objects.filter(order_id=order_id).select_related("shop__owner")
+        if item_ids is not None:
+            items = items.filter(pk__in=item_ids)
+        return list(items)
+
     @classmethod
     def get_for_customer(cls, order_id, customer_id):
         return cls._with_items(Order.objects.filter(pk=order_id, customer_id=customer_id)).first()

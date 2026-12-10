@@ -1,7 +1,9 @@
 import html as html_lib
 import logging
+from concurrent.futures import ThreadPoolExecutor
 from dataclasses import dataclass
 
+from django.conf import settings
 from django.utils.html import strip_tags
 
 from src.notifications_app.exceptions import EmailDeliveryError
@@ -34,3 +36,22 @@ class EmailService:
     def _plain_text(html):
         text = html_lib.unescape(strip_tags(html))
         return "\n".join(line.strip() for line in text.splitlines() if line.strip())
+
+
+class BackgroundEmailService:
+    _executor = ThreadPoolExecutor(max_workers=2, thread_name_prefix="email")
+
+    def __init__(self, email_service_factory=EmailService):
+        self._email_service_factory = email_service_factory
+
+    def send(self, to, subject, html, text=None):
+        if not settings.EMAIL_SEND_IN_BACKGROUND:
+            return self._email_service_factory().send(to, subject, html, text)
+        self._executor.submit(self._deliver, to, subject, html, text)
+        return None
+
+    def _deliver(self, to, subject, html, text):
+        try:
+            self._email_service_factory().send(to, subject, html, text)
+        except Exception as error:
+            logger.error("Background email could not be sent: %s", type(error).__name__)

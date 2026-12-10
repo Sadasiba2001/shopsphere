@@ -33,10 +33,14 @@ class ShopApprovalService:
         return shop
 
     def suspend(self, shop_id, admin, reason):
-        return self._apply(shop_id, SUSPEND, admin, suspension_reason=reason, suspended_at=timezone.now())
+        shop = self._apply(shop_id, SUSPEND, admin, suspension_reason=reason, suspended_at=timezone.now())
+        self._notify_after_commit(self._notifications.send_shop_suspended, shop)
+        return shop
 
     def reactivate(self, shop_id, admin):
-        return self._apply(shop_id, REACTIVATE, admin, suspension_reason="", suspended_at=None)
+        shop = self._apply(shop_id, REACTIVATE, admin, suspension_reason="", suspended_at=None)
+        self._notify_after_commit(self._notifications.send_shop_reactivated, shop)
+        return shop
 
     def _apply(self, shop_id, transition, admin, **changes):
         shop = self.get_shop(shop_id)

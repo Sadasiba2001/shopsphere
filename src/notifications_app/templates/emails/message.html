@@ -1,0 +1,24 @@
+{% extends "emails/base_email.html" %}
+{% block content %}
+{% for paragraph in paragraphs %}
+<p style="margin:0 0 16px;">{{ paragraph }}</p>
+{% endfor %}
+{% include "emails/reason_box.html" %}
+{% if items %}
+<table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="margin:0 0 16px;font-size:14px;">
+{% for item in items %}
+<tr>
+<td style="padding:8px 0;border-bottom:1px solid #e5e7eb;">{{ item.quantity }} &times; {{ item.product_name }}</td>
+<td align="right" style="padding:8px 0;border-bottom:1px solid #e5e7eb;white-space:nowrap;">&#8377;{{ item.item_total }}</td>
+</tr>
+{% endfor %}
+{% for label, amount in totals %}
+<tr>
+<td style="padding:8px 0;{% if forloop.last %}font-weight:bold;{% endif %}">{{ label }}</td>
+<td align="right" style="padding:8px 0;white-space:nowrap;{% if forloop.last %}font-weight:bold;{% endif %}">&#8377;{{ amount }}</td>
+</tr>
+{% endfor %}
+</table>
+{% endif %}
+{% endblock %}
+{% block action %}{% include "emails/action_button.html" %}{% endblock %}

@@ -6,6 +6,7 @@ from src.orders_app.exceptions import InvalidOrderTransition, ItemsNotEligible, 
 from src.orders_app.models import OrderStatus
 from src.orders_app.repositories.order_repository import OrderRepository
 from src.orders_app.repositories.order_status_history_repository import OrderStatusHistoryRepository
+from src.orders_app.services.order_notification_service import OrderNotificationService
 from src.orders_app.services.order_status_policy import derive_order_status
 from src.payments_app.services.order_refund_service import OrderRefundService
 
@@ -18,11 +19,13 @@ class OrderStatusService:
         history_repository=OrderStatusHistoryRepository,
         stock_service=None,
         refund_service=None,
+        notifications=None,
     ):
         self._order_repository = order_repository
         self._history_repository = history_repository
         self._stock_service = stock_service or OrderStockService()
         self._refund_service = refund_service or OrderRefundService()
+        self._notifications = notifications or OrderNotificationService()
 
     def apply(self, order_id, transition, changed_by, reason="", shop_id=None, item_ids=None):
         with transaction.atomic():
@@ -45,6 +48,13 @@ class OrderStatusService:
             self._sync_order(order, changed_by, reason)
             if transition.target_status == OrderStatus.CANCELLED:
                 self._refund_service.schedule_cancellation_refund(order.id, changed_by)
+            self._notifications.items_changed(
+                order.id,
+                [item.id for item in moved_items],
+                transition.target_status,
+                changed_by,
+                reason,
+            )
 
     def _eligible_items(self, order, transition, shop_id, item_ids):
         items = self._order_repository.list_items(order.id, shop_id)
