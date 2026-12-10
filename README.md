@@ -184,9 +184,10 @@ Superusers get `role=ADMIN` and `is_staff=True`. The `IsAdmin` permission requir
 
 - Deletion is immediate and cannot be undone. The `User` row is kept, because orders, payments and stock movements refer to it, but it is anonymised, gets an unusable password and is set to `DELETED`. Every token stops working at once and the email can be registered again.
 - `409` with one entry per blocker in `errors`: `active_orders`, `pending_payments`, `pending_refunds` (including failed refunds that are still owed), `open_returns`, `shop_suspended` (self-service only; an admin can still delete).
-- Removed: addresses, cart, wishlist, order notes, the text of reviews the customer had withdrawn. Redacted on orders: recipient name, phone and street; city, state and postal code stay for tax records.
-- Sellers: products are archived and the shop becomes `CLOSED` without its contact details. Shop name and GST number stay on record, and a new shop can use the same GST number.
-- Kept: orders, items, payments, refunds, transactions, returns, stock movements, coupon redemptions, published reviews (shown as "Deleted user") and audit entries.
+- Payment, refund and return blockers are checked against Razorpay before they are reported, so a refund completed in the Razorpay Dashboard stops blocking. If Razorpay cannot be reached the account stays blocked.
+- Removed: saved addresses, cart, wishlist, the text of reviews the customer had withdrawn.
+- Sellers: products are archived and the shop becomes `CLOSED`; its details and product images stay on record, and a new shop can use the same GST number. Items that can still be returned do not block: an admin can approve, reject, complete and refund those returns without the seller. Returns that are already open do block.
+- Kept unchanged: orders with their delivery address and notes, items, payments, refunds, transactions, returns, stock movements, coupon redemptions, published reviews (shown as "Deleted user") and audit entries.
 - Admin, staff and superuser accounts cannot be deleted through the API, so the last administrator is always safe.
 - Each deletion is stored once in `AccountDeletion` with who performed it, the reason and the time. Deleted accounts receive no more emails.
 

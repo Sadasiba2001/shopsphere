@@ -4,7 +4,7 @@ from django.core import mail
 from django.db import IntegrityError, transaction
 from django.urls import reverse
 from django.utils import timezone
-from razorpay.errors import BadRequestError
+from razorpay.errors import BadRequestError, ServerError
 from rest_framework_simplejwt.tokens import RefreshToken
 
 from src.cart_app.models import Cart, CartItem
@@ -19,6 +19,7 @@ from src.orders_app.tests.helpers import admin_order_url, order_url
 from src.payments_app.models import Payment, PaymentStatus, PaymentTransaction, Refund, RefundStatus, TransactionSource
 from src.payments_app.services.payment_settlement_service import PaymentSettlementService
 from src.payments_app.tests.helpers import PaymentApiTestCase, payment_entity
+from src.payments_app.tests.test_duplicate_payments import DuplicatePaymentTestCase, dashboard_refund
 from src.products_app.tests.helpers import PRODUCTS_URL, my_product_url
 from src.returns_app.models import ReturnReason, ReturnRequest, ReturnStatus
 from src.reviews_app.models import ProductReview
@@ -163,16 +164,16 @@ class CustomerSelfDeletionTests(AccountDeletionTestCase):
         self.assertEqual(self.other_customer.email, other_email)
         self.assertTrue(self.other_customer.is_active)
 
-    def test_orders_and_payments_stay_but_personal_details_are_redacted(self):
+    def test_orders_and_payments_stay_exactly_as_they_were(self):
         payment = self.paid_payment()
         self.deliver()
         Order.objects.filter(pk=self.order.pk).update(customer_notes="Call Asha on 98765")
-        other_order = self.place((self.dupatta, 1), customer=self.other_customer, address=self.other_address)
         item = self.item_of(self.order, self.saree)
         before = (self.order.total_amount, item.product_name, item.product_sku, item.unit_price, item.item_total)
         transactions = PaymentTransaction.objects.count()
         movements = StockMovement.objects.count()
-        city = self.order.delivery_address["city"]
+        delivery_address = self.order.delivery_address
+        self.assertNotEqual(delivery_address["phone"], "")
 
         self.assert_deleted(self.delete_own(self.customer), self.customer)
 
@@ -188,12 +189,8 @@ class CustomerSelfDeletionTests(AccountDeletionTestCase):
         self.assertEqual((payment.status, payment.razorpay_payment_id), (PaymentStatus.SUCCESS, "pay_test001"))
         self.assertEqual(PaymentTransaction.objects.count(), transactions)
         self.assertEqual(StockMovement.objects.count(), movements)
-        address = self.order.delivery_address
-        self.assertEqual((address["full_name"], address["phone"], address["address_line1"]), ("Deleted user", "", ""))
-        self.assertEqual(address["city"], city)
-        self.assertEqual(self.order.customer_notes, "")
-        other_order.refresh_from_db()
-        self.assertEqual(other_order.delivery_address["full_name"], "Other Customer")
+        self.assertEqual(self.order.delivery_address, delivery_address)
+        self.assertEqual(self.order.customer_notes, "Call Asha on 98765")
         self.authenticate(self.admin)
         self.assertEqual(self.client.get(admin_order_url(self.order.id)).status_code, 200)
 
@@ -422,14 +419,15 @@ class SellerSelfDeletionTests(AccountDeletionTestCase):
         quantity = Inventory.objects.get(product=self.saree).available_quantity
         movements = StockMovement.objects.count()
         token = RefreshToken.for_user(self.seller).access_token
+        shop_fields = ("business_email", "business_phone", "address", "city", "postal_code", "description")
+        shop_details = {field: getattr(self.shop, field) for field in shop_fields}
 
         self.assert_deleted(self.delete_own(self.seller), self.seller)
 
         self.shop.refresh_from_db()
         self.assertEqual(self.shop.approval_status, ShopApprovalStatus.CLOSED)
         self.assertEqual((self.shop.owner, self.shop.name), (self.seller, "Asha Handlooms"))
-        for field in ("business_email", "business_phone", "address", "city", "postal_code", "description"):
-            self.assertEqual(getattr(self.shop, field), "", field)
+        self.assertEqual({field: getattr(self.shop, field) for field in shop_fields}, shop_details)
         self.saree.refresh_from_db()
         self.assertTrue(self.saree.is_archived)
         self.assertFalse(self.saree.is_active)
@@ -550,6 +548,119 @@ class SellerSelfDeletionTests(AccountDeletionTestCase):
         self.assertNotIn(self.shop.id, [shop["id"] for shop in shops])
         closed = self.client.get(ADMIN_SHOPS_URL, {"status": "CLOSED"}).data["data"]["results"]
         self.assertEqual([shop["id"] for shop in closed], [self.shop.id])
+
+
+class ReturnsAfterSellerDeletionTests(AccountDeletionTestCase):
+
+    def setUp(self):
+        super().setUp()
+        self.payment = self.paid_payment()
+        self.deliver()
+        self.assert_deleted(self.delete_own(self.seller), self.seller)
+        self.razorpay.payment.refund.side_effect = processed_refund
+
+    def request_return(self):
+        self.authenticate(self.customer)
+        item = self.item_of(self.order, self.saree)
+        body = {"order_item_id": item.id, "reason": ReturnReason.DAMAGED, "details": "Torn border"}
+        response = self.client.post(reverse("customer-returns:collection"), body, format="json")
+        self.assertEqual(response.status_code, 201, response.data)
+        return ReturnRequest.objects.get()
+
+    def admin_return_action(self, return_request, action, **body):
+        self.authenticate(self.admin)
+        with self.captureOnCommitCallbacks(execute=True):
+            response = self.client.post(reverse(f"returns:admin-{action}", args=[return_request.id]), body, format="json")
+        self.assertEqual(response.status_code, 200, response.data)
+        return_request.refresh_from_db()
+
+    def test_admin_approves_completes_and_refunds_without_the_seller(self):
+        mail.outbox.clear()
+        return_request = self.request_return()
+        quantity = Inventory.objects.get(product=self.saree).available_quantity
+
+        self.admin_return_action(return_request, "approve")
+        self.admin_return_action(return_request, "complete", restock=True)
+
+        self.payment.refresh_from_db()
+        self.assertEqual(return_request.status, ReturnStatus.COMPLETED)
+        self.assertEqual(return_request.details, "Torn border")
+        self.assertEqual(self.payment.status, PaymentStatus.REFUNDED)
+        self.assertGreater(Inventory.objects.get(product=self.saree).available_quantity, quantity)
+        self.seller.refresh_from_db()
+        self.assertNotIn(self.seller.email, [address for message in mail.outbox for address in message.to])
+
+    def test_admin_rejects_without_the_seller(self):
+        return_request = self.request_return()
+
+        self.admin_return_action(return_request, "reject", note="Outside the policy")
+
+        self.assertEqual(return_request.status, ReturnStatus.REJECTED)
+        self.razorpay.payment.refund.assert_not_called()
+
+
+class PaymentVerificationTests(AccountDeletionTestCase, DuplicatePaymentTestCase):
+
+    def test_refunded_duplicate_stops_blocking_customer_and_seller(self):
+        _, duplicate = self.duplicate_payment()
+        self.deliver()
+        self.gateway_reports(duplicate, status="captured")
+        for user in (self.customer, self.seller):
+            self.assert_blocked(self.delete_own(user), user, "PENDING_PAYMENTS")
+
+        self.gateway_reports(duplicate, dashboard_refund(duplicate))
+        self.assert_deleted(self.delete_own(self.customer), self.customer)
+        self.assert_deleted(self.delete_as_admin(self.seller), self.seller)
+        duplicate.refresh_from_db()
+        self.assertEqual(duplicate.status, PaymentStatus.REFUNDED)
+
+    def test_eligibility_uses_the_verified_state(self):
+        _, duplicate = self.duplicate_payment()
+        self.deliver()
+        self.gateway_reports(duplicate, dashboard_refund(duplicate))
+        self.authenticate(self.customer)
+
+        response = self.client.get(OWN_DELETION_URL)
+
+        self.assertTrue(response.data["data"]["eligibility"]["can_delete"], response.data)
+
+    def test_unverifiable_payment_keeps_blocking(self):
+        _, duplicate = self.duplicate_payment()
+        self.deliver()
+        self.razorpay.order.payments.side_effect = ServerError("unavailable")
+        self.assert_blocked(self.delete_own(self.customer), self.customer, "PENDING_PAYMENTS")
+
+        with self.settings(RAZORPAY_TEST_MODE_ENABLED=False):
+            self.assert_blocked(self.delete_own(self.customer), self.customer, "PENDING_PAYMENTS")
+        duplicate.refresh_from_db()
+        self.assertEqual(duplicate.status, PaymentStatus.PROCESSING)
+
+    def test_owed_refund_completed_in_the_dashboard_stops_blocking(self):
+        payment = self.paid_payment()
+        self.razorpay.payment.refund.side_effect = BadRequestError("rejected")
+        self.cancel_order()
+        self.assert_blocked(self.delete_own(self.customer), self.customer, "PENDING_REFUNDS")
+
+        self.gateway_reports(payment, dashboard_refund(payment))
+        self.assert_deleted(self.delete_own(self.customer), self.customer)
+
+    def test_returned_item_refunded_in_the_dashboard_stops_blocking(self):
+        payment = self.paid_payment()
+        self.deliver()
+        self.create_return(ReturnStatus.COMPLETED)
+        self.assert_blocked(self.delete_own(self.seller), self.seller, "OPEN_RETURNS")
+
+        self.gateway_reports(payment, dashboard_refund(payment))
+        self.assert_deleted(self.delete_own(self.seller), self.seller)
+
+    def test_gateway_is_not_called_when_it_cannot_change_the_answer(self):
+        self.pending_payment()
+        self.assert_blocked(self.delete_own(self.customer), self.customer, "ACTIVE_ORDERS", "PENDING_PAYMENTS")
+        self.cancel_order()
+        self.assert_deleted(self.delete_own(self.customer), self.customer)
+
+        self.razorpay.order.payments.assert_not_called()
+        self.razorpay.payment.fetch_multiple_refund.assert_not_called()
 
 
 class OrderPlacedDuringDeletionTests(AccountDeletionTestCase):

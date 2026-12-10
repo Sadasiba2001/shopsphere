@@ -10,10 +10,14 @@ class ReturnObligationService:
         self._refund_service = refund_service or RefundService()
 
     def count_unresolved(self, **owner):
+        open_returns = self._return_repository.count_with_status(OPEN_STATUSES, **owner)
+        return open_returns + len(self.order_ids_awaiting_refund(**owner))
+
+    def order_ids_awaiting_refund(self, **owner):
         unrefunded = self._return_repository.list_completed_without_refund(**owner)
-        return self._return_repository.count_with_status(OPEN_STATUSES, **owner) + sum(
-            1 for return_request in unrefunded if self._is_refund_due(return_request)
-        )
+        return [
+            return_request.order_item.order_id for return_request in unrefunded if self._is_refund_due(return_request)
+        ]
 
     def _is_refund_due(self, return_request):
         refundable = self._refund_service.refundable_amount_for_order(return_request.order_item.order_id)

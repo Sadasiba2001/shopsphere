@@ -3,8 +3,6 @@ from django.utils import timezone
 
 from src.orders_app.models import Order, OrderItem, OrderStatus, OrderStatusHistory
 
-REDACTION_BATCH_SIZE = 500
-
 
 class OrderRepository:
 
@@ -98,14 +96,6 @@ class OrderRepository:
         if shop_id is not None:
             items = items.filter(shop_id=shop_id)
         return items.order_by().values_list("order_id", flat=True).distinct()
-
-    @staticmethod
-    def redact_customer_details(customer_id, redacted_address):
-        orders = list(Order.objects.filter(customer_id=customer_id))
-        for order in orders:
-            order.delivery_address = {**order.delivery_address, **redacted_address}
-            order.customer_notes = ""
-        Order.objects.bulk_update(orders, ["delivery_address", "customer_notes"], batch_size=REDACTION_BATCH_SIZE)
 
     @staticmethod
     def list_items(order_id, shop_id=None):

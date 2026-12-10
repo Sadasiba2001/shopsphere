@@ -77,17 +77,20 @@ class AccountDeletionService:
             return DeletionEligibility(user, [DeletionBlocker(BlockerCode.ALREADY_DELETED)], deletion)
         if is_protected(user):
             return DeletionEligibility(user, [DeletionBlocker(BlockerCode.ADMIN_ACCOUNT)])
+        return DeletionEligibility(user, self._find_verified_blockers(user, initiated_by))
+
+    def _find_verified_blockers(self, user, initiated_by):
         shop = self._shop_repository.get_by_owner(user.id)
-        return DeletionEligibility(user, self._blocker_finder.find(user, shop, initiated_by))
+        return self._blocker_finder.find_after_verification(user, shop, initiated_by)
 
     def _delete(self, user_id, actor, initiated_by, reason):
+        user = self._require(self._user_repository.get_by_id(user_id))
+        self._ensure_deletable(user)
+        self._find_verified_blockers(user, initiated_by)
         with transaction.atomic():
             self._order_repository.lock_all_for_customer(user_id)
             user = self._require(self._user_repository.lock(user_id))
-            if user.is_deleted:
-                raise AccountAlreadyDeleted()
-            if is_protected(user):
-                raise AdminAccountNotDeletable()
+            self._ensure_deletable(user)
             shop = self._shop_repository.lock_for_owner(user.id)
             blockers = self._blocker_finder.find(user, shop, initiated_by)
             if blockers:
@@ -96,6 +99,13 @@ class AccountDeletionService:
             self._deletion_repository.record(user, initiated_by, actor, reason)
         logger.info("Account %s was deleted by user %s (%s)", user.id, actor.id, initiated_by)
         return self._deletion_repository.get_for_user(user.id)
+
+    @staticmethod
+    def _ensure_deletable(user):
+        if user.is_deleted:
+            raise AccountAlreadyDeleted()
+        if is_protected(user):
+            raise AdminAccountNotDeletable()
 
     @staticmethod
     def _require(user):

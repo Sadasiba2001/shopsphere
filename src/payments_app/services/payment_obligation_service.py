@@ -21,18 +21,32 @@ class PaymentObligationService:
         self._order_repository = order_repository
 
     def count_unsettled_payments(self, **owner):
-        item_statuses = OrderStatus.values if "customer_id" in owner else FULFILLABLE_ITEM_STATUSES
-        order_ids = self._order_repository.order_ids_with_items(item_statuses, **owner)
-        return self._payment_repository.count_unsettled(order_ids, ACTIVE_ORDER_STATUSES)
+        return len(self._unsettled_payment_ids(owner))
 
     def count_outstanding_refunds(self, **owner):
         order_ids = self._order_repository.order_ids_with_items(OrderStatus.values, **owner)
-        return self._refund_repository.count_pending(order_ids) + self._count_unpaid_cancellation_refunds(owner)
+        return self._refund_repository.count_pending(order_ids) + len(self._payment_ids_owing_cancellation(owner))
 
-    def _count_unpaid_cancellation_refunds(self, owner):
+    def payment_ids_to_verify(self, **owner):
+        order_ids = self._order_repository.order_ids_with_items(OrderStatus.values, **owner)
+        return (
+            self._unsettled_payment_ids(owner)
+            | self._refund_repository.payment_ids_with_pending(order_ids)
+            | self._payment_ids_owing_cancellation(owner)
+        )
+
+    def captured_payment_ids(self, order_ids):
+        return self._payment_repository.captured_ids_for_orders(order_ids)
+
+    def _unsettled_payment_ids(self, owner):
+        item_statuses = OrderStatus.values if "customer_id" in owner else FULFILLABLE_ITEM_STATUSES
+        order_ids = self._order_repository.order_ids_with_items(item_statuses, **owner)
+        return self._payment_repository.unsettled_ids(order_ids, ACTIVE_ORDER_STATUSES)
+
+    def _payment_ids_owing_cancellation(self, owner):
         order_ids = self._order_repository.order_ids_with_items((OrderStatus.CANCELLED,), **owner)
         payments = self._payment_repository.list_paid_above_order_total(order_ids, REFUNDABLE_PAYMENT_STATUSES)
-        return sum(1 for payment in payments if self._is_cancellation_refund_due(payment))
+        return {payment.id for payment in payments if self._is_cancellation_refund_due(payment)}
 
     @staticmethod
     def _is_cancellation_refund_due(payment):
