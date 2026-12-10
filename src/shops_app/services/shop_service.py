@@ -81,7 +81,7 @@ class ShopService:
 
     def get_sellable_shop_by_slug(self, slug):
         shop = self._shop_repository.get_by_slug(slug)
-        if shop is None or not shop_status_policy.can_sell(shop):
+        if shop is None or not shop.owner.is_active or not shop_status_policy.can_sell(shop):
             raise ShopNotFound()
         return shop
 

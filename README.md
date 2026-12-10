@@ -142,6 +142,22 @@ python manage.py createsuperuser
 
 Superusers get `role=ADMIN` and `is_staff=True`. The `IsAdmin` permission requires both.
 
+### Admin user management
+
+| Method | Endpoint | Role | Purpose |
+|---|---|---|---|
+| GET | `admin/?search=&role=&status=` | Admin | Paginated users. `search` matches email, name and phone; `status` is `ACTIVE`, `SUSPENDED` or `DEACTIVATED` |
+| GET | `admin/{id}/` | Admin | User plus the history of admin actions |
+| POST | `admin/{id}/suspend/` | Admin | `reason` required |
+| POST | `admin/{id}/deactivate/` | Admin | `reason` required |
+| POST | `admin/{id}/reactivate/` | Admin | Optional `reason`, kept as a note |
+
+- Suspension is a temporary block, deactivation closes the account. Both set `is_active=False`, so sign-in, token refresh and every existing access token are rejected at once. Data is never deleted.
+- While a seller is suspended or deactivated, their products are hidden from customers and cannot be ordered.
+- Admins cannot change their own account, and admin, staff and superuser accounts are protected (`403`). Manage those on the server.
+- Invalid transitions return `409`. Every action is stored in `UserAdminAction` with the admin, reason and time.
+- No endpoint changes a user's role or privileges.
+
 ### Role permissions
 
 `src/users_app/permissions.py` provides `IsCustomer`, `IsSeller` and `IsAdmin`. They read the role of the authenticated user loaded from the database, never from the request payload.

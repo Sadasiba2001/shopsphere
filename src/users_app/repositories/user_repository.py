@@ -1,7 +1,16 @@
 from django.contrib.auth import get_user_model
+from django.db.models import Q
 from django.utils import timezone
 
+from src.users_app.models import AccountStatus
+
 User = get_user_model()
+
+ACCOUNT_STATUS_FILTERS = {
+    AccountStatus.ACTIVE: Q(is_active=True),
+    AccountStatus.SUSPENDED: Q(is_active=False, suspended_at__isnull=False),
+    AccountStatus.DEACTIVATED: Q(is_active=False, suspended_at__isnull=True),
+}
 
 
 class UserRepository:
@@ -49,3 +58,27 @@ class UserRepository:
     def update_last_login(user):
         user.last_login = timezone.now()
         user.save(update_fields=["last_login"])
+
+    @staticmethod
+    def lock(user_id):
+        return User.objects.select_for_update().filter(pk=user_id).first()
+
+    @staticmethod
+    def get_with_shop(user_id):
+        return User.objects.select_related("shop").filter(pk=user_id).first()
+
+    @staticmethod
+    def list_all(filters):
+        users = User.objects.select_related("shop")
+        for term in (filters.get("search") or "").split():
+            users = users.filter(
+                Q(email__icontains=term)
+                | Q(first_name__icontains=term)
+                | Q(last_name__icontains=term)
+                | Q(phone__icontains=term)
+            )
+        if filters.get("role"):
+            users = users.filter(role=filters["role"])
+        if filters.get("status"):
+            users = users.filter(ACCOUNT_STATUS_FILTERS[filters["status"]])
+        return users.order_by("-date_joined", "-id")

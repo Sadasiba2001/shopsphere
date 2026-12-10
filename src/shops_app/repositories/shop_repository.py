@@ -27,7 +27,7 @@ class ShopRepository:
 
     @staticmethod
     def get_by_slug(slug):
-        return Shop.objects.filter(slug=slug).first()
+        return Shop.objects.select_related("owner").filter(slug=slug).first()
 
     @staticmethod
     def get_by_id(shop_id):

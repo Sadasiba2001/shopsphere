@@ -11,6 +11,13 @@ from src.users_app.controllers.registration_controller import (
     CustomerRegistrationController,
     SellerRegistrationController,
 )
+from src.users_app.controllers.user_admin_controller import (
+    AdminUserDetailController,
+    AdminUserListController,
+    DeactivateUserController,
+    ReactivateUserController,
+    SuspendUserController,
+)
 
 app_name = "users"
 
@@ -23,4 +30,9 @@ urlpatterns = [
     path("change-password/", ChangePasswordController.as_view(), name="change-password"),
     path("forgot-password/", ForgotPasswordController.as_view(), name="forgot-password"),
     path("reset-password/", ResetPasswordController.as_view(), name="reset-password"),
+    path("admin/", AdminUserListController.as_view(), name="admin-list"),
+    path("admin/<int:user_id>/", AdminUserDetailController.as_view(), name="admin-detail"),
+    path("admin/<int:user_id>/suspend/", SuspendUserController.as_view(), name="admin-suspend"),
+    path("admin/<int:user_id>/deactivate/", DeactivateUserController.as_view(), name="admin-deactivate"),
+    path("admin/<int:user_id>/reactivate/", ReactivateUserController.as_view(), name="admin-reactivate"),
 ]

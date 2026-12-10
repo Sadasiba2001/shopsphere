@@ -1,4 +1,5 @@
 from django.db import models
+from django.db.models import Q
 from django.db.models.functions import Lower
 from django.contrib.auth.models import (
     AbstractBaseUser,
@@ -42,6 +43,12 @@ class UserManager(BaseUserManager):
         return self.create_user(email, password, **extra_fields)
 
 
+class AccountStatus(models.TextChoices):
+    ACTIVE = "ACTIVE", "Active"
+    SUSPENDED = "SUSPENDED", "Suspended"
+    DEACTIVATED = "DEACTIVATED", "Deactivated"
+
+
 class User(AbstractBaseUser, PermissionsMixin):
 
     class Role(models.TextChoices):
@@ -62,6 +69,8 @@ class User(AbstractBaseUser, PermissionsMixin):
 
     is_active = models.BooleanField(default=True)
     is_staff = models.BooleanField(default=False)
+    suspended_at = models.DateTimeField(null=True, blank=True)
+    status_reason = models.TextField(blank=True)
     date_joined = models.DateTimeField(auto_now_add=True)
 
     objects = UserManager()
@@ -72,8 +81,50 @@ class User(AbstractBaseUser, PermissionsMixin):
     class Meta:
         constraints = [
             models.UniqueConstraint(Lower("email"), name="users_user_email_ci_unique"),
+            models.CheckConstraint(
+                condition=Q(suspended_at__isnull=True) | Q(is_active=False),
+                name="users_user_suspended_is_inactive",
+            ),
         ]
 
     def __str__(self):
         return self.email
+
+    @property
+    def account_status(self):
+        if self.is_active:
+            return AccountStatus.ACTIVE
+        return AccountStatus.SUSPENDED if self.suspended_at else AccountStatus.DEACTIVATED
+
+
+class AccountAction(models.TextChoices):
+    SUSPEND = "SUSPEND", "Suspend"
+    DEACTIVATE = "DEACTIVATE", "Deactivate"
+    REACTIVATE = "REACTIVATE", "Reactivate"
+
+
+class UserAdminAction(models.Model):
+    user = models.ForeignKey(User, on_delete=models.CASCADE, related_name="admin_actions")
+    action = models.CharField(max_length=10, choices=AccountAction.choices)
+    reason = models.TextField(blank=True)
+    performed_by = models.ForeignKey(
+        User,
+        on_delete=models.SET_NULL,
+        null=True,
+        related_name="performed_user_actions",
+    )
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        ordering = ["-created_at", "-id"]
+        constraints = [
+            models.CheckConstraint(condition=Q(action__in=AccountAction.values), name="user_admin_action_valid"),
+            models.CheckConstraint(
+                condition=Q(action=AccountAction.REACTIVATE) | ~Q(reason=""),
+                name="user_admin_action_requires_reason",
+            ),
+        ]
+
+    def __str__(self):
+        return f"{self.action} user {self.user_id}"
 

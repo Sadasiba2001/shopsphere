@@ -87,6 +87,7 @@ class ProductRepository:
             is_active=True,
             category__is_active=True,
             shop__approval_status__in=SELLABLE_STATUSES,
+            shop__owner__is_active=True,
         )
 
     @staticmethod
