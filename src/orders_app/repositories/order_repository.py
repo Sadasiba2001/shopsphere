@@ -46,6 +46,8 @@ class OrderRepository:
         orders = Order.objects.select_related("customer")
         if filters.get("status"):
             orders = orders.filter(status=filters["status"])
+        if filters.get("payment_status"):
+            orders = orders.filter(payment_status=filters["payment_status"])
         if filters.get("search"):
             orders = orders.filter(order_number__icontains=filters["search"])
         if filters.get("customer") is not None:

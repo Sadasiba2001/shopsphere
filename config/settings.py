@@ -5,6 +5,7 @@ from dotenv import load_dotenv
 
 from config import env
 from configure import env_config
+from configure.env_config import AppEnvironment
 
 BASE_DIR = Path(__file__).resolve().parent.parent
 
@@ -42,6 +43,7 @@ INSTALLED_APPS = [
     'src.cart_app',
     'src.notifications_app',
     'src.orders_app',
+    'src.payments_app',
 ]
 
 MIDDLEWARE = [
@@ -170,6 +172,13 @@ RESEND_API_KEY = env.get_str("RESEND_API_KEY", "")
 RESEND_TIMEOUT = email_timeout
 
 FRONTEND_BASE_URL = env.get_str("FRONTEND_BASE_URL", "http://localhost:3000").rstrip("/")
+
+
+RAZORPAY_TEST_MODE_ENABLED = APP_ENV == AppEnvironment.DEV
+RAZORPAY_KEY_ID = env.get_str("RAZORPAY_TEST_API_KEY", "")
+RAZORPAY_KEY_SECRET = env.get_str("RAZORPAY_TEST_API_SECRET", "")
+RAZORPAY_WEBHOOK_SECRET = env.get_str("RAZORPAY_WEBHOOK_SECRET", "")
+RAZORPAY_TIMEOUT = env.get_int("RAZORPAY_TIMEOUT", 15)
 
 
 AUTH_USER_MODEL = "users_app.User"

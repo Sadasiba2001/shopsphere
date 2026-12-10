@@ -13,6 +13,7 @@ psycopg-binary==3.3.10
 psycopg==3.3.10
 PyJWT==2.15.1
 python-dotenv==1.2.2
+razorpay==2.0.1
 requests==2.34.2
 resend==2.57.0
 six==1.17.0

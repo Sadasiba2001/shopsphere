@@ -54,6 +54,9 @@ python -c "import secrets; print(secrets.token_urlsafe(50))"
 | `PRODUCT_IMAGE_MAX_DIMENSION` | `1600` | Longest side of the stored image; larger uploads are scaled down |
 | `PRODUCT_IMAGE_THUMBNAIL_DIMENSION` | `400` | Longest side of the thumbnail |
 | `PRODUCT_IMAGE_QUALITY` | `88` | WebP quality (1 to 100) |
+| `RAZORPAY_TEST_API_KEY`, `RAZORPAY_TEST_API_SECRET` | empty | Razorpay Test Mode keys, see [Payments API](#payments-api-razorpay-test-mode) |
+| `RAZORPAY_WEBHOOK_SECRET` | empty | Secret entered when creating the Razorpay webhook |
+| `RAZORPAY_TIMEOUT` | `15` | Razorpay request timeout in seconds |
 
 Email is configured through Django 6.1 `MAILERS`; do not add `EMAIL_*` Django settings directly to `settings.py`.
 
@@ -321,6 +324,47 @@ Every stock change runs in a transaction:
 Database constraints back this up: `available_quantity >= 0`, movement quantities must be consistent (`new = previous ± quantity`), order movements need a `reference`, and a unique constraint allows one deduction and one restoration per inventory and reference.
 
 SQLite ignores `select_for_update()` and locks the whole database for writes. The compare-and-set update and the constraints still prevent overselling, but a concurrent writer can fail with a lock or conflict error instead of waiting, so callers should retry. On PostgreSQL the row lock makes concurrent requests wait their turn, with no code change needed.
+
+## Payments API (Razorpay Test Mode)
+
+Payments only work with `APP_ENV=DEV` and `rzp_test_` keys. Without keys the endpoints return `503` and orders stay unpaid.
+
+### Setup
+
+1. In the Razorpay Dashboard switch to Test Mode and create API keys. Set `RAZORPAY_TEST_API_KEY` and `RAZORPAY_TEST_API_SECRET`.
+2. Add a webhook for `https://<public-backend-host>/api/payments/webhook/razorpay/` with the events `payment.captured`, `payment.failed`, `refund.created`, `refund.processed` and `refund.failed`. Set the same secret in `RAZORPAY_WEBHOOK_SECRET`. Razorpay cannot reach `localhost`, so use a tunnel when testing webhooks.
+3. Keep automatic capture enabled.
+
+### Customer endpoints (`/api/customer/payments/`)
+
+| Method | Path | Purpose |
+|---|---|---|
+| GET | `/` | Own payments, filters `status`, `order` |
+| GET | `/<id>/` | Own payment with refunds and history |
+| POST | `/initiate/` | Body `order_id`. Returns the values for Razorpay Checkout. Repeating it reuses the open payment |
+| POST | `/verify/` | Body `razorpay_order_id`, `razorpay_payment_id`, `razorpay_signature` |
+| POST | `/failure/` | Reports a failed attempt. The status is read from Razorpay |
+| POST | `/<id>/sync/` | Reads the status from Razorpay after an interrupted payment |
+
+### Admin and webhook endpoints (`/api/payments/`)
+
+| Method | Path | Purpose |
+|---|---|---|
+| GET | `/admin/` | All payments, filters `status`, `search`, `order_number`, `date_from`, `date_to` |
+| GET | `/admin/<id>/` | Payment with `refundable_amount`, refunds and transactions |
+| POST | `/admin/<id>/sync/` | Reads the payment status from Razorpay |
+| POST | `/admin/refunds/` | Body `payment_id`, `reason`, optional `amount` (omit for the full balance) |
+| POST | `/admin/refunds/<id>/retry/` | Repeats a failed refund |
+| POST | `/admin/refunds/<id>/sync/` | Reads the refund status from Razorpay |
+| POST | `/webhook/razorpay/` | Signed Razorpay webhooks |
+
+### Rules
+
+- The backend calculates the amount. An order becomes `PAID` only after the signature is valid and Razorpay reports a captured payment with the same order, amount and currency.
+- One captured payment per order is enforced by a database constraint.
+- Each webhook event is processed once, based on its event ID.
+- Only references, the payment method and status fields are stored. Card details are never received or stored.
+- Order responses include `payment_status` and `is_payable`. `GET /api/orders/admin/` accepts `payment_status`.
 
 ## Testing password reset locally
 
