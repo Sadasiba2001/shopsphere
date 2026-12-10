@@ -32,6 +32,7 @@ class AdminUserSerializer(UserProfileSerializer):
             "account_status",
             "status_reason",
             "suspended_at",
+            "deleted_at",
             "last_login",
             "is_protected",
             "shop",

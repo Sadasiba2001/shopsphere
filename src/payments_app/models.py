@@ -47,6 +47,7 @@ class Payment(models.Model):
     method = models.CharField(max_length=32, blank=True)
     status = models.CharField(max_length=20, choices=PaymentStatus.choices, default=PaymentStatus.PENDING)
     failure_reason = models.CharField(max_length=REASON_LENGTH, blank=True)
+    is_duplicate = models.BooleanField(default=False)
     paid_at = models.DateTimeField(null=True, blank=True)
     created_at = models.DateTimeField(auto_now_add=True)
     updated_at = models.DateTimeField(auto_now=True)
@@ -58,7 +59,7 @@ class Payment(models.Model):
             models.CheckConstraint(condition=Q(amount__gt=0), name="payment_amount_positive"),
             models.UniqueConstraint(
                 fields=["order"],
-                condition=Q(status__in=CAPTURED_PAYMENT_STATUSES),
+                condition=Q(status__in=CAPTURED_PAYMENT_STATUSES, is_duplicate=False),
                 name="payment_one_captured_per_order",
             ),
         ]

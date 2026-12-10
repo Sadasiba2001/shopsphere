@@ -11,14 +11,19 @@ from src.payments_app.repositories.payment_repository import PaymentRepository
 from src.payments_app.repositories.transaction_repository import PaymentTransactionRepository
 from src.payments_app.services.order_refund_service import OrderRefundService
 from src.payments_app.services.payment_notification_service import PaymentNotificationService
-from src.payments_app.services.payment_policy import failure_reason_from, safe_payment_metadata, to_paise
+from src.payments_app.services.payment_policy import (
+    DUPLICATE_CAPTURE_REASON,
+    failure_reason_from,
+    safe_payment_metadata,
+    to_paise,
+)
 
 logger = logging.getLogger(__name__)
 
 GATEWAY_CAPTURED = "captured"
 GATEWAY_AUTHORIZED = "authorized"
 GATEWAY_FAILED = "failed"
-DUPLICATE_CAPTURE_REASON = "Captured after the order was already paid. Refund this payment from the Razorpay Dashboard."
+GATEWAY_REFUNDED = "refunded"
 
 
 class PaymentSettlementService:
@@ -38,13 +43,18 @@ class PaymentSettlementService:
         self._notifications = notifications or PaymentNotificationService()
 
     def apply_gateway_payment(self, payment, entity, source):
-        self._ensure_matches(payment, entity)
         handlers = {
             GATEWAY_CAPTURED: self._capture,
             GATEWAY_AUTHORIZED: self._authorize,
             GATEWAY_FAILED: self._fail,
         }
-        handler = handlers.get(entity.get("status"))
+        return self._apply(payment, entity, source, handlers.get(entity.get("status")))
+
+    def apply_refunded_payment(self, payment, entity, source):
+        return self._apply(payment, entity, source, self._capture)
+
+    def _apply(self, payment, entity, source, handler):
+        self._ensure_matches(payment, entity)
         with transaction.atomic():
             order = self._order_repository.lock(payment.order_id)
             payment = self._payment_repository.lock(payment.id)
@@ -83,7 +93,7 @@ class PaymentSettlementService:
             self._refund_service.schedule_cancellation_refund(order.id)
 
     def _flag_duplicate_capture(self, payment, entity, source):
-        if payment.razorpay_payment_id == entity["id"] and payment.failure_reason == DUPLICATE_CAPTURE_REASON:
+        if payment.is_duplicate and payment.razorpay_payment_id == entity["id"]:
             return
         logger.warning("Payment %s was captured for an order that is already paid", payment.reference)
         self._payment_repository.update(payment, {
@@ -91,6 +101,7 @@ class PaymentSettlementService:
             "razorpay_payment_id": entity["id"],
             "method": entity.get("method") or "",
             "failure_reason": DUPLICATE_CAPTURE_REASON,
+            "is_duplicate": True,
         })
         self._record(payment, TransactionType.PAYMENT_SUCCESS, TransactionStatus.FAILED, source, entity)
         self._notifications.duplicate_payment(payment)

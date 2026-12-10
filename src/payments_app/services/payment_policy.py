@@ -14,6 +14,8 @@ REFUNDABLE_PAYMENT_STATUSES = frozenset({
     PaymentStatus.REFUND_PENDING,
     PaymentStatus.PARTIALLY_REFUNDED,
 })
+DUPLICATE_CAPTURE_REASON = "Captured after the order was already paid. Refund this payment from the Razorpay Dashboard."
+DUPLICATE_REFUNDED_REASON = "Captured after the order was already paid, and refunded in full."
 OPEN_PAYMENT_STATUSES = frozenset({PaymentStatus.PENDING, PaymentStatus.PROCESSING})
 
 SAFE_PAYMENT_FIELDS = (
@@ -35,6 +37,10 @@ SAFE_REFUND_FIELDS = ("id", "payment_id", "amount", "currency", "status", "speed
 
 def to_paise(amount):
     return int((Decimal(amount) * PAISE_PER_RUPEE).to_integral_exact())
+
+
+def from_paise(amount):
+    return Decimal(amount) / PAISE_PER_RUPEE
 
 
 def generate_reference(prefix):

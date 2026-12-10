@@ -15,6 +15,7 @@ from src.payments_app.exceptions import (
 logger = logging.getLogger(__name__)
 
 TEST_KEY_PREFIX = "rzp_test_"
+REFUND_PAGE_SIZE = 100
 GATEWAY_REJECTION_ERRORS = (BadRequestError, GatewayError, ServerError)
 
 
@@ -85,7 +86,11 @@ class RazorpayGateway:
     def list_refunds(self, razorpay_payment_id):
         return self._list(
             "payment.refunds",
-            lambda client: client.payment.fetch_multiple_refund(razorpay_payment_id, timeout=self._config.timeout),
+            lambda client: client.payment.fetch_multiple_refund(
+                razorpay_payment_id,
+                {"count": REFUND_PAGE_SIZE},
+                timeout=self._config.timeout,
+            ),
         )
 
     def create_refund(self, razorpay_payment_id, amount_paise, receipt, notes):

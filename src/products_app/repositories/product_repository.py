@@ -93,6 +93,15 @@ class ProductRepository:
         Product.objects.filter(pk=product_id).update(is_active=False, archived_at=now, updated_at=now)
 
     @staticmethod
+    def archive_all_for_shop(shop_id):
+        now = timezone.now()
+        Product.objects.filter(shop_id=shop_id, archived_at__isnull=True).update(
+            is_active=False,
+            archived_at=now,
+            updated_at=now,
+        )
+
+    @staticmethod
     def restore(product_id):
         Product.objects.filter(pk=product_id).update(archived_at=None, updated_at=timezone.now())
 

@@ -141,7 +141,7 @@ class AdminPaymentSerializer(PaymentSerializer):
     transactions = AdminPaymentTransactionSerializer(many=True, read_only=True)
 
     class Meta(PaymentSerializer.Meta):
-        fields = (*PaymentSerializer.Meta.fields, "refundable_amount", "customer")
+        fields = (*PaymentSerializer.Meta.fields, "refundable_amount", "is_duplicate", "customer")
         read_only_fields = fields
 
     def get_refundable_amount(self, payment):

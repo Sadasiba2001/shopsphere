@@ -46,3 +46,7 @@ class AddressRepository:
     @staticmethod
     def delete(address):
         address.delete()
+
+    @staticmethod
+    def delete_all_for_customer(customer_id):
+        Address.objects.filter(customer_id=customer_id).delete()
