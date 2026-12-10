@@ -96,6 +96,8 @@ class ProductSerializer(serializers.ModelSerializer):
     main_thumbnail = serializers.SerializerMethodField()
     images = ProductImageSerializer(many=True, read_only=True)
     in_stock = serializers.SerializerMethodField()
+    average_rating = serializers.DecimalField(max_digits=2, decimal_places=1, read_only=True)
+    review_count = serializers.IntegerField(read_only=True)
 
     class Meta:
         model = Product
@@ -110,6 +112,8 @@ class ProductSerializer(serializers.ModelSerializer):
             "discount_price",
             "effective_price",
             "in_stock",
+            "average_rating",
+            "review_count",
             "brand",
             "main_image",
             "main_thumbnail",

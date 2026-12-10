@@ -1,8 +1,9 @@
-from django.db.models import Q
+from django.db.models import Avg, Count, OuterRef, Q, Subquery
 from django.db.models.functions import Coalesce
 from django.utils import timezone
 
 from src.products_app.models import Product
+from src.reviews_app.models import ProductReview
 from src.shops_app.services.shop_status_policy import SELLABLE_STATUSES
 
 ORDERINGS = {
@@ -14,6 +15,15 @@ ORDERINGS = {
     "-name": ("-name", "-id"),
 }
 DEFAULT_ORDERING = "newest"
+
+
+def _review_summary(aggregate):
+    visible_reviews = ProductReview.objects.filter(
+        product_id=OuterRef("pk"),
+        is_active=True,
+        deleted_at__isnull=True,
+    )
+    return Subquery(visible_reviews.order_by().values("product_id").annotate(summary=aggregate).values("summary"))
 
 
 class ProductRepository:
@@ -95,7 +105,11 @@ class ProductRepository:
         return (
             Product.objects.select_related("shop", "category", "inventory")
             .prefetch_related("images")
-            .annotate(effective_price=Coalesce("discount_price", "price"))
+            .annotate(
+                effective_price=Coalesce("discount_price", "price"),
+                average_rating=_review_summary(Avg("rating")),
+                review_count=Coalesce(_review_summary(Count("id")), 0),
+            )
         )
 
     @classmethod

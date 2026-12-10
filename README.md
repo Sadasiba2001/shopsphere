@@ -341,6 +341,23 @@ SQLite ignores `select_for_update()` and locks the whole database for writes. Th
 - An order keeps the charge it was placed with. Cancelling some items keeps the charge, and cancelling everything removes it.
 - `POST /api/customer/orders/` accepts `expected_total`. If the total changed since checkout, it returns `409` and no order is created.
 
+## Reviews API
+
+| Method | Path | Who | Purpose |
+|---|---|---|---|
+| GET | `/api/products/<slug>/reviews/` | Public | Active reviews of a product |
+| GET, POST | `/api/customer/reviews/` | Customer | Own reviews, or add one (`product_id`, `rating` 1-5, optional `title`, `comment`) |
+| PATCH, DELETE | `/api/customer/reviews/<id>/` | Customer | Edit or delete an own review |
+| GET | `/api/customer/reviews/product/<product_id>/` | Customer | `can_review` and the customer's review of the product |
+| GET | `/api/reviews/seller/` | Seller | Active reviews of the seller's products. Filters `product`, `rating` |
+| GET | `/api/reviews/admin/`, `/api/reviews/admin/<id>/` | Admin | All reviews. Filters `search`, `product`, `rating`, `is_active` |
+| POST | `/api/reviews/admin/<id>/deactivate/` | Admin | Hide a review. `reason` is required |
+| POST | `/api/reviews/admin/<id>/activate/` | Admin | Show it again. `reason` is optional |
+
+- Customers can review a product once it has been delivered to them, with one review per product.
+- Every activation and deactivation is kept in `moderations`. A deactivated review stays hidden after an edit, or after it is deleted and written again.
+- Products include `average_rating` and `review_count`, counted from active reviews only.
+
 ## Orders API
 
 One order can contain items from several shops. Each item has its own status, and the order status follows the least advanced active item.

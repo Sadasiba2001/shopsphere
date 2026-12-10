@@ -1,7 +1,7 @@
 from django.db.models import Prefetch
 from django.utils import timezone
 
-from src.orders_app.models import Order, OrderItem, OrderStatusHistory
+from src.orders_app.models import Order, OrderItem, OrderStatus, OrderStatusHistory
 
 
 class OrderRepository:
@@ -24,6 +24,14 @@ class OrderRepository:
         if item_ids is not None:
             items = items.filter(pk__in=item_ids)
         return list(items)
+
+    @staticmethod
+    def has_received_product(customer_id, product_id):
+        return OrderItem.objects.filter(
+            order__customer_id=customer_id,
+            product_id=product_id,
+            status=OrderStatus.DELIVERED,
+        ).exists()
 
     @classmethod
     def get_for_customer(cls, order_id, customer_id):
