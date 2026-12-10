@@ -13,8 +13,8 @@ class ShopApprovalService:
         self._shop_repository = shop_repository
         self._notifications = notifications or EmailNotifications()
 
-    def list_shops(self, approval_status=None):
-        return self._shop_repository.list(approval_status)
+    def list_shops(self, approval_status=None, search=None):
+        return self._shop_repository.list(approval_status, search)
 
     def get_shop(self, shop_id):
         shop = self._shop_repository.get_by_id(shop_id)

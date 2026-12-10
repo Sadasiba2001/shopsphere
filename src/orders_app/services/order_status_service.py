@@ -1,6 +1,7 @@
 from django.db import transaction
 
 from src.cart_app.services.cart_pricing import ZERO, money
+from src.coupons_app.services.coupon_service import CouponService
 from src.inventory_app.services.order_stock_service import OrderStockService
 from src.orders_app.exceptions import InvalidOrderTransition, ItemsNotEligible, OrderItemNotFound
 from src.orders_app.models import OrderStatus
@@ -20,12 +21,14 @@ class OrderStatusService:
         stock_service=None,
         refund_service=None,
         notifications=None,
+        coupon_service=None,
     ):
         self._order_repository = order_repository
         self._history_repository = history_repository
         self._stock_service = stock_service or OrderStockService()
         self._refund_service = refund_service or OrderRefundService()
         self._notifications = notifications or OrderNotificationService()
+        self._coupon_service = coupon_service or CouponService()
 
     def apply(self, order_id, transition, changed_by, reason="", shop_id=None, item_ids=None):
         with transaction.atomic():
@@ -75,6 +78,7 @@ class OrderStatusService:
         active_items = [item for item in items if item.status != OrderStatus.CANCELLED]
         subtotal = money(sum((item.unit_price * item.quantity for item in active_items), ZERO))
         discount_amount = money(sum((item.discount_amount for item in active_items), ZERO))
+        coupon_discount = money(sum((item.coupon_discount for item in active_items), ZERO))
         delivery_charge = order.delivery_charge if active_items else ZERO
         previous_status = order.status
         new_status = derive_order_status([item.status for item in items])
@@ -82,8 +86,11 @@ class OrderStatusService:
             "status": new_status,
             "subtotal": subtotal,
             "discount_amount": discount_amount,
+            "coupon_discount": coupon_discount,
             "delivery_charge": delivery_charge,
-            "total_amount": money(subtotal - discount_amount + delivery_charge),
+            "total_amount": money(subtotal - discount_amount - coupon_discount + delivery_charge),
         })
+        if not active_items:
+            self._coupon_service.release(order.id)
         if new_status != previous_status:
             self._history_repository.record(order, new_status, changed_by, previous_status=previous_status, reason=reason)

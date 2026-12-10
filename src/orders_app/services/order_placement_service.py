@@ -5,6 +5,7 @@ from django.utils import timezone
 
 from src.cart_app.services.cart_service import CartService
 from src.cart_app.services.checkout_service import CheckoutService
+from src.coupons_app.services.coupon_service import CouponService
 from src.inventory_app.services.order_stock_service import OrderStockService
 from src.orders_app.exceptions import OrderNumberUnavailable, OrderTotalChanged
 from src.orders_app.models import OrderStatus
@@ -40,6 +41,7 @@ class OrderPlacementService:
         cart_service=None,
         stock_service=None,
         notifications=None,
+        coupon_service=None,
     ):
         self._order_repository = order_repository
         self._history_repository = history_repository
@@ -47,14 +49,21 @@ class OrderPlacementService:
         self._cart_service = cart_service or CartService()
         self._stock_service = stock_service or OrderStockService()
         self._notifications = notifications or OrderNotificationService()
+        self._coupon_service = coupon_service or CouponService()
 
-    def place_order(self, customer, address_id, customer_notes="", expected_total=None):
+    def place_order(self, customer, address_id, customer_notes="", expected_total=None, coupon_code=""):
         with transaction.atomic():
-            checkout = self._checkout_service.preview(customer, address_id)
-            if expected_total is not None and expected_total != checkout.summary.total:
+            checkout = self._checkout_service.preview(customer, address_id, coupon_code, for_order=True)
+            if expected_total is not None and expected_total != checkout.total:
                 raise OrderTotalChanged()
             order = self._create_order(customer, checkout, customer_notes)
-            items = self._order_repository.create_items(order, [self._item_fields(line) for line in checkout.summary.lines])
+            items_fields = [
+                {**self._item_fields(line), "coupon_discount": checkout.coupon_discount_for(line)}
+                for line in checkout.summary.lines
+            ]
+            items = self._order_repository.create_items(order, items_fields)
+            if checkout.coupon:
+                self._coupon_service.redeem(checkout.coupon, order)
             self._history_repository.record(order, OrderStatus.PENDING, customer)
             for item in sorted(items, key=lambda order_item: order_item.product_id):
                 self._stock_service.deduct_for_order(item.stock_reference, {item.product_id: item.quantity}, customer)
@@ -69,8 +78,10 @@ class OrderPlacementService:
             "status": OrderStatus.PENDING,
             "subtotal": summary.subtotal,
             "discount_amount": summary.discount_total,
+            "coupon_code": checkout.coupon_code,
+            "coupon_discount": checkout.coupon_discount,
             "delivery_charge": summary.delivery_charge,
-            "total_amount": summary.total,
+            "total_amount": checkout.total,
             "delivery_address": {field: getattr(checkout.address, field) for field in ADDRESS_SNAPSHOT_FIELDS},
             "customer_notes": customer_notes,
         }

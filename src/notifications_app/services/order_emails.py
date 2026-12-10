@@ -73,6 +73,8 @@ class OrderEmails(MessageNotifications):
         totals = [("Subtotal", order.subtotal)]
         if order.discount_amount:
             totals.append(("Discounts", f"-{order.discount_amount}"))
+        if order.coupon_discount:
+            totals.append((f"Coupon {order.coupon_code}", f"-{order.coupon_discount}"))
         if order.delivery_charge:
             totals.append(("Delivery", order.delivery_charge))
         return [*totals, ("Total", order.total_amount)]

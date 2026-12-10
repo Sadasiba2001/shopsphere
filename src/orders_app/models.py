@@ -1,12 +1,13 @@
 from django.conf import settings
 from django.db import models
-from django.db.models import Q
+from django.db.models import F, Q
 
 from src.products_app.models import Product
 from src.shops_app.models import Shop
 
 MONEY_OPTIONS = {"max_digits": 14, "decimal_places": 2}
 STOCK_REFERENCE_PREFIX = "ORDER-ITEM-"
+COUPON_CODE_LENGTH = 32
 
 
 class OrderStatus(models.TextChoices):
@@ -40,6 +41,8 @@ class Order(models.Model):
     )
     subtotal = models.DecimalField(**MONEY_OPTIONS)
     discount_amount = models.DecimalField(default=0, **MONEY_OPTIONS)
+    coupon_code = models.CharField(max_length=COUPON_CODE_LENGTH, blank=True)
+    coupon_discount = models.DecimalField(default=0, **MONEY_OPTIONS)
     delivery_charge = models.DecimalField(default=0, **MONEY_OPTIONS)
     total_amount = models.DecimalField(**MONEY_OPTIONS)
     delivery_address = models.JSONField()
@@ -61,6 +64,10 @@ class Order(models.Model):
                 & Q(delivery_charge__gte=0)
                 & Q(total_amount__gte=0),
                 name="order_amounts_non_negative",
+            ),
+            models.CheckConstraint(
+                condition=Q(coupon_discount=0) | (Q(coupon_discount__gt=0) & ~Q(coupon_code="")),
+                name="order_coupon_discount_valid",
             ),
         ]
         indexes = [
@@ -87,6 +94,7 @@ class OrderItem(models.Model):
     quantity = models.PositiveIntegerField()
     discount_amount = models.DecimalField(default=0, **MONEY_OPTIONS)
     item_total = models.DecimalField(**MONEY_OPTIONS)
+    coupon_discount = models.DecimalField(default=0, **MONEY_OPTIONS)
     status = models.CharField(max_length=10, choices=OrderStatus.choices, default=OrderStatus.PENDING)
     created_at = models.DateTimeField(auto_now_add=True)
     updated_at = models.DateTimeField(auto_now=True)
@@ -99,6 +107,10 @@ class OrderItem(models.Model):
             models.CheckConstraint(
                 condition=Q(unit_price__gt=0) & Q(discount_amount__gte=0) & Q(item_total__gte=0),
                 name="order_item_amounts_valid",
+            ),
+            models.CheckConstraint(
+                condition=Q(coupon_discount__gte=0) & Q(coupon_discount__lte=F("item_total")),
+                name="order_item_coupon_discount_valid",
             ),
             models.UniqueConstraint(fields=["order", "product"], name="order_item_product_unique_per_order"),
         ]

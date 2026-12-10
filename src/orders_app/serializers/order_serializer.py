@@ -3,6 +3,7 @@ from rest_framework import serializers
 from src.cart_app.services.cart_pricing import ZERO, money
 from src.common.serializers import RejectUnknownFieldsMixin
 from src.common.storage.media_files import resolve_image_url
+from src.coupons_app.serializers.coupon_serializer import CouponCodeField
 from src.orders_app.models import Order, OrderItem, OrderPaymentStatus, OrderStatus, OrderStatusHistory
 from src.orders_app.services.order_status_policy import CANCELLABLE_ITEM_STATUSES, derive_order_status, is_payable
 
@@ -13,6 +14,7 @@ class PlaceOrderSerializer(RejectUnknownFieldsMixin, serializers.Serializer):
     address_id = serializers.IntegerField(min_value=1)
     customer_notes = serializers.CharField(max_length=500, required=False, allow_blank=True, default="")
     expected_total = serializers.DecimalField(max_digits=14, decimal_places=2, required=False)
+    coupon_code = CouponCodeField(required=False, allow_blank=True, default="")
 
 
 class CancelOrderSerializer(RejectUnknownFieldsMixin, serializers.Serializer):
@@ -47,6 +49,7 @@ class OrderItemSerializer(serializers.ModelSerializer):
     unit_price = serializers.DecimalField(**MONEY_FIELD_OPTIONS)
     discount_amount = serializers.DecimalField(**MONEY_FIELD_OPTIONS)
     item_total = serializers.DecimalField(**MONEY_FIELD_OPTIONS)
+    coupon_discount = serializers.DecimalField(**MONEY_FIELD_OPTIONS)
     can_cancel = serializers.SerializerMethodField()
 
     class Meta:
@@ -62,6 +65,7 @@ class OrderItemSerializer(serializers.ModelSerializer):
             "quantity",
             "discount_amount",
             "item_total",
+            "coupon_discount",
             "status",
             "can_cancel",
         )
@@ -123,6 +127,7 @@ class OrderSerializer(serializers.ModelSerializer):
     is_payable = serializers.SerializerMethodField()
     subtotal = serializers.DecimalField(**MONEY_FIELD_OPTIONS)
     discount_amount = serializers.DecimalField(**MONEY_FIELD_OPTIONS)
+    coupon_discount = serializers.DecimalField(**MONEY_FIELD_OPTIONS)
     delivery_charge = serializers.DecimalField(**MONEY_FIELD_OPTIONS)
     total_amount = serializers.DecimalField(**MONEY_FIELD_OPTIONS)
 
@@ -137,6 +142,8 @@ class OrderSerializer(serializers.ModelSerializer):
             "item_count",
             "subtotal",
             "discount_amount",
+            "coupon_code",
+            "coupon_discount",
             "delivery_charge",
             "total_amount",
             "delivery_address",

@@ -225,6 +225,15 @@ class AdminShopListTests(ShopApiTestCase):
         self.assertEqual(response.data["data"]["count"], 1)
         self.assertEqual(response.data["data"]["results"][0]["owner"]["id"], self.seller.id)
 
+    def test_searches_by_name(self):
+        first_name = Shop.objects.first().name
+
+        results = self.client.get(ADMIN_LIST_URL, {"search": first_name}).data["data"]["results"]
+
+        self.assertTrue(results)
+        self.assertTrue(all(first_name in shop["name"] for shop in results))
+        self.assertEqual(self.client.get(ADMIN_LIST_URL, {"search": "no such shop"}).data["data"]["count"], 0)
+
     def test_rejects_unknown_status_filter(self):
         response = self.client.get(ADMIN_LIST_URL, {"status": "OPEN"})
 

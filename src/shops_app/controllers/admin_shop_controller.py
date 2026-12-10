@@ -21,7 +21,10 @@ class AdminShopListController(APIView):
     def get(self, request):
         query = ShopListQuerySerializer(data=request.query_params)
         query.is_valid(raise_exception=True)
-        shops = ShopApprovalService().list_shops(query.validated_data.get("status"))
+        shops = ShopApprovalService().list_shops(
+            query.validated_data.get("status"),
+            query.validated_data.get("search"),
+        )
         paginator = StandardPagination()
         page = paginator.paginate_queryset(shops, request, view=self)
         return paginator.paginated_success_response(

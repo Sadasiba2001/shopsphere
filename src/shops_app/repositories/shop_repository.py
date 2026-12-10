@@ -34,10 +34,12 @@ class ShopRepository:
         return Shop.objects.select_related("owner", "reviewed_by").filter(pk=shop_id).first()
 
     @staticmethod
-    def list(approval_status=None):
+    def list(approval_status=None, search=None):
         shops = Shop.objects.select_related("owner", "reviewed_by")
         if approval_status:
             shops = shops.filter(approval_status=approval_status)
+        if search:
+            shops = shops.filter(name__icontains=search)
         return shops
 
     @staticmethod

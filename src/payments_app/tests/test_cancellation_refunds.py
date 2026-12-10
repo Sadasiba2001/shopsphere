@@ -4,7 +4,10 @@ import requests
 from django.urls import reverse
 from razorpay.errors import BadRequestError
 
+from src.cart_app.tests.helpers import put_in_cart
+from src.coupons_app.tests.helpers import create_coupon
 from src.orders_app.models import OrderPaymentStatus, OrderStatus
+from src.orders_app.services.order_placement_service import OrderPlacementService
 from src.orders_app.tests.helpers import order_url, seller_order_url
 from src.payments_app.models import PaymentStatus, Refund, RefundStatus, RefundTrigger
 from src.payments_app.tests.helpers import PaymentApiTestCase, payment_entity
@@ -32,6 +35,19 @@ class CancellationRefundTests(PaymentApiTestCase):
 
     def cancel_item(self, item):
         return self.cancel(reverse("customer-orders:item-cancel", args=[self.order.id, item.id]))
+
+    def test_cancelled_item_bought_with_a_coupon_refunds_what_was_paid_for_it(self):
+        create_coupon()
+        put_in_cart(self.customer, self.saree, 1)
+        put_in_cart(self.customer, self.dupatta, 1)
+        self.order = OrderPlacementService().place_order(self.customer, self.address.id, coupon_code="SAVE10")
+        self.paid_payment()
+        item = self.item_of(self.order, self.saree)
+
+        self.cancel_item(item)
+
+        self.assertGreater(item.coupon_discount, 0)
+        self.assertEqual(Refund.objects.get().amount, item.item_total - item.coupon_discount)
 
     def test_cancelling_one_paid_item_refunds_only_that_item(self):
         payment = self.paid_payment()

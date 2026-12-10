@@ -335,11 +335,29 @@ SQLite ignores `select_for_update()` and locks the whole database for writes. Th
 | GET | `/api/delivery/admin/pricing/` | Pricing changes, newest first. The first one is in use |
 | POST | `/api/delivery/admin/pricing/` | Admin only. Body `charge`, optional `free_delivery_minimum` |
 
-- One charge applies per order. Delivery is free when the items total after discounts reaches `free_delivery_minimum`.
+- One charge applies per order. Delivery is free when the items total after product discounts, before any coupon, reaches `free_delivery_minimum`.
 - Delivery is free until an admin sets a charge.
 - The backend adds `delivery_charge` to the cart, checkout and order. Clients cannot send it.
 - An order keeps the charge it was placed with. Cancelling some items keeps the charge, and cancelling everything removes it.
 - `POST /api/customer/orders/` accepts `expected_total`. If the total changed since checkout, it returns `409` and no order is created.
+
+## Coupons API
+
+| Method | Path | Purpose |
+|---|---|---|
+| GET, POST | `/api/coupons/admin/` | List (filters `search`, `is_active`) or create |
+| GET, PATCH | `/api/coupons/admin/<id>/` | View or edit. The code cannot be changed |
+| POST | `/api/coupons/admin/<id>/activate/`, `/deactivate/` | Switch a coupon on or off |
+
+Settings: `code`, `description`, `discount_type` (`FIXED`, `PERCENTAGE`), `discount_value`, `maximum_discount` (percentage only), `minimum_order_amount`, `starts_at`, `ends_at`, `usage_limit`, `usage_limit_per_customer` (default 1, `null` for no limit), and `products`, `categories`, `shops` as ID lists. Empty lists mean every product is eligible. Otherwise an item is eligible if it matches any of them.
+
+Customers send `coupon_code` to `POST /api/customer/checkout/preview/` and `POST /api/customer/orders/`. Leaving it out removes the coupon.
+
+- The backend calculates the discount. Problems are returned as `400` with the reason in `errors.coupon_code`.
+- When an order is placed, the coupon is locked and checked again, so usage limits hold for simultaneous orders.
+- The discount is split over the eligible items and stored with the order. Cancelling an item removes its share, so the refund is what was paid for it.
+- Cancelling the whole order gives the use back.
+- Delivery is never discounted, and a coupon cannot lower an order below ₹1.00, the smallest payable amount.
 
 ## Reviews API
 
