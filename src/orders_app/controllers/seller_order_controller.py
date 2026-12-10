@@ -1,7 +1,11 @@
 from rest_framework.views import APIView
 
-from src.common.controller_responses import item_response, paginated_response, validated_query
-from src.orders_app.serializers.order_serializer import OrderListQuerySerializer, SellerOrderSerializer
+from src.common.controller_responses import item_response, paginated_response, validated_body, validated_query
+from src.orders_app.serializers.order_serializer import (
+    OrderListQuerySerializer,
+    SellerCancelItemsSerializer,
+    SellerOrderSerializer,
+)
 from src.orders_app.services.seller_order_service import SellerOrderService
 from src.users_app.permissions import IsSeller
 
@@ -30,3 +34,12 @@ class SellerOrderTransitionController(APIView):
     def post(self, request, order_id):
         order = SellerOrderService().update_my_items(request.user, order_id, self.order_action)
         return item_response(request, "order", order, SellerOrderSerializer, "Order items updated.")
+
+
+class SellerOrderCancelController(APIView):
+    permission_classes = [IsSeller]
+
+    def post(self, request, order_id):
+        data = validated_body(SellerCancelItemsSerializer, request)
+        order = SellerOrderService().cancel_my_items(request.user, order_id, data["reason"], data.get("item_ids"))
+        return item_response(request, "order", order, SellerOrderSerializer, "Order items cancelled.")

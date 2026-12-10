@@ -302,7 +302,7 @@ Rules:
 
 ### Order integration (`OrderStockService`)
 
-For the future orders module. No order model exists yet.
+Used by the orders module. Stock is deducted when an order is placed and returned when an item is cancelled.
 
 | Method | Behaviour |
 |---|---|
@@ -310,7 +310,7 @@ For the future orders module. No order model exists yet.
 | `deduct_for_order(reference, items, performed_by=None)` | All-or-nothing deduction for `{product_id: quantity}`. `InsufficientStock` lists short products. Repeating the same `reference` returns the existing movements without deducting again |
 | `restore_for_order(reference, performed_by=None)` | Returns exactly what was deducted for `reference`. Repeating it is a no-op. `OrderDeductionNotFound` if nothing was deducted |
 
-When to deduct (at order placement or after payment) and which cancellations restore stock are decisions for the orders module (open decision D10 in `docs/`). Partial cancellations are not supported yet.
+Every order item has its own reference, so cancelling one item returns only that item's stock, and only once.
 
 ### Concurrency
 
@@ -324,6 +324,40 @@ Every stock change runs in a transaction:
 Database constraints back this up: `available_quantity >= 0`, movement quantities must be consistent (`new = previous ± quantity`), order movements need a `reference`, and a unique constraint allows one deduction and one restoration per inventory and reference.
 
 SQLite ignores `select_for_update()` and locks the whole database for writes. The compare-and-set update and the constraints still prevent overselling, but a concurrent writer can fail with a lock or conflict error instead of waiting, so callers should retry. On PostgreSQL the row lock makes concurrent requests wait their turn, with no code change needed.
+
+## Orders API
+
+One order can contain items from several shops. Each item has its own status, and the order status follows the least advanced active item.
+
+`PENDING → CONFIRMED → PROCESSING → SHIPPED → DELIVERED`, or `CANCELLED` from any status before `SHIPPED`.
+
+### Customer endpoints (`/api/customer/orders/`)
+
+| Method | Path | Purpose |
+|---|---|---|
+| GET, POST | `/` | List own orders (filter `status`), place an order with `address_id` and optional `customer_notes` |
+| GET | `/<id>/`, `/<id>/tracking/` | Order details and status history |
+| POST | `/<id>/cancel/` | Cancel every item that has not shipped, optional `reason` |
+| POST | `/<id>/items/<item_id>/cancel/` | Cancel one item, optional `reason` |
+
+### Seller endpoints (`/api/orders/seller/`)
+
+Sellers see and change only the items of their own shop.
+
+| Method | Path | Purpose |
+|---|---|---|
+| GET | `/`, `/<id>/` | Orders with own items, filter `status` |
+| POST | `/<id>/confirm/`, `/process/`, `/ship/`, `/deliver/` | Move own items forward |
+| POST | `/<id>/cancel/` | Cancel own items. `reason` is required, `item_ids` limits it to some items |
+
+Admins can read all orders at `/api/orders/admin/` but cannot change them.
+
+### Cancellation rules
+
+- Cancelling returns the item's stock once, recalculates the totals and records who cancelled it and why.
+- If the order was paid, the difference between the paid amount and the new total is refunded after the cancellation is saved. Repeating a cancellation never refunds twice.
+- A refund that Razorpay rejects never undoes the cancellation. It is stored as `FAILED` and an admin can retry it.
+- A payment that arrives after the order was cancelled is refunded automatically.
 
 ## Payments API (Razorpay Test Mode)
 

@@ -85,13 +85,15 @@ class OrderRepository:
     @staticmethod
     def _with_items(orders, shop_id=None):
         items = OrderItem.objects.all()
+        history = OrderStatusHistory.objects.select_related("changed_by", "order_item")
         if shop_id is not None:
             items = items.filter(shop_id=shop_id)
+            history = history.filter(order_item__shop_id=shop_id)
         return orders.prefetch_related(
             Prefetch("items", queryset=items, to_attr="visible_items"),
             Prefetch(
                 "status_history",
-                queryset=OrderStatusHistory.objects.select_related("changed_by", "order_item"),
+                queryset=history,
                 to_attr="history",
             ),
         )

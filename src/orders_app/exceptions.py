@@ -17,3 +17,13 @@ class ShopCannotFulfilOrders(ForbiddenError):
 
 class OrderNumberUnavailable(ConflictError):
     default_message = "Could not generate an order number. Please try again."
+
+
+class OrderItemNotFound(NotFoundError):
+    default_message = "One or more of these items are not part of this order."
+
+
+class ItemsNotEligible(ConflictError):
+
+    def __init__(self, done_label):
+        super().__init__(f"One or more of these items can no longer be {done_label}.")

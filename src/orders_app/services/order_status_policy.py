@@ -29,12 +29,8 @@ PROCESS = ItemTransition("process", frozenset({OrderStatus.CONFIRMED}), OrderSta
 SHIP = ItemTransition("ship", frozenset({OrderStatus.PROCESSING}), OrderStatus.SHIPPED, "shipped")
 DELIVER = ItemTransition("deliver", frozenset({OrderStatus.SHIPPED}), OrderStatus.DELIVERED, "delivered")
 
-CUSTOMER_CANCEL = ItemTransition(
-    "cancel",
-    frozenset({OrderStatus.PENDING, OrderStatus.CONFIRMED, OrderStatus.PROCESSING}),
-    OrderStatus.CANCELLED,
-    "cancelled",
-)
+CANCELLABLE_ITEM_STATUSES = frozenset({OrderStatus.PENDING, OrderStatus.CONFIRMED, OrderStatus.PROCESSING})
+CANCEL = ItemTransition("cancel", CANCELLABLE_ITEM_STATUSES, OrderStatus.CANCELLED, "cancelled")
 
 SELLER_TRANSITIONS = {transition.action: transition for transition in (CONFIRM, PROCESS, SHIP, DELIVER)}
 

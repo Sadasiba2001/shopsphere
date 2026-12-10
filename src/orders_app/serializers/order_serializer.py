@@ -4,7 +4,7 @@ from src.cart_app.services.cart_pricing import ZERO, money
 from src.common.serializers import RejectUnknownFieldsMixin
 from src.common.storage.media_files import resolve_image_url
 from src.orders_app.models import Order, OrderItem, OrderPaymentStatus, OrderStatus, OrderStatusHistory
-from src.orders_app.services.order_status_policy import derive_order_status, is_payable
+from src.orders_app.services.order_status_policy import CANCELLABLE_ITEM_STATUSES, derive_order_status, is_payable
 
 MONEY_FIELD_OPTIONS = {"max_digits": 14, "decimal_places": 2, "read_only": True}
 
@@ -16,6 +16,16 @@ class PlaceOrderSerializer(RejectUnknownFieldsMixin, serializers.Serializer):
 
 class CancelOrderSerializer(RejectUnknownFieldsMixin, serializers.Serializer):
     reason = serializers.CharField(max_length=255, required=False, allow_blank=True, default="")
+
+
+class SellerCancelItemsSerializer(RejectUnknownFieldsMixin, serializers.Serializer):
+    reason = serializers.CharField(max_length=255)
+    item_ids = serializers.ListField(
+        child=serializers.IntegerField(min_value=1),
+        min_length=1,
+        max_length=100,
+        required=False,
+    )
 
 
 class OrderListQuerySerializer(serializers.Serializer):
@@ -36,6 +46,7 @@ class OrderItemSerializer(serializers.ModelSerializer):
     unit_price = serializers.DecimalField(**MONEY_FIELD_OPTIONS)
     discount_amount = serializers.DecimalField(**MONEY_FIELD_OPTIONS)
     item_total = serializers.DecimalField(**MONEY_FIELD_OPTIONS)
+    can_cancel = serializers.SerializerMethodField()
 
     class Meta:
         model = OrderItem
@@ -51,11 +62,15 @@ class OrderItemSerializer(serializers.ModelSerializer):
             "discount_amount",
             "item_total",
             "status",
+            "can_cancel",
         )
         read_only_fields = fields
 
     def get_shop(self, item):
         return {"id": item.shop_id, "name": item.shop_name}
+
+    def get_can_cancel(self, item):
+        return item.status in CANCELLABLE_ITEM_STATUSES
 
     def get_product_image(self, item):
         return resolve_image_url(item.product_image, self.context.get("request"))
@@ -64,14 +79,27 @@ class OrderItemSerializer(serializers.ModelSerializer):
 class OrderStatusHistorySerializer(serializers.ModelSerializer):
     order_item_id = serializers.IntegerField(read_only=True, allow_null=True)
     product_name = serializers.SerializerMethodField()
+    changed_by_role = serializers.SerializerMethodField()
 
     class Meta:
         model = OrderStatusHistory
-        fields = ("id", "order_item_id", "product_name", "previous_status", "new_status", "reason", "created_at")
+        fields = (
+            "id",
+            "order_item_id",
+            "product_name",
+            "previous_status",
+            "new_status",
+            "reason",
+            "changed_by_role",
+            "created_at",
+        )
         read_only_fields = fields
 
     def get_product_name(self, entry):
         return entry.order_item.product_name if entry.order_item else None
+
+    def get_changed_by_role(self, entry):
+        return entry.changed_by.role if entry.changed_by else None
 
 
 class AdminOrderStatusHistorySerializer(OrderStatusHistorySerializer):
@@ -146,6 +174,7 @@ class SellerOrderSerializer(serializers.ModelSerializer):
     status = serializers.SerializerMethodField()
     items = OrderItemSerializer(source="visible_items", many=True, read_only=True)
     items_total = serializers.SerializerMethodField()
+    item_history = OrderStatusHistorySerializer(source="history", many=True, read_only=True)
 
     class Meta:
         model = Order
@@ -158,6 +187,7 @@ class SellerOrderSerializer(serializers.ModelSerializer):
             "items_total",
             "delivery_address",
             "customer_notes",
+            "item_history",
             "created_at",
             "updated_at",
         )
