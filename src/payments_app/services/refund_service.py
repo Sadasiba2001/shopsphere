@@ -1,3 +1,4 @@
+import logging
 from datetime import timedelta
 
 from django.db import transaction
@@ -15,7 +16,9 @@ from src.payments_app.exceptions import (
     RefundStillInProgress,
 )
 from src.payments_app.models import (
+    CAPTURED_PAYMENT_STATUSES,
     REASON_LENGTH,
+    PaymentStatus,
     RefundStatus,
     RefundTrigger,
     TransactionSource,
@@ -27,7 +30,9 @@ from src.payments_app.repositories.refund_repository import ZERO, RefundReposito
 from src.payments_app.repositories.transaction_repository import PaymentTransactionRepository
 from src.payments_app.services.payment_notification_service import PaymentNotificationService
 from src.payments_app.services.payment_policy import (
+    DUPLICATE_REFUNDED_REASON,
     REFUNDABLE_PAYMENT_STATUSES,
+    from_paise,
     generate_reference,
     order_payment_status_after_refunds,
     payment_status_after_refunds,
@@ -36,7 +41,10 @@ from src.payments_app.services.payment_policy import (
 )
 from src.payments_app.services.razorpay_gateway import RazorpayGateway
 
+logger = logging.getLogger(__name__)
+
 REFUND_REFERENCE_PREFIX = "RFD"
+DASHBOARD_REFUND_REASON = "Refunded from the Razorpay Dashboard"
 CANCELLATION_REFUND_REASON = "Refund for cancelled items"
 GATEWAY_REFUND_STATUSES = {
     "pending": RefundStatus.PENDING,
@@ -164,6 +172,40 @@ class RefundService:
         else:
             self._mark_failed(refund, UNSENT_REFUND_FAILURE, TransactionSource.ADMIN)
         return self._refund_repository.get_with_payment(refund.id)
+
+    def record_gateway_refund(self, payment, entity, source):
+        with transaction.atomic():
+            self._order_repository.lock(payment.order_id)
+            payment = self._payment_repository.lock(payment.id)
+            refund = self._refund_repository.find_for_gateway_refund(entity["id"], self._reference_from(entity))
+            if not self._is_recordable(payment, refund, entity):
+                logger.warning("Gateway refund %s was not recorded for payment %s", entity["id"], payment.reference)
+                return None
+            if refund is None:
+                refund = self._refund_repository.create(
+                    reference=generate_reference(REFUND_REFERENCE_PREFIX),
+                    payment=payment,
+                    amount=from_paise(entity["amount"]),
+                    reason=DASHBOARD_REFUND_REASON,
+                )
+            return self.apply_gateway_refund(refund, entity, source)
+
+    @staticmethod
+    def _reference_from(entity):
+        notes = entity.get("notes")
+        return entity.get("receipt") or (notes.get("refund_reference") if isinstance(notes, dict) else None)
+
+    @staticmethod
+    def _is_recordable(payment, refund, entity):
+        is_captured = payment.is_duplicate or payment.status in CAPTURED_PAYMENT_STATUSES
+        belongs_to_payment = (
+            entity.get("payment_id") == payment.razorpay_payment_id and entity.get("currency") == payment.currency
+        )
+        if not is_captured or not belongs_to_payment:
+            return False
+        if refund is None:
+            return GATEWAY_REFUND_STATUSES.get(entity.get("status")) not in (None, RefundStatus.FAILED)
+        return refund.payment_id == payment.id and entity.get("amount") == to_paise(refund.amount)
 
     def apply_gateway_refund(self, refund, entity, source):
         target_status = GATEWAY_REFUND_STATUSES.get(entity.get("status"), RefundStatus.PENDING)
@@ -308,9 +350,20 @@ class RefundService:
 
     def _sync_statuses(self, order, payment):
         totals = self._refund_repository.totals_for_payment(payment.id)
+        if payment.is_duplicate:
+            self._close_refunded_duplicate(payment, totals)
+            return
         payment_status = payment_status_after_refunds(payment.amount, totals.processed, totals.has_pending)
         if payment.status != payment_status:
             self._payment_repository.update(payment, {"status": payment_status})
         order_status = order_payment_status_after_refunds(payment.amount, totals.processed)
         if order.payment_status != order_status:
             self._order_repository.update_order(order, {"payment_status": order_status})
+
+    def _close_refunded_duplicate(self, payment, totals):
+        if totals.processed < payment.amount or payment.status == PaymentStatus.REFUNDED:
+            return
+        self._payment_repository.update(payment, {
+            "status": PaymentStatus.REFUNDED,
+            "failure_reason": DUPLICATE_REFUNDED_REASON,
+        })

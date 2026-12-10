@@ -3,6 +3,7 @@ from django.db.models.functions import Coalesce
 from django.utils import timezone
 
 from src.products_app.models import Product
+from src.products_app.repositories.category_repository import CategoryRepository
 from src.reviews_app.models import ProductReview
 from src.shops_app.services.shop_status_policy import SELLABLE_STATUSES
 
@@ -93,6 +94,31 @@ class ProductRepository:
         Product.objects.filter(pk=product_id).update(is_active=False, archived_at=now, updated_at=now)
 
     @staticmethod
+    def archive_all_for_shop(shop_id):
+        now = timezone.now()
+        Product.objects.filter(shop_id=shop_id, archived_at__isnull=True).update(
+            is_active=False,
+            archived_at=now,
+            updated_at=now,
+        )
+
+    @staticmethod
+    def count_in_category(category_id):
+        return Product.objects.filter(category_id=category_id).count()
+
+    @staticmethod
+    def labels_in_category(category_id, limit):
+        products = Product.objects.filter(category_id=category_id).select_related("shop").order_by("name", "id")
+        return [f"{product.name} ({product.sku}, {product.shop.name})" for product in products[:limit]]
+
+    @staticmethod
+    def move_to_category(source_id, target_id, product_ids=None):
+        products = Product.objects.filter(category_id=source_id)
+        if product_ids is not None:
+            products = products.filter(pk__in=product_ids)
+        return products.update(category_id=target_id, updated_at=timezone.now())
+
+    @staticmethod
     def restore(product_id):
         Product.objects.filter(pk=product_id).update(archived_at=None, updated_at=timezone.now())
 
@@ -103,7 +129,7 @@ class ProductRepository:
     @staticmethod
     def _base_queryset():
         return (
-            Product.objects.select_related("shop", "category", "inventory")
+            Product.objects.select_related("shop", "category__parent__parent", "inventory")
             .prefetch_related("images")
             .annotate(
                 effective_price=Coalesce("discount_price", "price"),
@@ -116,7 +142,7 @@ class ProductRepository:
     def _visible_queryset(cls):
         return cls._base_queryset().filter(
             is_active=True,
-            category__is_active=True,
+            category__in=CategoryRepository.visible(),
             shop__approval_status__in=SELLABLE_STATUSES,
             shop__owner__is_active=True,
         )
@@ -133,7 +159,7 @@ class ProductRepository:
                 | Q(sku__iexact=search)
             )
         if filters.get("category") is not None:
-            products = products.filter(category_id=filters["category"])
+            products = products.filter(category__in=CategoryRepository.with_descendants([filters["category"]]))
         if filters.get("category_slug"):
             products = products.filter(category__slug=filters["category_slug"])
         if filters.get("shop") is not None:

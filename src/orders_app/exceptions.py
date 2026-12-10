@@ -31,3 +31,7 @@ class ItemsNotEligible(ConflictError):
 
 class OrderTotalChanged(ConflictError):
     default_message = "The order total has changed. Review the updated summary and place the order again."
+
+
+class OrderPartyUnavailable(ConflictError):
+    default_message = "An account involved in this order is no longer available. Review your cart and try again."

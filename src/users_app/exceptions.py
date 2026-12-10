@@ -59,3 +59,27 @@ class InvalidAccountTransition(ConflictError):
 
     def __init__(self, action, current_status):
         super().__init__(f"Cannot {action.lower()} an account whose status is {current_status}.")
+
+
+class IncorrectPassword(InvalidInputError):
+    default_message = "Password is incorrect."
+    field = "password"
+
+
+class AccountAlreadyDeleted(ConflictError):
+    default_message = "This account has already been deleted."
+
+
+class CannotDeleteOwnAccount(ForbiddenError):
+    default_message = "You cannot delete your own administrator account."
+
+
+class AdminAccountNotDeletable(ForbiddenError):
+    default_message = "Administrator accounts cannot be deleted here."
+
+
+class AccountDeletionBlocked(ConflictError):
+    default_message = "This account cannot be deleted yet."
+
+    def __init__(self, blockers):
+        super().__init__(errors={blocker.code.lower(): [blocker.message] for blocker in blockers})

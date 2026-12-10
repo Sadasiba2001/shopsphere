@@ -13,11 +13,12 @@ from src.common.storage.local_storage import LocalImageStorage
 from src.common.storage.storage_selection import delete_after_commit, get_image_storage
 from src.common.tests.cloudinary_helpers import API_SECRET, MockCloudinaryMixin, cloudinary_url
 
-PROCESSED = ProcessedImage(content=b"full", thumbnail=b"small", width=800, height=600)
+PROCESSED = ProcessedImage(content=b"full", thumbnail=b"small", width=1200, height=1200)
 PUBLIC_ID = "shopsphere/products/image001"
 OLD_IMAGE = StoredImage(image=cloudinary_url("old"), public_id="shopsphere/products/old")
 
 
+@override_settings(PRODUCT_IMAGE_THUMBNAIL_DIMENSION=400)
 class CloudinaryImageStorageTests(MockCloudinaryMixin, TestCase):
 
     def setUp(self):
@@ -31,8 +32,10 @@ class CloudinaryImageStorageTests(MockCloudinaryMixin, TestCase):
         self.assertEqual(stored.public_id, PUBLIC_ID)
         self.assertEqual(
             stored.thumbnail,
-            f"https://res.cloudinary.com/demo-cloud/image/upload/c_limit,h_400,q_auto,w_400/v1/{PUBLIC_ID}.webp",
+            "https://res.cloudinary.com/demo-cloud/image/upload/"
+            f"c_lfill,f_auto,h_400,q_auto,w_400/v1/{PUBLIC_ID}.webp",
         )
+        self.cloudinary.upload.assert_called_once()
         options = self.cloudinary.upload.call_args.kwargs
         self.assertEqual(options["folder"], "shopsphere/products")
         self.assertEqual(options["resource_type"], "image")

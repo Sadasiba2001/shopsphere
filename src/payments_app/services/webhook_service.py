@@ -92,10 +92,17 @@ class RazorpayWebhookService:
     def _handle_refund(self, entity):
         refund = self._refund_repository.find_for_gateway_refund(entity["id"], entity.get("receipt"))
         if refund is None:
-            return WebhookEventStatus.IGNORED, None
+            return self._record_dashboard_refund(entity)
         payment = refund.payment
         if entity.get("payment_id") != payment.razorpay_payment_id or entity.get("amount") != to_paise(refund.amount):
             logger.warning("Refund webhook details did not match refund %s", refund.reference)
             return WebhookEventStatus.REJECTED, payment
         self._refund_service.apply_gateway_refund(refund, entity, TransactionSource.WEBHOOK)
         return WebhookEventStatus.PROCESSED, payment
+
+    def _record_dashboard_refund(self, entity):
+        payment = self._payment_repository.find_by_razorpay_payment_id(entity.get("payment_id"))
+        if payment is None:
+            return WebhookEventStatus.IGNORED, None
+        refund = self._refund_service.record_gateway_refund(payment, entity, TransactionSource.WEBHOOK)
+        return WebhookEventStatus.IGNORED if refund is None else WebhookEventStatus.PROCESSED, payment

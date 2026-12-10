@@ -11,6 +11,7 @@ class ShopApprovalStatus(models.TextChoices):
     APPROVED = "APPROVED", "Approved"
     REJECTED = "REJECTED", "Rejected"
     SUSPENDED = "SUSPENDED", "Suspended"
+    CLOSED = "CLOSED", "Closed"
 
 
 class Shop(models.Model):
@@ -73,7 +74,7 @@ class Shop(models.Model):
             ),
             models.UniqueConstraint(
                 fields=["gst_number"],
-                condition=~Q(gst_number=""),
+                condition=~Q(gst_number="") & ~Q(approval_status=ShopApprovalStatus.CLOSED),
                 name="shop_gst_number_unique_when_set",
             ),
         ]

@@ -44,5 +44,9 @@ class CartRepository:
         CartItem.objects.filter(cart_id=cart_id).delete()
 
     @staticmethod
+    def delete_for_customer(customer_id):
+        Cart.objects.filter(customer_id=customer_id).delete()
+
+    @staticmethod
     def touch(cart_id):
         Cart.objects.filter(pk=cart_id).update(updated_at=timezone.now())

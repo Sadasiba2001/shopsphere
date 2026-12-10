@@ -18,9 +18,17 @@ MY_PRODUCTS_URL = reverse("products:my-list")
 ADMIN_PRODUCTS_URL = reverse("products:admin-list")
 CATEGORIES_URL = reverse("categories:list")
 ADMIN_CATEGORIES_URL = reverse("categories:admin-collection")
+ADMIN_CATEGORY_TREE_URL = reverse("categories:admin-tree")
 
 
-def image_bytes(image_format="PNG", size=(200, 200), mode="RGB", color="navy", **options):
+IMAGE_DIMENSION_SETTINGS = {
+    "PRODUCT_IMAGE_MIN_DIMENSION": 600,
+    "PRODUCT_IMAGE_MAX_DIMENSION": 1200,
+    "PRODUCT_IMAGE_THUMBNAIL_DIMENSION": 400,
+}
+
+
+def image_bytes(image_format="PNG", size=(600, 600), mode="RGB", color="navy", **options):
     buffer = BytesIO()
     Image.new(mode, size, color).save(buffer, format=image_format, **options)
     return buffer.getvalue()
@@ -64,8 +72,21 @@ def admin_category_url(category_id):
     return reverse("categories:admin-detail", args=[category_id])
 
 
-def create_category(name="Sarees", is_active=True):
-    return Category.objects.create(name=name, slug=name.lower().replace(" ", "-"), is_active=is_active)
+def admin_category_products_move_url(category_id):
+    return reverse("categories:admin-move-products", args=[category_id])
+
+
+def category_detail_url(slug):
+    return reverse("categories:detail", args=[slug])
+
+
+def create_category(name="Sarees", is_active=True, parent=None, slug=None):
+    return Category.objects.create(
+        name=name,
+        slug=slug or name.lower().replace(" ", "-"),
+        is_active=is_active,
+        parent=parent,
+    )
 
 
 def create_product(shop, category, sku="SKU-1", **overrides):
@@ -111,7 +132,7 @@ class TemporaryMediaMixin:
     def setUp(self):
         super().setUp()
         self.media_root = tempfile.mkdtemp()
-        media_override = override_settings(MEDIA_ROOT=self.media_root)
+        media_override = override_settings(MEDIA_ROOT=self.media_root, **IMAGE_DIMENSION_SETTINGS)
         media_override.enable()
         self.addCleanup(media_override.disable)
         self.addCleanup(shutil.rmtree, self.media_root, True)

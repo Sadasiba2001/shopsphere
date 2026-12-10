@@ -30,6 +30,8 @@ class MessageNotifications(TemplatedNotifications):
     email_service_class = BackgroundEmailService
 
     def _send_message(self, recipient, subject, paragraphs, action_url, action_label, **details):
+        if recipient.is_deleted:
+            return None
         context = {
             "first_name": recipient.first_name,
             "paragraphs": paragraphs,

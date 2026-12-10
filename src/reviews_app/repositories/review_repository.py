@@ -37,6 +37,14 @@ class ReviewRepository:
         ProductReview.objects.filter(pk=review_id).update(deleted_at=now, updated_at=now)
 
     @staticmethod
+    def erase_deleted_content(customer_id):
+        ProductReview.objects.filter(customer_id=customer_id, deleted_at__isnull=False).update(
+            title="",
+            comment="",
+            updated_at=timezone.now(),
+        )
+
+    @staticmethod
     def set_active_if_changed(review_id, is_active):
         return ProductReview.objects.filter(pk=review_id, is_active=not is_active).update(
             is_active=is_active,

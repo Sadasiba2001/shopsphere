@@ -7,11 +7,12 @@ from src.cart_app.services.cart_service import CartService
 from src.cart_app.services.checkout_service import CheckoutService
 from src.coupons_app.services.coupon_service import CouponService
 from src.inventory_app.services.order_stock_service import OrderStockService
-from src.orders_app.exceptions import OrderNumberUnavailable, OrderTotalChanged
+from src.orders_app.exceptions import OrderNumberUnavailable, OrderPartyUnavailable, OrderTotalChanged
 from src.orders_app.models import OrderStatus
 from src.orders_app.repositories.order_repository import OrderRepository
 from src.orders_app.repositories.order_status_history_repository import OrderStatusHistoryRepository
 from src.orders_app.services.order_notification_service import OrderNotificationService
+from src.users_app.repositories.user_repository import UserRepository
 
 ORDER_NUMBER_ATTEMPTS = 5
 ADDRESS_SNAPSHOT_FIELDS = (
@@ -42,6 +43,7 @@ class OrderPlacementService:
         stock_service=None,
         notifications=None,
         coupon_service=None,
+        user_repository=UserRepository,
     ):
         self._order_repository = order_repository
         self._history_repository = history_repository
@@ -50,12 +52,14 @@ class OrderPlacementService:
         self._stock_service = stock_service or OrderStockService()
         self._notifications = notifications or OrderNotificationService()
         self._coupon_service = coupon_service or CouponService()
+        self._user_repository = user_repository
 
     def place_order(self, customer, address_id, customer_notes="", expected_total=None, coupon_code=""):
         with transaction.atomic():
             checkout = self._checkout_service.preview(customer, address_id, coupon_code, for_order=True)
             if expected_total is not None and expected_total != checkout.total:
                 raise OrderTotalChanged()
+            self._lock_parties(customer, checkout.summary.lines)
             order = self._create_order(customer, checkout, customer_notes)
             items_fields = [
                 {**self._item_fields(line), "coupon_discount": checkout.coupon_discount_for(line)}
@@ -70,6 +74,11 @@ class OrderPlacementService:
             self._cart_service.clear(customer)
             self._notifications.order_placed(order.id)
         return self._order_repository.get_for_customer(order.id, customer.id)
+
+    def _lock_parties(self, customer, lines):
+        user_ids = {customer.id, *(line.product.shop.owner_id for line in lines)}
+        if self._user_repository.lock_active(user_ids) != user_ids:
+            raise OrderPartyUnavailable()
 
     def _create_order(self, customer, checkout, customer_notes):
         summary = checkout.summary

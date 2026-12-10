@@ -53,9 +53,9 @@ python -c "import secrets; print(secrets.token_urlsafe(50))"
 | `PRODUCT_IMAGE_STORAGE` | `local` in DEV, `cloudinary` in PROD | Where new product images are stored |
 | `CLOUD_NAME`, `API_KEY`, `API_SECRET` | empty | Cloudinary credentials, needed when storage is `cloudinary` |
 | `CLOUDINARY_TIMEOUT` | `30` | Cloudinary request timeout in seconds |
-| `PRODUCT_IMAGE_MIN_DIMENSION` | `100` | Shortest accepted side of an uploaded product image, in pixels |
-| `PRODUCT_IMAGE_MAX_DIMENSION` | `1600` | Longest side of the stored image; larger uploads are scaled down |
-| `PRODUCT_IMAGE_THUMBNAIL_DIMENSION` | `400` | Longest side of the thumbnail |
+| `PRODUCT_IMAGE_MIN_DIMENSION` | `600` | Shortest accepted side of an uploaded product image, in pixels |
+| `PRODUCT_IMAGE_MAX_DIMENSION` | `1200` | Longest side of the stored image; larger uploads are scaled down |
+| `PRODUCT_IMAGE_THUMBNAIL_DIMENSION` | `400` | Side of the square thumbnail |
 | `PRODUCT_IMAGE_QUALITY` | `88` | WebP quality (1 to 100) |
 | `RAZORPAY_TEST_API_KEY`, `RAZORPAY_TEST_API_SECRET` | empty | Razorpay Test Mode keys, see [Payments API](#payments-api-razorpay-test-mode) |
 | `RAZORPAY_WEBHOOK_SECRET` | empty | Secret entered when creating the Razorpay webhook |
@@ -160,7 +160,7 @@ Superusers get `role=ADMIN` and `is_staff=True`. The `IsAdmin` permission requir
 
 | Method | Endpoint | Role | Purpose |
 |---|---|---|---|
-| GET | `admin/?search=&role=&status=` | Admin | Paginated users. `search` matches email, name and phone; `status` is `ACTIVE`, `SUSPENDED` or `DEACTIVATED` |
+| GET | `admin/?search=&role=&status=` | Admin | Paginated users. `search` matches email, name and phone; `status` is `ACTIVE`, `SUSPENDED`, `DEACTIVATED` or `DELETED`; deleted accounts are only listed with `status=DELETED` |
 | GET | `admin/{id}/` | Admin | User plus the history of admin actions |
 | POST | `admin/{id}/suspend/` | Admin | `reason` required |
 | POST | `admin/{id}/deactivate/` | Admin | `reason` required |
@@ -171,6 +171,25 @@ Superusers get `role=ADMIN` and `is_staff=True`. The `IsAdmin` permission requir
 - Admins cannot change their own account, and admin, staff and superuser accounts are protected (`403`). Manage those on the server.
 - Invalid transitions return `409`. Every action is stored in `UserAdminAction` with the admin, reason and time.
 - No endpoint changes a user's role or privileges.
+
+### Account deletion
+
+| Method | Endpoint | Role | Purpose |
+|---|---|---|---|
+| GET | `me/deletion/` | Customer, seller | `can_delete` and the `blockers` that must be resolved first |
+| POST | `me/deletion/` | Customer, seller | Delete the signed-in account: `password`, `confirmation` (`"DELETE"`), optional `reason` |
+| GET | `admin/{id}/deletion/` | Admin | Eligibility, blockers and, once deleted, the audit record |
+| POST | `admin/{id}/deletion/` | Admin | Delete a customer or seller, `reason` required |
+| GET | `admin/deletions/?role=&initiated_by=` | Admin | Paginated deletion history; `initiated_by` is `SELF` or `ADMIN` |
+
+- Deletion is immediate and cannot be undone. The `User` row is kept, because orders, payments and stock movements refer to it, but it is anonymised, gets an unusable password and is set to `DELETED`. Every token stops working at once and the email can be registered again.
+- `409` with one entry per blocker in `errors`: `active_orders`, `pending_payments`, `pending_refunds` (including failed refunds that are still owed), `open_returns`, `shop_suspended` (self-service only; an admin can still delete).
+- Payment, refund and return blockers are checked against Razorpay before they are reported, so a refund completed in the Razorpay Dashboard stops blocking. If Razorpay cannot be reached the account stays blocked.
+- Removed: saved addresses, cart, wishlist, the text of reviews the customer had withdrawn.
+- Sellers: products are archived and the shop becomes `CLOSED`; its details and product images stay on record, and a new shop can use the same GST number. Items that can still be returned do not block: an admin can approve, reject, complete and refund those returns without the seller. Returns that are already open do block.
+- Kept unchanged: orders with their delivery address and notes, items, payments, refunds, transactions, returns, stock movements, coupon redemptions, published reviews (shown as "Deleted user") and audit entries.
+- Admin, staff and superuser accounts cannot be deleted through the API, so the last administrator is always safe.
+- Each deletion is stored once in `AccountDeletion` with who performed it, the reason and the time. Deleted accounts receive no more emails.
 
 ### Role permissions
 
@@ -194,7 +213,7 @@ Base path: `/api/shops/`. One shop per seller (MVP). The owner is always the aut
 | POST | `admin/{id}/suspend/` | Admin | `APPROVED → SUSPENDED`, body `{"reason": "..."}` required; stores `suspension_reason` and `suspended_at` |
 | POST | `admin/{id}/reactivate/` | Admin | `SUSPENDED → APPROVED`; clears the suspension fields |
 
-Lifecycle: `DRAFT → PENDING → APPROVED ⇄ SUSPENDED`, `PENDING → REJECTED → PENDING`. Any other transition returns `409`. Admin actions record `reviewed_by` and `reviewed_at`.
+Lifecycle: `DRAFT → PENDING → APPROVED ⇄ SUSPENDED`, `PENDING → REJECTED → PENDING`. Any other transition returns `409`. Admin actions record `reviewed_by` and `reviewed_at`. `CLOSED` is final: it is set when the seller's account is deleted, and closed shops are only listed with `status=CLOSED`.
 
 Required for submission: `name`, `description`, `business_email`, `business_phone`, `address`, `city`, `state`, `postal_code`, `country`. `gst_number` is optional, validated as a 15-character GSTIN and unique across shops.
 
@@ -228,12 +247,17 @@ Base paths: `/api/products/` and `/api/categories/`. The product's shop is alway
 | GET | `/api/products/admin/` | Admin | All products, filters plus `shop`, `is_active`, `archived` (default `false`) |
 | GET | `/api/products/admin/{id}/` | Admin | Any product |
 | POST | `/api/products/admin/{id}/activate/`, `deactivate/` | Admin | Toggle `is_active` |
-| GET | `/api/categories/` | Public | Active categories |
-| GET | `/api/categories/{slug}/products/` | Public | Visible products in an active category |
-| GET, POST | `/api/categories/admin/` | Admin | List (`?is_active=`) / create (`name`, `description`, `is_active`) |
-| GET, PATCH | `/api/categories/admin/{id}/` | Admin | View / update category |
+| GET | `/api/categories/` | Public | Visible categories, parents before children. Filters `level`, `parent`, `is_leaf`. Sellers use `?is_leaf=true` to get the categories that accept products |
+| GET | `/api/categories/{slug}/` | Public | Category with its `path` (breadcrumbs) and visible `children` |
+| GET | `/api/categories/{slug}/products/` | Public | Visible products in a category and its descendants |
+| GET, POST | `/api/categories/admin/` | Admin | Paginated list (`search`, `level`, `parent`, `is_active`) / create (`name`, `description`, `is_active`, `parent`) |
+| GET | `/api/categories/admin/tree/` | Admin | Every category in tree order, with product counts |
+| POST | `/api/categories/admin/bulk/` | Admin | Create up to 100 categories, all or nothing |
+| GET, PATCH | `/api/categories/admin/{id}/` | Admin | View (with `deletion_blockers`) / update. `parent` moves the category, `null` makes it a main category |
+| DELETE | `/api/categories/admin/{id}/` | Admin | Delete an unused category |
+| POST | `/api/categories/admin/{id}/move-products/` | Admin | Move its products to `category`. Optional `products` limits the move to those ids |
 
-Product fields: `category` (active category id), `name`, `short_description`, `description`, `sku`, `price`, optional `discount_price`, `brand`. Responses add `slug`, `effective_price` (discount or price), `main_image`, `images`, `category`, `shop`, and `is_active` for seller/admin views.
+Product fields: `category` (id of a visible category without subcategories), `name`, `short_description`, `description`, `sku`, `price`, optional `discount_price`, `brand`. Responses add `slug`, `effective_price` (discount or price), `main_image`, `images`, `category`, `shop`, and `is_active` for seller/admin views.
 
 Rules:
 
@@ -242,21 +266,25 @@ Rules:
 - `price > 0`; `discount_price` must be lower than `price` (checked on create and on every update, and by a database constraint).
 - SKU is upper-cased and unique per shop. The same SKU may exist in different shops.
 - Product and category slugs are generated once, stay stable on rename, are globally unique and never equal a route name (`my`, `search`, `admin`).
-- Category names are unique case-insensitively. Only admins manage categories.
-- Public queries return only products that are active, in an active category and in an `APPROVED` shop.
+- Categories form a tree of at most three levels. Names are unique case-insensitively under the same parent. Only admins manage categories.
+- Products belong only to categories without subcategories. A category that has products, archived ones included, can't get a subcategory until its products are moved.
+- A category is visible when it and all its ancestors are active. Deactivating a category hides its whole branch from customers and sellers, and no other record changes.
+- A category is deleted only when it has no subcategories, products or coupons. Otherwise the reasons are returned with `409`.
+- Category filters on products and inventory, and category scopes on coupons, include all descendants. `product_count` does too.
+- Public queries return only products that are active, in a visible category and in an `APPROVED` shop.
 - Removing a product deletes it permanently only when it has no order or stock history. Otherwise it is archived: hidden from customers and from product and inventory lists, read-only, and its SKU stays reserved until it is restored. Orders are never affected. Shops and categories with products are protected from deletion.
 
 Browse query parameters: `search` (name, descriptions, exact SKU), `category`, `brand` (case-insensitive), `min_price` / `max_price` (on effective price), `ordering` (`newest` default, `oldest`, `price`, `-price`, `name`, `-name`), `page`, `page_size` (max 100).
 
-Images: JPEG, PNG or WebP, up to 5 MB, max 8 per product. The first image becomes the main image; deleting the main image promotes the oldest remaining one.
+Images: square (1:1) JPEG, PNG or WebP, 1200 × 1200 px recommended, at least 600 × 600 px, up to 5 MB, max 8 per product. The first image becomes the main image; deleting the main image promotes the oldest remaining one.
 
 Every upload goes through the same steps:
 
 1. Extension, size and file signature are checked.
-2. The file is fully decoded. Damaged files, images below the minimum dimension and images above 50 megapixels are rejected with `400`.
-3. Camera rotation is applied and metadata such as location is removed.
+2. The file is fully decoded. Damaged files, images below the minimum dimension, images that are not square and images above 50 megapixels are rejected with `400`. A difference of up to 1% between width and height is accepted.
+3. Camera rotation is applied before the dimensions are checked, and metadata such as location is removed.
 4. The image is scaled down to the maximum dimension with its aspect ratio kept. Small images are never enlarged.
-5. A WebP version and a thumbnail are stored. `image`, `thumbnail`, `width` and `height` are returned for every image, and products add `main_image` and `main_thumbnail`.
+5. A WebP version and a square thumbnail are stored. With Cloudinary only one file is uploaded, and the thumbnail is a transformation URL with automatic quality and format. `image`, `thumbnail`, `width` and `height` are returned for every image, and products add `main_image` and `main_thumbnail`.
 
 If saving fails, the stored files are removed again. Replaced and deleted files are cleaned up after the database commit, except files that a past order still shows.
 
@@ -531,3 +559,5 @@ python manage.py test
 ```
 
 Tests use an in-memory database and Django's in-memory email backend; no email is sent. `SECRET_KEY` must be set in the environment or `.env`. Run them with `APP_ENV=DEV` (the default): with `APP_ENV=PROD` Django would try to create a test database on Supabase.
+
+

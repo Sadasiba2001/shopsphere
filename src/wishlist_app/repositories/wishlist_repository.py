@@ -16,6 +16,10 @@ class WishlistRepository:
         return deleted_rows > 0
 
     @staticmethod
+    def delete_all_for_customer(customer_id):
+        WishlistItem.objects.filter(customer_id=customer_id).delete()
+
+    @staticmethod
     def product_ids(customer_id):
         return list(WishlistItem.objects.filter(customer_id=customer_id).values_list("product_id", flat=True))
 

@@ -2,6 +2,7 @@ from django.db.models import F, Q
 from django.utils import timezone
 
 from src.inventory_app.models import Inventory
+from src.products_app.repositories.category_repository import CategoryRepository
 
 
 class InventoryRepository:
@@ -69,7 +70,9 @@ class InventoryRepository:
         if search:
             inventories = inventories.filter(Q(product__name__icontains=search) | Q(product__sku__icontains=search))
         if filters.get("category") is not None:
-            inventories = inventories.filter(product__category_id=filters["category"])
+            inventories = inventories.filter(
+                product__category__in=CategoryRepository.with_descendants([filters["category"]])
+            )
         if filters.get("shop") is not None:
             inventories = inventories.filter(product__shop_id=filters["shop"])
         if filters.get("low_stock"):
