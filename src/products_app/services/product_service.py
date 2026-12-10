@@ -33,7 +33,7 @@ class ProductService:
 
     def create_product(self, owner, data):
         shop = self._shop_service.get_sellable_shop(owner)
-        fields = self._resolve_category(data)
+        fields = dict(data)
         initial_quantity = fields.pop("initial_quantity", 0)
         ensure_valid_pricing(fields["price"], fields.get("discount_price"))
         self._ensure_sku_available(shop.id, fields["sku"])
@@ -46,6 +46,7 @@ class ProductService:
         )
         try:
             with transaction.atomic():
+                fields["category"] = self._category_service.lock_selectable_category(fields["category"])
                 product = self._product_repository.create(shop=shop, slug=slug, **fields)
                 self._inventory_initializer.initialize(product.id, initial_quantity, owner)
         except IntegrityError:
@@ -73,7 +74,9 @@ class ProductService:
 
     def update_my_product(self, owner, product_id, changes):
         product = self.get_my_manageable_product(owner, product_id)
-        fields = self._resolve_category(changes)
+        fields = dict(changes)
+        if fields.get("category") == product.category_id:
+            del fields["category"]
         ensure_valid_pricing(
             fields.get("price", product.price),
             fields.get("discount_price", product.discount_price),
@@ -82,6 +85,8 @@ class ProductService:
             self._ensure_sku_available(product.shop_id, fields["sku"], product.id)
         try:
             with transaction.atomic():
+                if "category" in fields:
+                    fields["category"] = self._category_service.lock_selectable_category(fields["category"])
                 self._product_repository.update_fields(product, fields)
         except IntegrityError:
             self._ensure_sku_available(product.shop_id, fields.get("sku"), product.id)
@@ -98,12 +103,6 @@ class ProductService:
         if product is None:
             raise ProductNotFound()
         return product
-
-    def _resolve_category(self, data):
-        fields = dict(data)
-        if "category" in fields:
-            fields["category"] = self._category_service.get_selectable_category(fields["category"])
-        return fields
 
     def _ensure_sku_available(self, shop_id, sku, exclude_product_id=None):
         if sku and self._product_repository.sku_in_use(shop_id, sku, exclude_product_id):

@@ -247,12 +247,17 @@ Base paths: `/api/products/` and `/api/categories/`. The product's shop is alway
 | GET | `/api/products/admin/` | Admin | All products, filters plus `shop`, `is_active`, `archived` (default `false`) |
 | GET | `/api/products/admin/{id}/` | Admin | Any product |
 | POST | `/api/products/admin/{id}/activate/`, `deactivate/` | Admin | Toggle `is_active` |
-| GET | `/api/categories/` | Public | Active categories |
-| GET | `/api/categories/{slug}/products/` | Public | Visible products in an active category |
-| GET, POST | `/api/categories/admin/` | Admin | List (`?is_active=`) / create (`name`, `description`, `is_active`) |
-| GET, PATCH | `/api/categories/admin/{id}/` | Admin | View / update category |
+| GET | `/api/categories/` | Public | Visible categories, parents before children. Filters `level`, `parent`, `is_leaf`. Sellers use `?is_leaf=true` to get the categories that accept products |
+| GET | `/api/categories/{slug}/` | Public | Category with its `path` (breadcrumbs) and visible `children` |
+| GET | `/api/categories/{slug}/products/` | Public | Visible products in a category and its descendants |
+| GET, POST | `/api/categories/admin/` | Admin | Paginated list (`search`, `level`, `parent`, `is_active`) / create (`name`, `description`, `is_active`, `parent`) |
+| GET | `/api/categories/admin/tree/` | Admin | Every category in tree order, with product counts |
+| POST | `/api/categories/admin/bulk/` | Admin | Create up to 100 categories, all or nothing |
+| GET, PATCH | `/api/categories/admin/{id}/` | Admin | View (with `deletion_blockers`) / update. `parent` moves the category, `null` makes it a main category |
+| DELETE | `/api/categories/admin/{id}/` | Admin | Delete an unused category |
+| POST | `/api/categories/admin/{id}/move-products/` | Admin | Move its products to `category`. Optional `products` limits the move to those ids |
 
-Product fields: `category` (active category id), `name`, `short_description`, `description`, `sku`, `price`, optional `discount_price`, `brand`. Responses add `slug`, `effective_price` (discount or price), `main_image`, `images`, `category`, `shop`, and `is_active` for seller/admin views.
+Product fields: `category` (id of a visible category without subcategories), `name`, `short_description`, `description`, `sku`, `price`, optional `discount_price`, `brand`. Responses add `slug`, `effective_price` (discount or price), `main_image`, `images`, `category`, `shop`, and `is_active` for seller/admin views.
 
 Rules:
 
@@ -261,8 +266,12 @@ Rules:
 - `price > 0`; `discount_price` must be lower than `price` (checked on create and on every update, and by a database constraint).
 - SKU is upper-cased and unique per shop. The same SKU may exist in different shops.
 - Product and category slugs are generated once, stay stable on rename, are globally unique and never equal a route name (`my`, `search`, `admin`).
-- Category names are unique case-insensitively. Only admins manage categories.
-- Public queries return only products that are active, in an active category and in an `APPROVED` shop.
+- Categories form a tree of at most three levels. Names are unique case-insensitively under the same parent. Only admins manage categories.
+- Products belong only to categories without subcategories. A category that has products, archived ones included, can't get a subcategory until its products are moved.
+- A category is visible when it and all its ancestors are active. Deactivating a category hides its whole branch from customers and sellers, and no other record changes.
+- A category is deleted only when it has no subcategories, products or coupons. Otherwise the reasons are returned with `409`.
+- Category filters on products and inventory, and category scopes on coupons, include all descendants. `product_count` does too.
+- Public queries return only products that are active, in a visible category and in an `APPROVED` shop.
 - Removing a product deletes it permanently only when it has no order or stock history. Otherwise it is archived: hidden from customers and from product and inventory lists, read-only, and its SKU stays reserved until it is restored. Orders are never affected. Shops and categories with products are protected from deletion.
 
 Browse query parameters: `search` (name, descriptions, exact SKU), `category`, `brand` (case-insensitive), `min_price` / `max_price` (on effective price), `ordering` (`newest` default, `oldest`, `price`, `-price`, `name`, `-name`), `page`, `page_size` (max 100).

@@ -13,6 +13,7 @@ from src.coupons_app.tests.helpers import create_coupon
 from src.delivery_app.models import DeliveryPricing
 from src.orders_app.models import Order
 from src.orders_app.tests.helpers import ORDERS_URL, OrderApiTestCase, order_url
+from src.products_app.tests.helpers import create_category
 
 
 class SplitDiscountTests(SimpleTestCase):
@@ -103,6 +104,15 @@ class CouponCheckoutTests(OrderApiTestCase):
 
     def test_category_scope(self):
         create_coupon(categories=[self.category])
+        self.fill_cart()
+
+        self.assertEqual(self.preview().data["data"]["checkout"]["coupon_discount"], "165.05")
+
+    def test_category_scope_covers_descendant_categories(self):
+        textiles = create_category(name="Textiles")
+        self.category.parent = textiles
+        self.category.save()
+        create_coupon(categories=[textiles])
         self.fill_cart()
 
         self.assertEqual(self.preview().data["data"]["checkout"]["coupon_discount"], "165.05")

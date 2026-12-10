@@ -4,8 +4,17 @@ from django.db.models.functions import Lower
 
 from src.shops_app.models import Shop
 
+MAX_CATEGORY_LEVEL = 3
+
 
 class Category(models.Model):
+    parent = models.ForeignKey(
+        "self",
+        on_delete=models.PROTECT,
+        related_name="children",
+        null=True,
+        blank=True,
+    )
     name = models.CharField(max_length=100)
     slug = models.SlugField(max_length=110, unique=True, editable=False)
     description = models.TextField(blank=True)
@@ -17,11 +26,35 @@ class Category(models.Model):
         ordering = ["name", "id"]
         verbose_name_plural = "categories"
         constraints = [
-            models.UniqueConstraint(Lower("name"), name="category_name_ci_unique"),
+            models.UniqueConstraint(
+                Lower("name"),
+                condition=Q(parent__isnull=True),
+                name="category_main_name_ci_unique",
+            ),
+            models.UniqueConstraint("parent", Lower("name"), name="category_child_name_ci_unique"),
+            models.CheckConstraint(
+                condition=Q(parent__isnull=True) | ~Q(parent=F("id")),
+                name="category_not_own_parent",
+            ),
         ]
 
     def __str__(self):
         return self.name
+
+    @property
+    def lineage(self):
+        categories = [self]
+        while categories[0].parent is not None and len(categories) < MAX_CATEGORY_LEVEL:
+            categories.insert(0, categories[0].parent)
+        return categories
+
+    @property
+    def level(self):
+        return len(self.lineage)
+
+    @property
+    def is_visible(self):
+        return all(category.is_active for category in self.lineage)
 
 
 class Product(models.Model):

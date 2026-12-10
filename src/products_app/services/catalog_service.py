@@ -21,7 +21,7 @@ class CatalogService:
         return product
 
     def list_category_products(self, category_slug, filters):
-        category = self._category_service.get_active_category_by_slug(category_slug)
+        category = self._category_service.get_visible_category_by_slug(category_slug)
         return self._product_repository.list_visible({**filters, "category": category.id})
 
     def list_shop_products(self, shop_slug, filters):
