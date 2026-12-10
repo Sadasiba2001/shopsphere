@@ -26,6 +26,49 @@ class InvalidCategory(InvalidInputError):
     field = "category"
 
 
+class CategoryNotSelectable(InvalidCategory):
+
+    def __init__(self, category_name):
+        super().__init__(f"{category_name} has subcategories. Choose the most specific one.")
+
+
+class InvalidParentCategory(InvalidInputError):
+    default_message = "Select a valid parent category."
+    field = "parent"
+
+
+class InvalidMoveTarget(InvalidInputError):
+    default_message = "The products are already in this category."
+    field = "category"
+
+
+class InvalidProductSelection(InvalidInputError):
+    default_message = "Some of the selected products are not in this category."
+    field = "products"
+
+
+class CategoryHasProducts(ConflictError):
+    field = "parent"
+
+    def __init__(self, category_name, product_count, product_labels):
+        listed = ", ".join(product_labels)
+        remaining = product_count - len(product_labels)
+        suffix = f" and {remaining} more" if remaining > 0 else ""
+        message = (
+            f"{category_name} can't have subcategories while it has products. "
+            f"Move these products to another category first: {listed}{suffix}."
+        )
+        super().__init__(message, {self.field: [message], "products": product_labels})
+
+
+class CategoryNotDeletable(ConflictError):
+    field = "category"
+
+    def __init__(self, category_name, reasons):
+        message = f"{category_name} can't be deleted. {' '.join(reasons)}"
+        super().__init__(message, {self.field: reasons})
+
+
 class InvalidDiscountPrice(InvalidInputError):
     default_message = "Discount price must be lower than the price."
     field = "discount_price"
@@ -37,7 +80,7 @@ class SkuInUse(ConflictError):
 
 
 class CategoryNameInUse(ConflictError):
-    default_message = "A category with this name already exists."
+    default_message = "A category with this name already exists at this level."
     field = "name"
 
 

@@ -18,6 +18,7 @@ MY_PRODUCTS_URL = reverse("products:my-list")
 ADMIN_PRODUCTS_URL = reverse("products:admin-list")
 CATEGORIES_URL = reverse("categories:list")
 ADMIN_CATEGORIES_URL = reverse("categories:admin-collection")
+ADMIN_CATEGORY_TREE_URL = reverse("categories:admin-tree")
 
 
 IMAGE_DIMENSION_SETTINGS = {
@@ -71,8 +72,21 @@ def admin_category_url(category_id):
     return reverse("categories:admin-detail", args=[category_id])
 
 
-def create_category(name="Sarees", is_active=True):
-    return Category.objects.create(name=name, slug=name.lower().replace(" ", "-"), is_active=is_active)
+def admin_category_products_move_url(category_id):
+    return reverse("categories:admin-move-products", args=[category_id])
+
+
+def category_detail_url(slug):
+    return reverse("categories:detail", args=[slug])
+
+
+def create_category(name="Sarees", is_active=True, parent=None, slug=None):
+    return Category.objects.create(
+        name=name,
+        slug=slug or name.lower().replace(" ", "-"),
+        is_active=is_active,
+        parent=parent,
+    )
 
 
 def create_product(shop, category, sku="SKU-1", **overrides):

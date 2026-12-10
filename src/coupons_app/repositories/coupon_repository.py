@@ -2,6 +2,7 @@ from django.db.models import Count, Q
 from django.utils import timezone
 
 from src.coupons_app.models import Coupon, CouponRedemption
+from src.products_app.repositories.category_repository import CategoryRepository
 
 SCOPE_FIELDS = ("products", "categories", "shops")
 
@@ -51,9 +52,14 @@ class CouponRepository:
 
     @staticmethod
     def scope_ids(coupon):
-        return {
+        scope = {
             field_name: set(getattr(coupon, field_name).values_list("id", flat=True)) for field_name in SCOPE_FIELDS
         }
+        if scope["categories"]:
+            scope["categories"] = set(
+                CategoryRepository.with_descendants(scope["categories"]).values_list("id", flat=True)
+            )
+        return scope
 
     @staticmethod
     def times_used(coupon_id, customer_id=None):
