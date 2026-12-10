@@ -74,6 +74,23 @@ class ProductRepository:
         Product.objects.filter(pk=product_id).update(is_active=is_active, updated_at=timezone.now())
 
     @staticmethod
+    def lock(product_id):
+        return Product.objects.select_for_update().filter(pk=product_id).first()
+
+    @staticmethod
+    def archive(product_id):
+        now = timezone.now()
+        Product.objects.filter(pk=product_id).update(is_active=False, archived_at=now, updated_at=now)
+
+    @staticmethod
+    def restore(product_id):
+        Product.objects.filter(pk=product_id).update(archived_at=None, updated_at=timezone.now())
+
+    @staticmethod
+    def delete(product):
+        product.delete()
+
+    @staticmethod
     def _base_queryset():
         return (
             Product.objects.select_related("shop", "category", "inventory")
@@ -111,6 +128,8 @@ class ProductRepository:
             products = products.filter(brand__iexact=filters["brand"])
         if filters.get("is_active") is not None:
             products = products.filter(is_active=filters["is_active"])
+        if filters.get("archived") is not None:
+            products = products.filter(archived_at__isnull=not filters["archived"])
         if filters.get("in_stock") is True:
             products = products.filter(inventory__available_quantity__gt=0)
         if filters.get("in_stock") is False:

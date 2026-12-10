@@ -10,7 +10,18 @@ MONEY_FIELD_OPTIONS = {"max_digits": 20, "decimal_places": 2, "read_only": True}
 class CartProductSerializer(ProductSerializer):
 
     class Meta(ProductSerializer.Meta):
-        fields = ("id", "name", "slug", "brand", "price", "discount_price", "in_stock", "main_image", "shop")
+        fields = (
+            "id",
+            "name",
+            "slug",
+            "brand",
+            "price",
+            "discount_price",
+            "in_stock",
+            "main_image",
+            "main_thumbnail",
+            "shop",
+        )
         read_only_fields = fields
 
 

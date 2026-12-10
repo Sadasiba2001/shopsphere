@@ -36,6 +36,7 @@ class Product(models.Model):
     discount_price = models.DecimalField(max_digits=12, decimal_places=2, null=True, blank=True)
     brand = models.CharField(max_length=100, blank=True)
     is_active = models.BooleanField(default=True)
+    archived_at = models.DateTimeField(null=True, blank=True)
     created_at = models.DateTimeField(auto_now_add=True)
     updated_at = models.DateTimeField(auto_now=True)
 
@@ -49,6 +50,10 @@ class Product(models.Model):
                 | (Q(discount_price__gt=0) & Q(discount_price__lt=F("price"))),
                 name="product_discount_below_price",
             ),
+            models.CheckConstraint(
+                condition=Q(archived_at__isnull=True) | Q(is_active=False),
+                name="product_archived_is_inactive",
+            ),
         ]
         indexes = [
             models.Index(fields=["is_active", "-created_at"], name="product_active_created_idx"),
@@ -61,10 +66,17 @@ class Product(models.Model):
     def __str__(self):
         return self.name
 
+    @property
+    def is_archived(self):
+        return self.archived_at is not None
+
 
 class ProductImage(models.Model):
     product = models.ForeignKey(Product, on_delete=models.CASCADE, related_name="images")
-    image = models.FileField(upload_to="products/%Y/%m/")
+    image = models.CharField(max_length=255)
+    thumbnail = models.CharField(max_length=255, blank=True)
+    width = models.PositiveIntegerField(null=True, blank=True)
+    height = models.PositiveIntegerField(null=True, blank=True)
     alt_text = models.CharField(max_length=200, blank=True)
     is_primary = models.BooleanField(default=False)
     created_at = models.DateTimeField(auto_now_add=True)

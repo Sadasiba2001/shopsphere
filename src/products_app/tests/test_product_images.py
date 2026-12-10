@@ -1,27 +1,33 @@
 from pathlib import Path
 from unittest import mock
 
+from django.core.files.storage import default_storage
+from django.db import DatabaseError
 from rest_framework import status
 
+from src.common.storage.image_validation import MAX_IMAGE_SIZE_BYTES
 from src.products_app.models import ProductImage
+from src.products_app.repositories.product_image_repository import ProductImageRepository
 from src.products_app.services import product_image_service
+from src.products_app.services.product_image_service import ProductImageService
 from src.products_app.tests.helpers import (
     JPEG_BYTES,
     ProductApiTestCase,
     TemporaryMediaMixin,
     create_product,
+    image_bytes,
     my_image_url,
     my_images_url,
     my_product_url,
     product_detail_url,
+    replace_image_url,
     uploaded_image,
 )
-from src.products_app.validators import MAX_IMAGE_SIZE_BYTES
 from src.shops_app.models import Shop
 from src.shops_app.tests.helpers import set_status
 
 
-class ProductImageTests(TemporaryMediaMixin, ProductApiTestCase):
+class ProductImageTestCase(TemporaryMediaMixin, ProductApiTestCase):
 
     def setUp(self):
         super().setUp()
@@ -35,6 +41,12 @@ class ProductImageTests(TemporaryMediaMixin, ProductApiTestCase):
             format="multipart",
         )
 
+    def stored_files(self):
+        return [path for path in Path(self.media_root).rglob("*") if path.is_file()]
+
+
+class ProductImageTests(ProductImageTestCase):
+
     def test_first_valid_upload_becomes_main_image(self):
         self.authenticate(self.seller)
 
@@ -45,9 +57,12 @@ class ProductImageTests(TemporaryMediaMixin, ProductApiTestCase):
         self.assertTrue(image_data["is_primary"])
         self.assertTrue(image_data["image"].startswith("http://testserver/media/products/"))
         stored = ProductImage.objects.get()
-        self.assertTrue(Path(stored.image.path).is_file())
+        self.assertTrue(default_storage.exists(stored.image))
+        self.assertTrue(default_storage.exists(stored.thumbnail))
+        self.assertEqual((image_data["width"], image_data["height"]), (200, 200))
         detail = self.client.get(product_detail_url(self.product.slug))
         self.assertEqual(detail.data["data"]["product"]["main_image"], image_data["image"])
+        self.assertEqual(detail.data["data"]["product"]["main_thumbnail"], image_data["thumbnail"])
 
     def test_jpeg_upload_and_primary_switch(self):
         self.authenticate(self.seller)
@@ -70,6 +85,10 @@ class ProductImageTests(TemporaryMediaMixin, ProductApiTestCase):
             uploaded_image("notes.txt", b"plain text", "text/plain"),
             uploaded_image("fake.png", b"<?php echo 'x'; ?>", "image/png"),
             uploaded_image("script.svg", b"<svg onload=alert(1)>", "image/svg+xml"),
+            uploaded_image("empty.png", b"", "image/png"),
+            uploaded_image("broken.png", b"\x89PNG\r\n\x1a\n" + b"\x00" * 64, "image/png"),
+            uploaded_image("truncated.jpg", JPEG_BYTES[:200], "image/jpeg"),
+            uploaded_image("tiny.png", image_bytes(size=(40, 400)), "image/png"),
         )
         for image in cases:
             with self.subTest(name=image.name):
@@ -77,6 +96,7 @@ class ProductImageTests(TemporaryMediaMixin, ProductApiTestCase):
                 self.assertEqual(response.status_code, status.HTTP_400_BAD_REQUEST)
                 self.assertIn("image", response.data["errors"])
         self.assertFalse(ProductImage.objects.exists())
+        self.assertEqual(self.stored_files(), [])
 
     def test_oversized_file_is_rejected(self):
         self.authenticate(self.seller)
@@ -107,7 +127,7 @@ class ProductImageTests(TemporaryMediaMixin, ProductApiTestCase):
         self.authenticate(self.seller)
         first = self.upload(self.product.id).data["data"]["image"]
         second = self.upload(self.product.id).data["data"]["image"]
-        stored_path = Path(ProductImage.objects.get(pk=first["id"]).image.path)
+        removed = ProductImage.objects.get(pk=first["id"])
 
         with self.captureOnCommitCallbacks(execute=True):
             response = self.client.delete(my_image_url(self.product.id, first["id"]))
@@ -115,7 +135,8 @@ class ProductImageTests(TemporaryMediaMixin, ProductApiTestCase):
         self.assertEqual(response.status_code, status.HTTP_200_OK)
         self.assertFalse(ProductImage.objects.filter(pk=first["id"]).exists())
         self.assertTrue(ProductImage.objects.get(pk=second["id"]).is_primary)
-        self.assertFalse(stored_path.exists())
+        self.assertFalse(default_storage.exists(removed.image))
+        self.assertFalse(default_storage.exists(removed.thumbnail))
 
     def test_seller_cannot_modify_another_sellers_images(self):
         self.authenticate(self.other_seller)
@@ -150,3 +171,90 @@ class ProductImageTests(TemporaryMediaMixin, ProductApiTestCase):
         response = self.client.get(my_product_url(self.product.id))
 
         self.assertEqual(len(response.data["data"]["product"]["images"]), 1)
+
+    def test_failed_database_save_leaves_no_files(self):
+        failing_repository = mock.Mock(wraps=ProductImageRepository)
+        failing_repository.create.side_effect = DatabaseError("write failed")
+        service = ProductImageService(image_repository=failing_repository)
+
+        with self.assertRaises(DatabaseError):
+            service.add_image(self.seller, self.product.id, uploaded_image())
+
+        self.assertEqual(self.stored_files(), [])
+
+    def test_storage_failure_returns_clear_error_and_saves_nothing(self):
+        self.authenticate(self.seller)
+        with mock.patch.object(default_storage, "save", side_effect=PermissionError):
+            with self.assertLogs("src.common.storage.local_storage", "WARNING"):
+                response = self.upload(self.product.id)
+
+        self.assertEqual(response.status_code, status.HTTP_502_BAD_GATEWAY)
+        self.assertFalse(ProductImage.objects.exists())
+
+
+class ProductImageChangeTests(ProductImageTestCase):
+
+    def setUp(self):
+        super().setUp()
+        self.authenticate(self.seller)
+        self.first = self.upload(self.product.id, alt_text="Front").data["data"]["image"]
+        self.second = self.upload(self.product.id).data["data"]["image"]
+
+    def test_main_image_can_be_changed_after_upload(self):
+        response = self.client.patch(
+            my_image_url(self.product.id, self.second["id"]), {"is_primary": True}, format="json"
+        )
+
+        self.assertEqual(response.status_code, status.HTTP_200_OK)
+        primary_ids = list(ProductImage.objects.filter(is_primary=True).values_list("id", flat=True))
+        self.assertEqual(primary_ids, [self.second["id"]])
+        detail = self.client.get(product_detail_url(self.product.slug))
+        self.assertEqual(detail.data["data"]["product"]["main_image"], self.second["image"])
+
+    def test_main_image_cannot_be_unset_directly(self):
+        for payload in ({"is_primary": False}, {}, {"image": "other.png"}):
+            with self.subTest(payload=payload):
+                response = self.client.patch(my_image_url(self.product.id, self.first["id"]), payload, format="json")
+                self.assertEqual(response.status_code, status.HTTP_400_BAD_REQUEST)
+        self.assertTrue(ProductImage.objects.get(pk=self.first["id"]).is_primary)
+
+    def test_replacing_keeps_details_and_removes_old_files(self):
+        old = ProductImage.objects.get(pk=self.first["id"])
+
+        with self.captureOnCommitCallbacks(execute=True):
+            response = self.client.post(
+                replace_image_url(self.product.id, old.id),
+                {"image": uploaded_image("new.jpg", image_bytes("JPEG", (300, 150)), "image/jpeg")},
+                format="multipart",
+            )
+
+        self.assertEqual(response.status_code, status.HTTP_200_OK)
+        image_data = response.data["data"]["image"]
+        self.assertEqual((image_data["width"], image_data["height"]), (300, 150))
+        self.assertEqual((image_data["alt_text"], image_data["is_primary"]), ("Front", True))
+        self.assertFalse(default_storage.exists(old.image))
+        self.assertFalse(default_storage.exists(old.thumbnail))
+        self.assertEqual(len(self.stored_files()), 4)
+
+    def test_invalid_replacement_keeps_current_image(self):
+        response = self.client.post(
+            replace_image_url(self.product.id, self.first["id"]),
+            {"image": uploaded_image("broken.png", b"\x89PNG\r\n\x1a\n" + b"\x00" * 64)},
+            format="multipart",
+        )
+
+        self.assertEqual(response.status_code, status.HTTP_400_BAD_REQUEST)
+        self.assertTrue(default_storage.exists(ProductImage.objects.get(pk=self.first["id"]).image))
+
+    def test_other_sellers_cannot_change_images(self):
+        self.authenticate(self.other_seller)
+
+        patched = self.client.patch(
+            my_image_url(self.product.id, self.second["id"]), {"is_primary": True}, format="json"
+        )
+        replaced = self.client.post(
+            replace_image_url(self.product.id, self.second["id"]), {"image": uploaded_image()}, format="multipart"
+        )
+
+        self.assertEqual(patched.status_code, status.HTTP_404_NOT_FOUND)
+        self.assertEqual(replaced.status_code, status.HTTP_404_NOT_FOUND)

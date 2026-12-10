@@ -1,4 +1,4 @@
-from src.products_app.exceptions import ProductNotFound
+from src.products_app.exceptions import ProductArchived, ProductNotFound
 from src.products_app.repositories.product_repository import ProductRepository
 
 
@@ -18,5 +18,7 @@ class AdminProductService:
 
     def set_product_active(self, product_id, is_active):
         product = self.get_product(product_id)
+        if product.is_archived:
+            raise ProductArchived()
         self._product_repository.set_active(product.id, is_active)
         return self.get_product(product.id)

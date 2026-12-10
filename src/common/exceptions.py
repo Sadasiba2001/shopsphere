@@ -31,3 +31,7 @@ class NotFoundError(DomainError):
 
 class ForbiddenError(DomainError):
     pass
+
+
+class BadGatewayError(DomainError):
+    pass

@@ -47,6 +47,10 @@ python -c "import secrets; print(secrets.token_urlsafe(50))"
 | `EMAIL_BACKEND` | console when `DEBUG=True`, otherwise SMTP | Django email backend |
 | `EMAIL_HOST`, `EMAIL_PORT`, `EMAIL_HOST_USER`, `EMAIL_HOST_PASSWORD`, `EMAIL_USE_TLS`, `EMAIL_TIMEOUT` | `localhost`, `587`, empty, empty, `True`, `10` | SMTP settings (used only with the SMTP backend) |
 | `DEFAULT_FROM_EMAIL` | `no-reply@shopsphere.local` | Sender address |
+| `PRODUCT_IMAGE_MIN_DIMENSION` | `100` | Shortest accepted side of an uploaded product image, in pixels |
+| `PRODUCT_IMAGE_MAX_DIMENSION` | `1600` | Longest side of the stored image; larger uploads are scaled down |
+| `PRODUCT_IMAGE_THUMBNAIL_DIMENSION` | `400` | Longest side of the thumbnail |
+| `PRODUCT_IMAGE_QUALITY` | `88` | WebP quality (1 to 100) |
 
 Email is configured through Django 6.1 `MAILERS`; do not add `EMAIL_*` Django settings directly to `settings.py`.
 
@@ -202,12 +206,16 @@ Base paths: `/api/products/` and `/api/categories/`. The product's shop is alway
 | GET | `/api/products/search/?search=...` | Public | Same as browse, `search` required |
 | GET | `/api/products/{slug}/` | Public | Visible product details |
 | POST | `/api/products/` | Seller (approved shop) | Create product |
-| GET | `/api/products/my/` | Seller | Own products (any status), filters `search`, `category`, `is_active` |
+| GET | `/api/products/my/` | Seller | Own products (any status), filters `search`, `category`, `is_active`, `archived` (default `false`) |
 | GET, PATCH | `/api/products/my/{id}/` | Seller | View / update own product |
 | POST | `/api/products/my/{id}/activate/`, `deactivate/` | Seller (approved shop) | Toggle `is_active` |
 | POST | `/api/products/my/{id}/images/` | Seller (approved shop) | Multipart `image`, optional `alt_text`, `is_primary` |
+| PATCH | `/api/products/my/{id}/images/{image_id}/` | Seller (approved shop) | `is_primary: true` makes it the main image, `alt_text` changes the description |
+| POST | `/api/products/my/{id}/images/{image_id}/replace/` | Seller (approved shop) | Multipart `image`; keeps position, alt text and main status |
 | DELETE | `/api/products/my/{id}/images/{image_id}/` | Seller (approved shop) | Remove image |
-| GET | `/api/products/admin/` | Admin | All products, filters plus `shop`, `is_active` |
+| DELETE | `/api/products/my/{id}/` | Seller (approved shop) | Delete or archive, see below. Returns `data.result` as `DELETED` or `ARCHIVED` |
+| POST | `/api/products/my/{id}/restore/` | Seller (approved shop) | Restore an archived product as inactive |
+| GET | `/api/products/admin/` | Admin | All products, filters plus `shop`, `is_active`, `archived` (default `false`) |
 | GET | `/api/products/admin/{id}/` | Admin | Any product |
 | POST | `/api/products/admin/{id}/activate/`, `deactivate/` | Admin | Toggle `is_active` |
 | GET | `/api/categories/` | Public | Active categories |
@@ -226,11 +234,23 @@ Rules:
 - Product and category slugs are generated once, stay stable on rename, are globally unique and never equal a route name (`my`, `search`, `admin`).
 - Category names are unique case-insensitively. Only admins manage categories.
 - Public queries return only products that are active, in an active category and in an `APPROVED` shop.
-- Products are never hard-deleted (future orders will reference them). Use deactivation. Shops and categories with products are protected from deletion.
+- Removing a product deletes it permanently only when it has no order or stock history. Otherwise it is archived: hidden from customers and from product and inventory lists, read-only, and its SKU stays reserved until it is restored. Orders are never affected. Shops and categories with products are protected from deletion.
 
 Browse query parameters: `search` (name, descriptions, exact SKU), `category`, `brand` (case-insensitive), `min_price` / `max_price` (on effective price), `ordering` (`newest` default, `oldest`, `price`, `-price`, `name`, `-name`), `page`, `page_size` (max 100).
 
-Images: JPEG, PNG or WebP, up to 5 MB, max 8 per product. Type is checked by extension and file signature. The first image becomes the main image; deleting the main image promotes the oldest remaining one. Files are stored under `MEDIA_ROOT` (`media/`, git-ignored) and served by Django only when `DEBUG=True`.
+Images: JPEG, PNG or WebP, up to 5 MB, max 8 per product. The first image becomes the main image; deleting the main image promotes the oldest remaining one.
+
+Every upload goes through the same steps:
+
+1. Extension, size and file signature are checked.
+2. The file is fully decoded. Damaged files, images below the minimum dimension and images above 50 megapixels are rejected with `400`.
+3. Camera rotation is applied and metadata such as location is removed.
+4. The image is scaled down to the maximum dimension with its aspect ratio kept. Small images are never enlarged.
+5. A WebP version and a thumbnail are stored. `image`, `thumbnail`, `width` and `height` are returned for every image, and products add `main_image` and `main_thumbnail`.
+
+If saving fails, the stored files are removed again. Replaced and deleted files are cleaned up after the database commit, except files that a past order still shows.
+
+Files are stored under `MEDIA_ROOT` (`media/`, git-ignored) and served by Django only when `DEBUG=True`.
 
 ## Inventory management API
 

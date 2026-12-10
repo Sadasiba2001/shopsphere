@@ -73,6 +73,7 @@ class ProductSearchQuerySerializer(ProductListQuerySerializer):
 
 class SellerProductListQuerySerializer(ProductListQuerySerializer):
     is_active = serializers.BooleanField(required=False, allow_null=True, default=None)
+    archived = serializers.BooleanField(required=False, default=False)
 
 
 class AdminProductListQuerySerializer(SellerProductListQuerySerializer):
@@ -92,6 +93,7 @@ class ProductSerializer(serializers.ModelSerializer):
     shop = ShopSummarySerializer(read_only=True)
     effective_price = serializers.DecimalField(read_only=True, **PRICE_FIELD_OPTIONS)
     main_image = serializers.SerializerMethodField()
+    main_thumbnail = serializers.SerializerMethodField()
     images = ProductImageSerializer(many=True, read_only=True)
     in_stock = serializers.SerializerMethodField()
 
@@ -110,6 +112,7 @@ class ProductSerializer(serializers.ModelSerializer):
             "in_stock",
             "brand",
             "main_image",
+            "main_thumbnail",
             "images",
             "category",
             "shop",
@@ -119,10 +122,16 @@ class ProductSerializer(serializers.ModelSerializer):
         read_only_fields = fields
 
     def get_main_image(self, product):
+        return self._primary_image_field(product, "image")
+
+    def get_main_thumbnail(self, product):
+        return self._primary_image_field(product, "thumbnail")
+
+    def _primary_image_field(self, product, field_name):
         primary_image = next((image for image in product.images.all() if image.is_primary), None)
         if primary_image is None:
             return None
-        return ProductImageSerializer(primary_image, context=self.context).data["image"]
+        return ProductImageSerializer(primary_image, context=self.context).data[field_name]
 
     def get_in_stock(self, product):
         return available_quantity_of(product) > 0
@@ -132,7 +141,7 @@ class ManagedProductSerializer(ProductSerializer):
     available_quantity = serializers.SerializerMethodField()
 
     class Meta(ProductSerializer.Meta):
-        fields = (*ProductSerializer.Meta.fields, "is_active", "available_quantity")
+        fields = (*ProductSerializer.Meta.fields, "is_active", "archived_at", "available_quantity")
         read_only_fields = fields
 
     def get_available_quantity(self, product):
