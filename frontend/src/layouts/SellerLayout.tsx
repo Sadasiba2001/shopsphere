@@ -8,7 +8,14 @@ const NAV_SECTIONS: NavSection[] = [
     items: [{ label: 'Dashboard', icon: 'dashboard', to: '/seller/dashboard' }],
   },
   {
-    items: [{ label: 'My Shop', icon: 'store', to: '/seller/shop' }],
+    items: [
+      {
+        label: 'My Shop',
+        icon: 'store',
+        to: '/seller/shop',
+        isActive: (pathname) => pathname.startsWith('/seller/shop'),
+      },
+    ],
   },
   {
     items: [

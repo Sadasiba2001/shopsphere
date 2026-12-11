@@ -20,7 +20,7 @@ export function SellingLockedNotice({ shop }: { shop: Shop }) {
       tone="warning"
       title="Selling is locked"
       action={
-        <Link to="/seller/shop" className="btn btn-secondary">
+        <Link to={`/seller/shop/${shop.id}`} className="btn btn-secondary">
           View shop status
         </Link>
       }

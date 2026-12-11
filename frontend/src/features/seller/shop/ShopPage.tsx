@@ -1,17 +1,20 @@
 import { useState, type ReactNode } from 'react'
+import { Link, useParams } from 'react-router-dom'
 
 import { ConfirmDialog } from '../../../components/common/ConfirmDialog'
 import { Icon } from '../../../components/common/Icon'
+import { NotFound } from '../../../components/common/NotFound'
 import { PageHeader } from '../../../components/common/PageHeader'
-import { PageLoader } from '../../../components/common/PageLoader'
 import { Alert } from '../../../components/ui/Alert'
 import { Button } from '../../../components/ui/Button'
 import { errorMessage, fieldErrorsOf } from '../../../services/api'
 import { resubmitMyShop, submitMyShop, type ShopResult } from '../../../services/sellerShopService'
 import type { Shop } from '../../../types'
 import { formatDateTime } from '../../../utils/formatDate'
+import { parseId } from '../../../utils/queryParams'
 import { ShopStatusBadge } from '../../common/ShopStatusBadge'
 import { ShopForm } from './ShopForm'
+import { ShopRequired } from './ShopRequired'
 import { useSellerShop } from './sellerShopState'
 import {
   EDITABLE_STATUSES,
@@ -177,6 +180,13 @@ function ExistingShop({ shop }: { shop: Shop }) {
   return (
     <div className="stack">
       <PageHeader
+        breadcrumbs={
+          <>
+            <Link to="/seller/shop">My Shop</Link>
+            <span aria-hidden="true">/</span>
+            <span aria-current="page">{shop.name}</span>
+          </>
+        }
         title={shop.name}
         badge={<ShopStatusBadge status={shop.approval_status} />}
         description={`Shop URL name: ${shop.slug}`}
@@ -251,56 +261,16 @@ function ExistingShop({ shop }: { shop: Shop }) {
 }
 
 export function ShopPage() {
-  const { shop, status, error, reload, setShop } = useSellerShop()
-  const [created, setCreated] = useState<string | null>(null)
-
-  if (status === 'loading') {
-    return <PageLoader label="Loading your shop" />
-  }
-
-  if (status === 'error') {
-    return (
-      <Alert
-        tone="error"
-        title="We couldn't load your shop."
-        action={
-          <Button variant="secondary" onClick={reload}>
-            Try again
-          </Button>
-        }
-      >
-        {error}
-      </Alert>
-    )
-  }
-
-  if (status === 'missing' || !shop) {
-    return (
-      <div className="stack">
-        <PageHeader title="Create your shop" />
-        <section className="card form-card">
-          <ShopForm
-            shop={null}
-            onSaved={(result) => {
-              setCreated(result.message)
-              setShop(result.shop)
-            }}
-          />
-        </section>
-      </div>
-    )
-  }
-
+  const { shopId } = useParams()
   return (
-    <>
-      {created && (
-        <div className="filter-chips">
-          <Alert tone="success" onDismiss={() => setCreated(null)}>
-            {created} Fill in the remaining details and submit it for approval.
-          </Alert>
-        </div>
-      )}
-      <ExistingShop key={shop.id} shop={shop} />
-    </>
+    <ShopRequired>
+      {(shop) =>
+        shop.id === parseId(shopId) ? (
+          <ExistingShop key={shop.id} shop={shop} />
+        ) : (
+          <NotFound title="Shop not found" backTo="/seller/shop" backLabel="Back to my shop" />
+        )
+      }
+    </ShopRequired>
   )
 }

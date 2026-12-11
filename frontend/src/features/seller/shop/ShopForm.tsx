@@ -3,6 +3,7 @@ import { useState, type FormEvent } from 'react'
 import { Alert } from '../../../components/ui/Alert'
 import { Button } from '../../../components/ui/Button'
 import { Input, TextArea } from '../../../components/ui/Input'
+import { Modal } from '../../../components/ui/Modal'
 import { errorMessage, fieldErrorsOf } from '../../../services/api'
 import { createShop, updateMyShop, type ShopResult } from '../../../services/sellerShopService'
 import type { Shop, ShopDetailsInput } from '../../../types'
@@ -11,6 +12,7 @@ import { FIELDS_LOCKED_AFTER_APPROVAL, SHOP_FIELDS, type ShopField } from './sho
 type ShopValues = Record<ShopField, string>
 type ShopErrors = Partial<Record<ShopField, string>>
 
+const FORM_ID = 'shop-form'
 const EMAIL_PATTERN = /^[^\s@]+@[^\s@]+\.[^\s@]+$/
 const PHONE_PATTERN = /^\+?[0-9]{7,14}$/
 const GST_PATTERN = /^[0-9]{2}[A-Z]{5}[0-9]{4}[A-Z][1-9A-Z]Z[0-9A-Z]$/
@@ -78,11 +80,12 @@ function validate(values: ShopValues): ShopErrors {
 
 interface ShopFormProps {
   shop: Shop | null
+  dialogTitle?: string
   onSaved: (result: ShopResult) => void
-  onCancel?: () => void
+  onCancel: () => void
 }
 
-export function ShopForm({ shop, onSaved, onCancel }: ShopFormProps) {
+export function ShopForm({ shop, dialogTitle, onSaved, onCancel }: ShopFormProps) {
   const [values, setValues] = useState<ShopValues>(() => valuesFrom(shop))
   const [errors, setErrors] = useState<ShopErrors>({})
   const [formError, setFormError] = useState<string | null>(null)
@@ -137,8 +140,19 @@ export function ShopForm({ shop, onSaved, onCancel }: ShopFormProps) {
   const lockedHelp = (name: ShopField, help?: string) =>
     lockedFields.includes(name) ? "This can't be changed after approval." : help
 
-  return (
-    <form onSubmit={handleSubmit} noValidate>
+  const actions = (
+    <>
+      <Button variant="secondary" onClick={onCancel} disabled={saving}>
+        Cancel
+      </Button>
+      <Button type="submit" form={FORM_ID} loading={saving} disabled={!hasChanges}>
+        {shop ? 'Save changes' : 'Create shop'}
+      </Button>
+    </>
+  )
+
+  const form = (
+    <form id={FORM_ID} onSubmit={handleSubmit} noValidate>
       <h3 className="form-section-title">About your shop</h3>
       <Input
         {...field('name')}
@@ -188,16 +202,15 @@ export function ShopForm({ shop, onSaved, onCancel }: ShopFormProps) {
           <Alert tone="error">{formError}</Alert>
         </div>
       )}
-      <div className="form-actions">
-        {onCancel && (
-          <Button variant="secondary" onClick={onCancel} disabled={saving}>
-            Cancel
-          </Button>
-        )}
-        <Button type="submit" loading={saving} disabled={!hasChanges}>
-          {shop ? 'Save changes' : 'Create shop'}
-        </Button>
-      </div>
+      {!dialogTitle && <div className="form-actions">{actions}</div>}
     </form>
+  )
+
+  return dialogTitle ? (
+    <Modal title={dialogTitle} size="wide" onClose={onCancel} closeDisabled={saving} footer={actions}>
+      {form}
+    </Modal>
+  ) : (
+    form
   )
 }
