@@ -109,7 +109,7 @@ function ShopStatusCard({ shop }: { shop: Shop }) {
       <div className="action-row">
         <p>{step.text}</p>
         <div className="form-actions">
-          <Link to="/seller/shop" className="btn btn-secondary">
+          <Link to={`/seller/shop/${shop.id}`} className="btn btn-secondary">
             {step.action}
           </Link>
           {shop.can_sell && (

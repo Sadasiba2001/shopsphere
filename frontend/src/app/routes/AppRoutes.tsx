@@ -51,6 +51,7 @@ import { SellerProductCreatePage } from '../../features/seller/products/SellerPr
 import { SellerProductDetailPage } from '../../features/seller/products/SellerProductDetailPage'
 import { SellerProductListPage } from '../../features/seller/products/SellerProductListPage'
 import { SellerReviewListPage } from '../../features/seller/reviews/SellerReviewListPage'
+import { SellerShopListPage } from '../../features/seller/shop/SellerShopListPage'
 import { ShopPage } from '../../features/seller/shop/ShopPage'
 import { AdminLayout } from '../../layouts/AdminLayout'
 import { AuthLayout } from '../../layouts/AuthLayout'
@@ -129,7 +130,8 @@ export function AppRoutes() {
       >
         <Route index element={<Navigate to="dashboard" replace />} />
         <Route path="dashboard" element={<SellerDashboardPage />} />
-        <Route path="shop" element={<ShopPage />} />
+        <Route path="shop" element={<SellerShopListPage />} />
+        <Route path="shop/:shopId" element={<ShopPage />} />
         <Route path="products" element={<SellerProductListPage />} />
         <Route path="products/new" element={<SellerProductCreatePage />} />
         <Route path="products/:productId" element={<SellerProductDetailPage />} />

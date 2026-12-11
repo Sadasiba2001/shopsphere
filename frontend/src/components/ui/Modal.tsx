@@ -9,12 +9,13 @@ interface ModalProps {
   children: ReactNode
   footer?: ReactNode
   closeDisabled?: boolean
+  size?: 'default' | 'wide'
 }
 
 const FOCUSABLE_SELECTOR =
   'a[href], button:not([disabled]), input:not([disabled]), select:not([disabled]), textarea:not([disabled]), [tabindex]:not([tabindex="-1"])'
 
-export function Modal({ title, onClose, children, footer, closeDisabled = false }: ModalProps) {
+export function Modal({ title, onClose, children, footer, closeDisabled = false, size = 'default' }: ModalProps) {
   const titleId = useId()
   const dialogRef = useRef<HTMLDivElement>(null)
   const onCloseRef = useRef(onClose)
@@ -74,7 +75,14 @@ export function Modal({ title, onClose, children, footer, closeDisabled = false 
         }
       }}
     >
-      <div ref={dialogRef} className="modal" role="dialog" aria-modal="true" aria-labelledby={titleId} tabIndex={-1}>
+      <div
+        ref={dialogRef}
+        className={size === 'wide' ? 'modal is-wide' : 'modal'}
+        role="dialog"
+        aria-modal="true"
+        aria-labelledby={titleId}
+        tabIndex={-1}
+      >
         <div className="modal-header">
           <h2 id={titleId} className="card-title">
             {title}
