@@ -46,7 +46,17 @@ python -c "import secrets; print(secrets.token_urlsafe(50))"
 | `PASSWORD_RESET_FRONTEND_URL` | `http://localhost:3000/reset-password` | Frontend page that receives `uid` and `token` |
 | `EMAIL_BACKEND` | console when `DEBUG=True`, otherwise SMTP | Django email backend |
 | `EMAIL_HOST`, `EMAIL_PORT`, `EMAIL_HOST_USER`, `EMAIL_HOST_PASSWORD`, `EMAIL_USE_TLS`, `EMAIL_TIMEOUT` | `localhost`, `587`, empty, empty, `True`, `10` | SMTP settings (used only with the SMTP backend) |
-| `EMAIL_SEND_IN_BACKGROUND` | `False` in DEV, `True` in PROD | Send order and payment emails in a background thread |
+| `EMAIL_SEND_IN_BACKGROUND` | `False` in DEV, `True` in PROD | Send order and payment emails in a background thread. Ignored when the email queue is on |
+| `EMAIL_QUEUE_ENABLED` | `False` in DEV, `True` in PROD | Send every email through the Upstash Redis queue and the email worker, see [Email queue](#email-queue) |
+| `UPSTASH_REDIS_REST_URL`, `UPSTASH_REDIS_REST_TOKEN` | empty | Upstash REST URL (`https://...`) and token, **required when `EMAIL_QUEUE_ENABLED=True`** |
+| `EMAIL_QUEUE_STREAM` | `haatika:<app_env>:emails` | Redis stream key. Retries and dead letters use the same key with `:delayed` and `:dead` |
+| `EMAIL_QUEUE_GROUP` | `email-workers` | Redis consumer group shared by all workers |
+| `EMAIL_QUEUE_REQUEST_TIMEOUT` | `5` | Upstash request timeout in seconds |
+| `EMAIL_QUEUE_POLL_INTERVAL` | `10` | Seconds the worker waits when there is nothing to do |
+| `EMAIL_QUEUE_BATCH_SIZE` | `10` | Messages read per cycle |
+| `EMAIL_QUEUE_RETRY_DELAYS` | `5,30,120,600` | Seconds to wait before each retry; one attempt plus one retry per value |
+| `EMAIL_QUEUE_CLAIM_IDLE_SECONDS` | `300` | A message unacknowledged for this long is taken over by another worker |
+| `EMAIL_QUEUE_DEDUP_TTL_SECONDS` | `604800` | How long Redis remembers that a message was queued (7 days) |
 | `RESEND_API_KEY` | empty | Resend key, needed when `APP_ENV=PROD` |
 | `FRONTEND_BASE_URL` | `http://localhost:3000` | Base address for links in emails |
 | `DEFAULT_FROM_EMAIL` | `no-reply@shopsphere.local` | Sender address |
@@ -119,7 +129,7 @@ python manage.py migrate          # apply them
   It prints `sqlite` in DEV and `postgresql` in PROD, without connecting to the database.
 - Keep `APP_ENV=DEV` in your local `.env` and only set `APP_ENV=PROD` on the production host. Switching locally to PROD points every command, including `migrate` and `createsuperuser`, at the live Supabase database.
 - Switching does not copy data: SQLite and Supabase are separate databases.
-- Run the test suite with `APP_ENV=DEV`.
+- Run the test suite with `APP_ENV=DEV`. With `APP_ENV=PROD` the email queue is also on by default, so keep `EMAIL_QUEUE_ENABLED=False` in any environment that runs tests.
 
 ## List ordering
 
@@ -550,6 +560,85 @@ Reasons: `DAMAGED`, `WRONG_ITEM`, `NOT_AS_DESCRIBED`, `NO_LONGER_NEEDED`, `OTHER
 - Emails are sent only after the database change is committed. A failed email is logged and never changes the result of the request.
 - Emails follow real status changes, so repeated requests and duplicate webhooks don't send them again.
 - Payment emails contain the amount and order number only. No payment IDs, keys or gateway errors are included.
+
+## Email queue
+
+With `EMAIL_QUEUE_ENABLED=True` (the default in PROD) API requests never wait for Resend. Every email listed above goes through a database outbox, an Upstash Redis stream and a separate worker process.
+
+```text
+API request -> business service -> database transaction commits
+  -> transaction.on_commit -> email rendered and saved in the EmailOutbox table
+  -> outbox row published to the Upstash Redis stream (REST API over HTTPS)
+  -> run_email_worker reads the stream -> existing EmailService -> Resend -> recipient
+```
+
+**The web app and the worker must both run in production.** Without the worker, emails wait in the outbox and are not sent.
+
+### Upstash setup
+
+1. In the Upstash console open the Redis database and copy the **REST URL** and **REST token** (not the `redis://` TCP URL).
+2. Set `UPSTASH_REDIS_REST_URL`, `UPSTASH_REDIS_REST_TOKEN` and `EMAIL_QUEUE_ENABLED=True` on both the web service and the worker.
+3. Run `python manage.py migrate` to create the `EmailOutbox` table.
+
+If the queue is on and either Upstash variable is missing, or the URL is not `https://`, the app refuses to start. The token is sent only in the `Authorization` header and is never logged or returned by the API.
+
+### Running the worker
+
+```bash
+python manage.py run_email_worker          # runs until stopped (Ctrl+C or SIGTERM)
+python manage.py run_email_worker --once   # one batch, handy for local testing
+```
+
+- **Locally:** the queue is off by default and emails are sent as before. To test the queue, use a separate Upstash database (never the production one), set the three variables in `.env`, and run the web server and the worker in two terminals.
+- **Production (Render):** add a **Background Worker** service from the same repository with the same environment variables as the web service. Use the web service's build command and the start command `python manage.py run_email_worker`. More than one worker can run at once; they share the consumer group.
+- On SIGTERM or Ctrl+C the worker finishes the email it is sending and exits. Messages it had read but not sent are taken over after `EMAIL_QUEUE_CLAIM_IDLE_SECONDS`.
+- When the outbox has no unsent emails, the worker skips Redis and only checks it for abandoned messages once per `EMAIL_QUEUE_CLAIM_IDLE_SECONDS`, so an idle worker uses very few Upstash commands. Each busy cycle uses about 4 commands plus about 3 per email.
+
+### Messages
+
+A Redis message holds only IDs and metadata: `message_id` (the outbox row), `idempotency_key`, `event_type` (for example `order.placed`), `created_at`, `attempt`, `correlation_id` and `last_error`. The recipient, subject and rendered email stay in the database, and the body is erased once the email is sent. Password reset links are therefore never stored in Redis and are removed from the database after delivery; the token's expiry and one-time use are unchanged.
+
+### Retries and dead letters
+
+| Failure | What happens |
+|---|---|
+| Network error, timeout, Resend 5xx, 429 or 409 | Retried after 5 s, 30 s, 2 min and 10 min (`EMAIL_QUEUE_RETRY_DELAYS`), then moved to the dead-letter stream |
+| Invalid recipient or other Resend 4xx, missing API key or sender | Moved to the dead-letter stream straight away |
+| Worker crashes while sending | Another worker (or the same one after restart) takes the message over after `EMAIL_QUEUE_CLAIM_IDLE_SECONDS` |
+| Upstash unavailable when the request commits | The email stays in the outbox with status `pending`; the worker publishes it once Upstash is back |
+| Upstash unavailable while the worker runs | The worker logs a warning, waits and tries again; it never exits because of one email |
+
+A failed message is acknowledged only in the same Redis transaction that schedules its retry or adds it to the dead-letter stream, so a failure is never lost. Attempts and the last error are kept on both the Redis message and the outbox row.
+
+### Delivery guarantee
+
+Delivery is **at least once**, with safeguards against duplicates:
+
+- Each email gets one outbox row and one idempotency key. Publishing the same row twice is ignored for `EMAIL_QUEUE_DEDUP_TTL_SECONDS`.
+- The worker skips messages whose outbox row is already `sent`.
+- The idempotency key is passed to Resend, which ignores a repeat of the same key for 24 hours. This covers a crash after Resend accepted the email but before the worker recorded it.
+- Exactly-once delivery is not guaranteed: if a send is repeated more than 24 hours later (for example a dead letter requeued after a day), the recipient can get the email twice.
+- The outbox row is written right after the business transaction commits. If the process dies between that commit and the outbox write, that one email is lost, as it was before the queue.
+
+### Inspecting and recovering
+
+Admins can use the API (admin JWT required):
+
+| Method | Endpoint | Returns |
+|---|---|---|
+| `GET` | `/api/notifications/admin/email-queue/` | Outbox counts (`pending`, `queued`, `sent`, `failed`, `retrying`) and Redis counts (`stream_length`, `pending`, `scheduled_retries`, `dead_letters`). `redis_available` is `false` if Upstash can't be reached |
+| `GET` | `/api/notifications/admin/email-queue/dead-letters/?limit=50` | Dead-lettered messages: IDs, event type, attempts and last error. No recipient or content. `503` when the queue is off or Upstash is unreachable |
+
+The same information, plus recovery, is available from the command line:
+
+```bash
+python manage.py email_queue status
+python manage.py email_queue dead --limit 50
+python manage.py email_queue requeue <message_id> [<message_id> ...]
+python manage.py email_queue requeue --all
+```
+
+`requeue` resets failed outbox rows to `pending` and removes their dead-letter entries. The worker then sends them again with the same idempotency key. Fix the cause first (for example the Resend key or sender domain).
 
 ## Testing password reset locally
 
