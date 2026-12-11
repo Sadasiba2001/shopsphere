@@ -149,6 +149,7 @@ export function StockChangeDialog({ inventory, initialMode = 'in', onChanged, on
           ))}
         </div>
         <Input
+          fieldWidth="short"
           label={mode === 'adjust' ? 'New stock count' : mode === 'in' ? 'Quantity to add' : 'Quantity to remove'}
           type="number"
           inputMode="numeric"

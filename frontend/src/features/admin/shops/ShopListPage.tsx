@@ -1,6 +1,7 @@
 import { useCallback } from 'react'
 import { Link, Navigate, useSearchParams } from 'react-router-dom'
 
+import { PageHeader } from '../../../components/common/PageHeader'
 import { PageLoader } from '../../../components/common/PageLoader'
 import { Alert } from '../../../components/ui/Alert'
 import { Button } from '../../../components/ui/Button'
@@ -125,11 +126,7 @@ export function ShopListPage({ mode }: ShopListPageProps) {
 
   return (
     <div>
-      <div className="page-header">
-        <div>
-          <h1 className="page-title">{mode === 'pending' ? 'Pending approvals' : 'All shops'}</h1>
-        </div>
-      </div>
+      <PageHeader title={mode === 'pending' ? 'Pending approvals' : 'All shops'} />
 
       {mode === 'all' && (
         <div className="tabs page-tabs" role="tablist" aria-label="Filter shops by status">

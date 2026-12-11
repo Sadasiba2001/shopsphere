@@ -65,6 +65,7 @@ export function ThresholdDialog({ inventory, onSaved, onClose }: ThresholdDialog
       <form id={FORM_ID} onSubmit={handleSubmit} noValidate>
         <Input
           label="Alert me when stock is at or below"
+          fieldWidth="short"
           type="number"
           inputMode="numeric"
           min={0}

@@ -79,6 +79,7 @@ export function RefundDialog({ payment, onRefunded, onClose }: RefundDialogProps
         <p>Up to {formatCurrency(payment.refundable_amount)} can be refunded to the customer's original payment method.</p>
         <Input
           label="Amount (₹)"
+          fieldWidth="short"
           inputMode="decimal"
           value={amount}
           onChange={(event) => setAmount(event.target.value)}
@@ -87,7 +88,7 @@ export function RefundDialog({ payment, onRefunded, onClose }: RefundDialogProps
         />
         <TextArea
           label="Reason"
-          rows={3}
+          rows={2}
           value={reason}
           maxLength={REASON_MAX_LENGTH}
           onChange={(event) => setReason(event.target.value)}

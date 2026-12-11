@@ -16,8 +16,21 @@ interface TableProps<T> {
   emptyMessage?: ReactNode
 }
 
-function cellClassName<T>(column: TableColumn<T>) {
+function isTextHeader<T>(column: TableColumn<T>) {
+  return typeof column.header === 'string'
+}
+
+function cellClassName<T>(column: TableColumn<T>, primaryKey: string | undefined) {
   const classes = []
+  if (column.key === primaryKey) {
+    classes.push('is-primary')
+  }
+  if (column.key === 'actions') {
+    classes.push('is-actions')
+  }
+  if (!isTextHeader(column)) {
+    classes.push('is-control')
+  }
   if (column.align === 'right') {
     classes.push('text-right')
   }
@@ -36,24 +49,31 @@ export function Table<T>({ columns, rows, rowKey, caption, emptyMessage = 'No re
     )
   }
 
+  const primaryKey = columns.find(isTextHeader)?.key
+
   return (
     <div className="table-container">
-      <table className="table">
+      <table className="table" role="table">
         <caption className="sr-only">{caption}</caption>
-        <thead>
-          <tr>
+        <thead role="rowgroup" className={columns.every(isTextHeader) ? undefined : 'has-controls'}>
+          <tr role="row">
             {columns.map((column) => (
-              <th key={column.key} scope="col" className={cellClassName(column)}>
+              <th key={column.key} scope="col" role="columnheader" className={cellClassName(column, primaryKey)}>
                 {column.header}
               </th>
             ))}
           </tr>
         </thead>
-        <tbody>
+        <tbody role="rowgroup">
           {rows.map((row) => (
-            <tr key={rowKey(row)}>
+            <tr key={rowKey(row)} role="row">
               {columns.map((column) => (
-                <td key={column.key} className={cellClassName(column)}>
+                <td
+                  key={column.key}
+                  role="cell"
+                  className={cellClassName(column, primaryKey)}
+                  data-label={isTextHeader(column) ? column.header : undefined}
+                >
                   {column.render(row)}
                 </td>
               ))}

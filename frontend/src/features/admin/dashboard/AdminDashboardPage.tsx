@@ -205,9 +205,9 @@ export function AdminDashboardPage() {
               <div className="card-header">
                 <h2 className="card-title">Quick links</h2>
               </div>
-              <div className="grid">
+              <div className="quick-links">
                 {QUICK_LINKS.map((link) => (
-                  <Link key={link.to} to={link.to} className="card quick-link">
+                  <Link key={link.to} to={link.to} className="quick-link">
                     <span className="icon-tile">
                       <Icon name={link.icon} />
                     </span>

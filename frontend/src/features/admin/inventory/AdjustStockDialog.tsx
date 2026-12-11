@@ -89,6 +89,7 @@ export function AdjustStockDialog({ inventory, onAdjusted, onClose }: AdjustStoc
         </p>
         <Input
           label="New quantity"
+          fieldWidth="short"
           type="number"
           inputMode="numeric"
           min={0}
@@ -108,7 +109,7 @@ export function AdjustStockDialog({ inventory, onAdjusted, onClose }: AdjustStoc
         />
         <TextArea
           label="Reason"
-          rows={3}
+          rows={2}
           value={reason}
           maxLength={REASON_MAX_LENGTH}
           placeholder="For example: stock count correction after audit"

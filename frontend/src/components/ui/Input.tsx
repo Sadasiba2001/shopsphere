@@ -1,5 +1,7 @@
 import { useId, type InputHTMLAttributes, type ReactNode, type SelectHTMLAttributes, type TextareaHTMLAttributes } from 'react'
 
+type FieldWidth = 'short' | 'medium'
+
 interface FieldProps {
   label: string
   error?: string
@@ -8,19 +10,20 @@ interface FieldProps {
 
 interface FieldShellProps extends FieldProps {
   fieldId: string
+  fieldWidth?: FieldWidth
   children: ReactNode
   // Optional content shown beside the label (for example an info icon). Kept outside the <label>.
   labelAddon?: ReactNode
 }
 
-function FieldShell({ fieldId, label, error, helperText, children, labelAddon }: FieldShellProps) {
+function FieldShell({ fieldId, fieldWidth, label, error, helperText, children, labelAddon }: FieldShellProps) {
   const labelElement = (
     <label className="form-label" htmlFor={fieldId}>
       {label}
     </label>
   )
   return (
-    <div className="form-field">
+    <div className={fieldWidth ? `form-field is-${fieldWidth}` : 'form-field'}>
       {labelAddon ? (
         <div className="form-label-row">
           {labelElement}
@@ -58,14 +61,22 @@ export function Input({
   label,
   error,
   helperText,
+  fieldWidth,
   labelAddon,
   id,
   className,
   ...rest
-}: FieldProps & { labelAddon?: ReactNode } & InputHTMLAttributes<HTMLInputElement>) {
+}: FieldProps & { fieldWidth?: FieldWidth; labelAddon?: ReactNode } & InputHTMLAttributes<HTMLInputElement>) {
   const fieldId = useFieldId(id)
   return (
-    <FieldShell fieldId={fieldId} label={label} error={error} helperText={helperText} labelAddon={labelAddon}>
+    <FieldShell
+      fieldId={fieldId}
+      fieldWidth={fieldWidth}
+      label={label}
+      error={error}
+      helperText={helperText}
+      labelAddon={labelAddon}
+    >
       <input
         id={fieldId}
         className={['input', className ?? ''].filter(Boolean).join(' ')}
@@ -81,14 +92,15 @@ export function Select({
   label,
   error,
   helperText,
+  fieldWidth,
   id,
   className,
   children,
   ...rest
-}: FieldProps & SelectHTMLAttributes<HTMLSelectElement>) {
+}: FieldProps & { fieldWidth?: FieldWidth } & SelectHTMLAttributes<HTMLSelectElement>) {
   const fieldId = useFieldId(id)
   return (
-    <FieldShell fieldId={fieldId} label={label} error={error} helperText={helperText}>
+    <FieldShell fieldId={fieldId} fieldWidth={fieldWidth} label={label} error={error} helperText={helperText}>
       <select
         id={fieldId}
         className={['select', className ?? ''].filter(Boolean).join(' ')}

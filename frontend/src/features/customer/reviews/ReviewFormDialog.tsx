@@ -80,7 +80,7 @@ export function ReviewFormDialog({ productId, productName, review, onSaved, onCl
         />
         <TextArea
           label="Review (optional)"
-          rows={5}
+          rows={4}
           value={comment}
           maxLength={COMMENT_MAX_LENGTH}
           onChange={(event) => setComment(event.target.value)}

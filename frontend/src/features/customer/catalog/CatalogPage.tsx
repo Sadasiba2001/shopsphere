@@ -193,28 +193,30 @@ function Catalog({ shopSlug, categorySlug }: CatalogProps) {
               />
               {!categorySlug && <CategoryFilterSelect categories={categories} value={category} />}
               <Input label="Brand" name="brand" defaultValue={brand ?? ''} maxLength={100} placeholder="Any brand" />
-              <Input
-                label="Min price (₹)"
-                name="min_price"
-                inputMode="decimal"
-                defaultValue={minPrice ?? ''}
-                placeholder="0"
-                error={minPrice && !validMinPrice ? 'Enter an amount like 499 or 499.50.' : undefined}
-              />
-              <Input
-                label="Max price (₹)"
-                name="max_price"
-                inputMode="decimal"
-                defaultValue={maxPrice ?? ''}
-                placeholder="Any"
-                error={
-                  maxPrice && !validMaxPrice
-                    ? 'Enter an amount like 999 or 999.50.'
-                    : priceRangeInvalid
-                      ? 'Max price must be at least the min price.'
-                      : undefined
-                }
-              />
+              <div className="filter-pair">
+                <Input
+                  label="Min price (₹)"
+                  name="min_price"
+                  inputMode="decimal"
+                  defaultValue={minPrice ?? ''}
+                  placeholder="0"
+                  error={minPrice && !validMinPrice ? 'Enter an amount like 499 or 499.50.' : undefined}
+                />
+                <Input
+                  label="Max price (₹)"
+                  name="max_price"
+                  inputMode="decimal"
+                  defaultValue={maxPrice ?? ''}
+                  placeholder="Any"
+                  error={
+                    maxPrice && !validMaxPrice
+                      ? 'Enter an amount like 999 or 999.50.'
+                      : priceRangeInvalid
+                        ? 'Max price must be at least the min price.'
+                        : undefined
+                  }
+                />
+              </div>
               <Select label="Availability" name="in_stock" defaultValue={inStock === undefined ? '' : String(inStock)}>
                 <option value="">All products</option>
                 <option value="true">In stock only</option>

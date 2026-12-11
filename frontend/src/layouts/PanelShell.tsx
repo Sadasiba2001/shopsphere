@@ -73,7 +73,7 @@ export function PanelShell({ navSections, panelTitle, roleLabel, settingsPath, c
           <Button
             variant="secondary"
             iconOnly
-            className="hide-desktop"
+            className="hide-with-sidebar"
             onClick={() => setMobileOpen(false)}
             aria-label="Close navigation"
           >
@@ -101,7 +101,7 @@ export function PanelShell({ navSections, panelTitle, roleLabel, settingsPath, c
           <Button
             variant="secondary"
             iconOnly
-            className="hide-desktop"
+            className="hide-with-sidebar"
             onClick={() => setMobileOpen(true)}
             aria-label="Open navigation"
             aria-controls="panel-sidebar"
@@ -112,7 +112,7 @@ export function PanelShell({ navSections, panelTitle, roleLabel, settingsPath, c
           <Button
             variant="secondary"
             iconOnly
-            className="hide-tablet"
+            className="hide-without-sidebar"
             onClick={() => setCollapsed((current) => !current)}
             aria-label={collapsed ? 'Expand sidebar' : 'Collapse sidebar'}
             aria-controls="panel-sidebar"

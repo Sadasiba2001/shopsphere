@@ -218,7 +218,7 @@ function ExistingShop({ shop }: { shop: Shop }) {
       <StatusNotice shop={shop} />
 
       {editing ? (
-        <section className="card">
+        <section className="card form-card">
           <div className="card-header">
             <h2 className="card-title">Edit shop details</h2>
           </div>
@@ -278,7 +278,7 @@ export function ShopPage() {
     return (
       <div className="stack">
         <PageHeader title="Create your shop" />
-        <section className="card">
+        <section className="card form-card">
           <ShopForm
             shop={null}
             onSaved={(result) => {
