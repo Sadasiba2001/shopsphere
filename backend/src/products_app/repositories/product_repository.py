@@ -1,3 +1,6 @@
+from functools import reduce
+from operator import or_
+
 from django.db.models import Avg, Count, Exists, OuterRef, Q, Subquery
 from django.db.models.functions import Coalesce
 from django.utils import timezone
@@ -16,6 +19,16 @@ ORDERINGS = {
     "name": ("name", "id"),
     "-name": ("-name", "-id"),
 }
+
+
+def _keyword_match(keyword):
+    return (
+        Q(name__icontains=keyword)
+        | Q(short_description__icontains=keyword)
+        | Q(description__icontains=keyword)
+        | Q(brand__icontains=keyword)
+        | Q(category__name__icontains=keyword)
+    )
 
 
 def _review_summary(aggregate):
@@ -158,6 +171,9 @@ class ProductRepository:
                 | Q(brand__icontains=search)
                 | Q(sku__iexact=search)
             )
+        keywords = filters.get("keywords")
+        if keywords:
+            products = products.filter(reduce(or_, (_keyword_match(keyword) for keyword in keywords)))
         if filters.get("category") is not None:
             products = products.filter(category__in=CategoryRepository.with_descendants([filters["category"]]))
         if filters.get("category_slug"):

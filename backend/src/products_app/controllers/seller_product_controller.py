@@ -3,6 +3,7 @@ from rest_framework.views import APIView
 
 from src.common.controller_responses import item_response, paginated_response, validated_body, validated_query
 from src.common.responses import success_response
+from src.common.throttling import client_throttle
 from src.products_app.serializers.product_image_serializer import (
     ProductImageReplaceSerializer,
     ProductImageSerializer,
@@ -93,6 +94,7 @@ class SellerProductDeactivateController(SellerProductActivationController):
 
 class SellerProductImageListController(APIView):
     permission_classes = [IsSeller]
+    throttle_classes = [client_throttle("image_upload", methods=("POST",))]
 
     def post(self, request, product_id):
         serializer = ProductImageUploadSerializer(data=request.data)
@@ -123,6 +125,7 @@ class SellerProductImageDetailController(APIView):
 
 class SellerProductImageReplaceController(APIView):
     permission_classes = [IsSeller]
+    throttle_classes = [client_throttle("image_upload")]
 
     def post(self, request, product_id, image_id):
         data = validated_body(ProductImageReplaceSerializer, request)

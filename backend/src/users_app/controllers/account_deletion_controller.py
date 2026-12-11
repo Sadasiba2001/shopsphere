@@ -2,6 +2,7 @@ from rest_framework.views import APIView
 
 from src.common.controller_responses import item_response, paginated_response, validated_body, validated_query
 from src.common.responses import success_response
+from src.common.throttling import client_throttle
 from src.users_app.permissions import IsAdmin, IsCustomer, IsSeller
 from src.users_app.serializers.account_deletion_serializer import (
     AccountDeletionListQuerySerializer,
@@ -18,7 +19,7 @@ ELIGIBILITY_MESSAGE = "Deletion eligibility retrieved successfully."
 
 class OwnAccountDeletionController(APIView):
     permission_classes = [IsCustomer | IsSeller]
-    throttle_scope = "login"
+    throttle_classes = [client_throttle("account_deletion", methods=("POST",))]
 
     def get(self, request):
         eligibility = AccountDeletionService().check_own_account(request.user)
