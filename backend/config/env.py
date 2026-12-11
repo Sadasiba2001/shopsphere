@@ -37,6 +37,16 @@ def get_int(name, default):
         raise ImproperlyConfigured(f"The {name} environment variable must be an integer.") from error
 
 
+def get_float(name, default):
+    value = _read(name)
+    if value is None:
+        return default
+    try:
+        return float(value)
+    except ValueError as error:
+        raise ImproperlyConfigured(f"The {name} environment variable must be a number.") from error
+
+
 def get_list(name, default=""):
     return [item.strip() for item in get_str(name, default).split(",") if item.strip()]
 

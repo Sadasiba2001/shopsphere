@@ -1,7 +1,9 @@
 from rest_framework.permissions import AllowAny, IsAuthenticated
+from rest_framework.throttling import ScopedRateThrottle
 from rest_framework.views import APIView
 
 from src.common.responses import success_response
+from src.common.throttling import client_throttle, email_throttle
 from src.users_app.serializers.password_serializer import (
     ChangePasswordSerializer,
     ForgotPasswordSerializer,
@@ -15,6 +17,7 @@ FORGOT_PASSWORD_MESSAGE = "If an account exists for this email, a password reset
 
 class ChangePasswordController(APIView):
     permission_classes = [IsAuthenticated]
+    throttle_classes = [client_throttle("change_password")]
 
     def post(self, request):
         serializer = ChangePasswordSerializer(data=request.data, context={"user": request.user})
@@ -27,6 +30,7 @@ class ForgotPasswordController(APIView):
     authentication_classes = []
     permission_classes = [AllowAny]
     throttle_scope = "password_reset"
+    throttle_classes = [ScopedRateThrottle, email_throttle("password_reset_email")]
 
     def post(self, request):
         serializer = ForgotPasswordSerializer(data=request.data)
@@ -38,7 +42,7 @@ class ForgotPasswordController(APIView):
 class ResetPasswordController(APIView):
     authentication_classes = []
     permission_classes = [AllowAny]
-    throttle_scope = "password_reset"
+    throttle_scope = "password_reset_confirm"
 
     def post(self, request):
         serializer = ResetPasswordSerializer(data=request.data)

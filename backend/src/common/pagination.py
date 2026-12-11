@@ -8,10 +8,11 @@ class StandardPagination(PageNumberPagination):
     page_size_query_param = "page_size"
     max_page_size = 100
 
-    def paginated_success_response(self, message, results):
+    def paginated_success_response(self, message, results, extra=None):
         return success_response(
             message,
             {
+                **(extra or {}),
                 "count": self.page.paginator.count,
                 "next": self.get_next_link(),
                 "previous": self.get_previous_link(),

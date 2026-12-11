@@ -41,7 +41,11 @@ python -c "import secrets; print(secrets.token_urlsafe(50))"
 | `JWT_REFRESH_TOKEN_LIFETIME_DAYS` | `7` | Refresh token lifetime |
 | `THROTTLE_RATE_LOGIN` | `10/minute` | Login rate limit per client |
 | `THROTTLE_RATE_REGISTRATION` | `20/hour` | Registration rate limit per client |
-| `THROTTLE_RATE_PASSWORD_RESET` | `5/hour` | Forgot/reset password rate limit per client |
+| `THROTTLE_RATE_PASSWORD_RESET` | `5/hour` | Forgot-password rate limit per client IP |
+| `THROTTLE_RATE_<SCOPE>` | see [Rate limiting](#rate-limiting) | Override any other throttle scope, e.g. `THROTTLE_RATE_ORDER_CREATE=20/hour` |
+| `THROTTLE_NUM_PROXIES` | `1` | Number of proxies in front of the app. Used to read the client IP from `X-Forwarded-For`; see [Rate limiting](#rate-limiting) |
+| `CACHE_BACKEND` | `locmem` | `locmem` (per process) or `database` (shared between processes). Rate limits and AI caches use it |
+| `GUNICORN_TIMEOUT` | `60` | Worker timeout read by `gunicorn.conf.py`. Must be longer than two AI calls |
 | `PASSWORD_RESET_TIMEOUT` | `3600` | Reset link lifetime in seconds |
 | `PASSWORD_RESET_FRONTEND_URL` | `http://localhost:3000/reset-password` | Frontend page that receives `uid` and `token` |
 | `EMAIL_BACKEND` | console when `DEBUG=True`, otherwise SMTP | Django email backend |
@@ -71,6 +75,15 @@ python -c "import secrets; print(secrets.token_urlsafe(50))"
 | `RAZORPAY_WEBHOOK_SECRET` | empty | Secret entered when creating the Razorpay webhook |
 | `RAZORPAY_TIMEOUT` | `15` | Razorpay request timeout in seconds |
 | `RETURN_WINDOW_DAYS` | `7` | Days after delivery in which a customer can request a return |
+| `AI_ENABLED` | `False` | Turns the AI endpoints on, see [AI features](#ai-features) |
+| `NVIDIA_API_KEY` | empty | NVIDIA API Catalog key, kept on the server only. **Required when `AI_ENABLED=True`** |
+| `NVIDIA_API_URL` | `https://integrate.api.nvidia.com/v1/chat/completions` | OpenAI-compatible chat completions endpoint |
+| `NVIDIA_MODEL` | `nvidia/nemotron-3.5-bolt-e4b` | Model name sent to the provider |
+| `AI_REQUEST_TIMEOUT` | `20` | Seconds to wait for the AI provider per call. The assistant makes up to two calls, so keep `2 × AI_REQUEST_TIMEOUT` below `GUNICORN_TIMEOUT` |
+| `AI_MAX_TOKENS` | `1024` | Upper limit on tokens per AI answer; each feature asks for less |
+| `AI_TEMPERATURE` | `1` | Temperature (0–2) for the assistant reply and product descriptions. Search filters, review summaries, recommendation explanations and business insights always use `0.2` |
+| `THROTTLE_RATE_AI_DAILY` | `100/day` | AI calls allowed per user (or per IP when signed out) across all AI features |
+| `BUSINESS_TIME_ZONE` | `Asia/Kolkata` | Time zone for the daily and weekly buckets in business insights |
 
 Email is configured through Django 6.1 `MAILERS`; do not add `EMAIL_*` Django settings directly to `settings.py`.
 
@@ -639,6 +652,89 @@ python manage.py email_queue requeue --all
 ```
 
 `requeue` resets failed outbox rows to `pending` and removes their dead-letter entries. The worker then sends them again with the same idempotency key. Fix the cause first (for example the Resend key or sender domain).
+
+## AI features
+
+The AI features use the NVIDIA API Catalog (`nvidia/nemotron-3.5-bolt-e4b` by default) through its OpenAI-compatible chat completions API. They are off until `AI_ENABLED=True` and `NVIDIA_API_KEY` are set. While off or unconfigured, the AI endpoints answer `503` with a clear message.
+
+### How it works
+
+- Every AI request starts in Django; the key never reaches the browser.
+- The model never touches the database. Django checks permissions, runs the queries, and sends the model only the few fields it needs: product facts, review text without reviewer names, and aggregated figures. No emails, addresses, phone numbers or payment data are sent.
+- Every structured answer is parsed and validated with a serializer before use. Product IDs, prices, stock and categories returned by the model are checked against the database or replaced with database values. Nothing the model returns is saved or acted on automatically.
+- `OpenAICompatibleChatProvider` (`src/ai_app/services/chat_provider.py`) holds all HTTP code. Another OpenAI-compatible provider only needs a different URL, key and model.
+- Errors from the provider become safe responses: `503` when AI is off, the provider is rate limited or times out, and `502` when the provider fails or returns an unusable answer. API keys, headers and prompts are never logged.
+- Text returned by the model has links, email addresses and phone numbers removed. Any assistant sentence that quotes a price not found in the products, the search or the shopper's message is dropped. Review text has contact details masked before it is sent. Frontends should show AI text as plain text, never as HTML.
+- Only requests that actually call the model count towards the AI limits (see [Rate limiting](#rate-limiting)). Cached search interpretations (1 hour), cached review summaries (6 hours) and recommendations without `explain=true` don't count. Best-seller lists are cached for 10 minutes.
+- Each model call writes one log line: `AI usage feature=… task=… user=<id> prompt_tokens=… completion_tokens=… total_tokens=… finish_reason=… latency_ms=…`. No prompt or answer text is logged. Use these lines to follow token use and cost.
+
+### Endpoints
+
+| Method | Endpoint | Who | What it does |
+|---|---|---|---|
+| `POST` | `/api/ai/shopping-assistant/` | Customer | `{"message": "...", "product_ids": [optional, up to 5]}`. Interprets the request, searches real products, and replies in plain language. Returns `reply`, `recommended_product_ids` (always a subset of `products`), the interpreted `search` and the matching `products` |
+| `POST` | `/api/ai/product-search/?page=1` | Customer | `{"query": "laptops for programming under ₹60,000"}`. Turns the query into filters (keywords, category, brand, price range, in stock, sort) and returns paginated products from the normal catalogue rules. The interpretation is cached, so later pages don't call the model again. Separate from `GET /api/products/search/` |
+| `GET` | `/api/ai/recommendations/?limit=10&explain=false` | Anyone | Rule-based recommendations, see below. `explain=true` adds a short AI explanation (needs AI on) |
+| `GET` | `/api/ai/products/<slug>/review-summary/` | Anyone | Rating stats plus an AI summary (`sentiment`, `positives`, `negatives`, `characteristics`, `summary`) of the visible reviews. With fewer than 3 reviews it returns only the stats and says the summary would not be reliable |
+| `POST` | `/api/ai/products/generate-description/` | Seller with an approved shop | `{"product_id"?, "name"?, "category"?, "brand"?, "details"?, "specifications": [{"name", "value"}], "audience"?, "style": "professional"\|"friendly"\|"premium"\|"minimal"}`. Returns a draft `short_description`, `description` and `highlights` for review. Nothing is saved. `product_id` must belong to the seller's shop |
+| `POST` | `/api/ai/admin/business-insights/` | Admin | `{"period_days": 30, "focus": ["sales", "orders", "products", "categories", "shops", "inventory"]}`. Returns real `metrics` for the chosen focus areas only, the `definitions` of each sales figure, a separate `ai_interpretation`, and `limitations` |
+
+Product lists use the same product format as the catalogue API, and every product passes the normal visibility rules (active product, visible category, approved shop, active owner).
+
+### Recommendations
+
+Recommendations are chosen by database queries, not by the model:
+
+1. For a signed-in customer, the categories of items in their cart and recent orders (up to 5 categories, using the parent category to include similar items).
+2. In-stock products in those categories, ranked by units sold in the last 90 days, then review count and newest. Products already bought or in the cart are left out.
+3. The rest is filled with the overall best sellers. Anonymous users, sellers and admins get best sellers only.
+
+A customer's signals are used only for their own request. The explanation sees only category names and the chosen products.
+
+### Limitations
+
+- There is no browsing history in ShopSphere, so recommendations use cart, orders and popularity only.
+- The assistant answers one message at a time; it doesn't keep a conversation history.
+- AI search matches keywords in name, descriptions, brand and category name. It has no semantic (vector) search.
+- Business insights report `gross_sales` (item totals), `coupon_discounts`, `net_sales` (gross minus coupons, including unpaid orders), `collected_sales` (net sales of paid orders), `refunded_amount` (processed refunds created in the period) and `collected_after_refunds`. Refunds are counted when they are created, so they may relate to older orders and may include delivery charges. With no orders in the period, no AI interpretation is generated.
+- Review summaries are limited to the 40 newest visible reviews and about 10,000 characters of review text.
+
+## Rate limiting
+
+Limits use DRF throttling. Signed-in users are counted by user ID; signed-out requests by client IP. A blocked request gets `429` in the standard error format with a `Retry-After` header. Every limit can be changed with `THROTTLE_RATE_<SCOPE>`.
+
+| Scope | Default | Applies to |
+|---|---|---|
+| `login` | `10/minute` per IP | `POST /api/users/login/` |
+| `login_email` | `20/hour` per email | `POST /api/users/login/` |
+| `registration` | `20/hour` per IP | Customer and seller registration |
+| `password_reset` | `5/hour` per IP | `POST /api/users/forgot-password/` |
+| `password_reset_email` | `3/hour` per email | `POST /api/users/forgot-password/` |
+| `password_reset_confirm` | `10/hour` per IP | `POST /api/users/reset-password/` |
+| `change_password` | `5/hour` per user | `POST /api/users/change-password/` |
+| `account_deletion` | `5/hour` per user | `POST /api/users/me/deletion/` |
+| `order_create` | `20/hour` per user | `POST /api/customer/orders/` |
+| `payment_initiate` | `20/hour` per user | `POST /api/customer/payments/initiate/` |
+| `payment_sync` | `30/hour` per user | `POST /api/customer/payments/<id>/sync/` |
+| `review_write` | `10/hour` per user | Creating and editing reviews |
+| `return_request` | `10/day` per user | `POST /api/customer/returns/` |
+| `image_upload` | `60/hour` per user | Seller image upload and replace |
+| `ai_assistant`, `ai_search`, `ai_description`, `ai_review_summary`, `ai_recommendation` | `20/hour`, `30/hour`, `20/hour`, `20/hour`, `20/hour` | The matching AI endpoint, only when the model is called |
+| `ai_insights` | `10/hour` per admin | Business insights, only when the model is called |
+| `ai_daily` | `100/day` | All AI model calls together |
+
+Catalogue, product detail, category and shop pages, cart, wishlist, list pages and the Razorpay webhook are not limited.
+
+**Shared counters.** With the default `CACHE_BACKEND=locmem`, each gunicorn worker keeps its own counters, so limits multiply by the number of workers and reset on every deploy. For production, create the cache table once and switch to the database cache:
+
+```bash
+python manage.py createcachetable
+# then set CACHE_BACKEND=database
+```
+
+Run `createcachetable` before setting `CACHE_BACKEND=database`, otherwise every rate-limited request fails. It is safe to run on every deploy.
+
+**Client IP behind a proxy.** `THROTTLE_NUM_PROXIES` tells DRF how many proxies add to `X-Forwarded-For`; the client IP is read that many entries from the end. With the wrong value, signed-out limits either share one bucket or can be bypassed with a fake header. Render's proxy count isn't documented, so check it once on the deployed service by logging `X-Forwarded-For` for a request from a known IP.
 
 ## Testing password reset locally
 

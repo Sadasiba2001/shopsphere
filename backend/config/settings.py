@@ -49,6 +49,7 @@ INSTALLED_APPS = [
     'src.reviews_app',
     'src.returns_app',
     'src.wishlist_app',
+    'src.ai_app',
 ]
 
 MIDDLEWARE = [
@@ -204,6 +205,20 @@ RAZORPAY_TIMEOUT = env.get_int("RAZORPAY_TIMEOUT", 15)
 RETURN_WINDOW_DAYS = env.get_int("RETURN_WINDOW_DAYS", 7)
 
 
+AI_ENABLED = env.get_bool("AI_ENABLED", default=False)
+NVIDIA_API_KEY = env.get_str("NVIDIA_API_KEY", "")
+NVIDIA_API_URL = env.get_str("NVIDIA_API_URL", "https://integrate.api.nvidia.com/v1/chat/completions")
+NVIDIA_MODEL = env.get_str("NVIDIA_MODEL", "nvidia/nemotron-3.5-bolt-e4b")
+AI_REQUEST_TIMEOUT = env.get_int("AI_REQUEST_TIMEOUT", 20)
+AI_MAX_TOKENS = env.get_int("AI_MAX_TOKENS", 1024)
+AI_TEMPERATURE = env.get_float("AI_TEMPERATURE", 1.0)
+env_config.require_ai_settings(NVIDIA_API_URL, AI_TEMPERATURE, AI_REQUEST_TIMEOUT, AI_MAX_TOKENS)
+
+BUSINESS_TIME_ZONE = env.get_str("BUSINESS_TIME_ZONE", "Asia/Kolkata")
+
+CACHES = env_config.get_caches()
+
+
 AUTH_USER_MODEL = "users_app.User"
 
 PASSWORD_RESET_TIMEOUT = env.get_int("PASSWORD_RESET_TIMEOUT", 3600)
@@ -212,6 +227,31 @@ PASSWORD_RESET_FRONTEND_URL = env.get_str(
     "PASSWORD_RESET_FRONTEND_URL",
     "http://localhost:3000/reset-password",
 )
+
+
+THROTTLE_DEFAULT_RATES = {
+    "login": "10/minute",
+    "login_email": "20/hour",
+    "registration": "20/hour",
+    "password_reset": "5/hour",
+    "password_reset_email": "3/hour",
+    "password_reset_confirm": "10/hour",
+    "change_password": "5/hour",
+    "account_deletion": "5/hour",
+    "order_create": "20/hour",
+    "payment_initiate": "20/hour",
+    "payment_sync": "30/hour",
+    "image_upload": "60/hour",
+    "review_write": "10/hour",
+    "return_request": "10/day",
+    "ai_assistant": "20/hour",
+    "ai_search": "30/hour",
+    "ai_description": "20/hour",
+    "ai_review_summary": "20/hour",
+    "ai_recommendation": "20/hour",
+    "ai_insights": "10/hour",
+    "ai_daily": "100/day",
+}
 
 
 REST_FRAMEWORK = {
@@ -225,10 +265,9 @@ REST_FRAMEWORK = {
         "rest_framework.throttling.ScopedRateThrottle",
     ],
     "DEFAULT_THROTTLE_RATES": {
-        "login": env.get_str("THROTTLE_RATE_LOGIN", "10/minute"),
-        "registration": env.get_str("THROTTLE_RATE_REGISTRATION", "20/hour"),
-        "password_reset": env.get_str("THROTTLE_RATE_PASSWORD_RESET", "5/hour"),
+        scope: env.get_str(f"THROTTLE_RATE_{scope.upper()}", rate) for scope, rate in THROTTLE_DEFAULT_RATES.items()
     },
+    "NUM_PROXIES": env.get_int("THROTTLE_NUM_PROXIES", 1),
     "EXCEPTION_HANDLER": "src.common.exception_handler.api_exception_handler",
 }
 

@@ -1,7 +1,9 @@
 from rest_framework.permissions import AllowAny
+from rest_framework.throttling import ScopedRateThrottle
 from rest_framework.views import APIView
 
 from src.common.responses import success_response
+from src.common.throttling import email_throttle
 from src.users_app.serializers.auth_serializer import LoginSerializer, TokenRefreshSerializer
 from src.users_app.serializers.user_serializer import UserProfileSerializer
 from src.users_app.services.auth_service import AuthService
@@ -11,6 +13,7 @@ class LoginController(APIView):
     authentication_classes = []
     permission_classes = [AllowAny]
     throttle_scope = "login"
+    throttle_classes = [ScopedRateThrottle, email_throttle("login_email")]
 
     def post(self, request):
         serializer = LoginSerializer(data=request.data)

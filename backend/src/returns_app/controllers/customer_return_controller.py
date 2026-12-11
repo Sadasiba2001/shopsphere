@@ -3,6 +3,7 @@ from rest_framework.views import APIView
 
 from src.common.controller_responses import item_response, paginated_response, validated_body, validated_query
 from src.common.responses import success_response
+from src.common.throttling import client_throttle
 from src.returns_app.serializers.return_serializer import (
     ItemReturnStateSerializer,
     ReturnCreateSerializer,
@@ -15,6 +16,7 @@ from src.users_app.permissions import IsCustomer
 
 class CustomerReturnCollectionController(APIView):
     permission_classes = [IsCustomer]
+    throttle_classes = [client_throttle("return_request", methods=("POST",))]
 
     def get(self, request):
         filters = validated_query(ReturnListQuerySerializer, request)

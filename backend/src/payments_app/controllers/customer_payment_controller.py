@@ -2,6 +2,7 @@ from rest_framework import status
 from rest_framework.views import APIView
 
 from src.common.controller_responses import item_response, paginated_response, validated_body, validated_query
+from src.common.throttling import client_throttle
 from src.payments_app.serializers.payment_serializer import (
     CustomerPaymentListQuerySerializer,
     InitiatePaymentSerializer,
@@ -36,6 +37,7 @@ class CustomerPaymentDetailController(APIView):
 
 class CustomerPaymentInitiateController(APIView):
     permission_classes = [IsCustomer]
+    throttle_classes = [client_throttle("payment_initiate")]
 
     def post(self, request):
         data = validated_body(InitiatePaymentSerializer, request)
@@ -80,6 +82,7 @@ class CustomerPaymentFailureController(APIView):
 
 class CustomerPaymentSyncController(APIView):
     permission_classes = [IsCustomer]
+    throttle_classes = [client_throttle("payment_sync")]
 
     def post(self, request, payment_id):
         payment = PaymentSyncService().sync_my_payment(request.user, payment_id)
