@@ -107,7 +107,7 @@ export function InventoryListPage({ mode }: InventoryListPageProps) {
       key: 'updated',
       header: 'Updated',
       hideOn: 'tablet',
-      render: (inventory) => formatDate(inventory.updated_at),
+      render: (inventory) => <span className="text-nowrap">{formatDate(inventory.updated_at)}</span>,
     },
     {
       key: 'actions',

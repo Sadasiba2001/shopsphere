@@ -28,8 +28,10 @@ const columns: TableColumn<AdminReview>[] = [
     header: 'Review',
     render: (review) => (
       <>
-        <Rating value={review.rating} />
-        <div className="cell-primary">{review.title || review.comment.slice(0, 80) || 'No text'}</div>
+        <div className="review-header">
+          <Rating value={review.rating} />
+          <span className="cell-primary">{review.title || review.comment.slice(0, 80) || 'No text'}</span>
+        </div>
         <div className="cell-secondary">{formatDateTime(review.created_at)}</div>
       </>
     ),

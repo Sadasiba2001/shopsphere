@@ -184,27 +184,29 @@ export function AddressFormDialog({
       }
     >
       <form id={FORM_ID} onSubmit={handleSubmit} noValidate>
-        <Input
-          label="Full name"
-          value={values.full_name}
-          onChange={(event) => updateField('full_name', event.target.value)}
-          error={errors.full_name}
-          autoComplete="name"
-          maxLength={150}
-          autoFocus
-          required
-        />
-        <Input
-          label="Phone"
-          type="tel"
-          value={values.phone}
-          onChange={(event) => updateField('phone', event.target.value)}
-          error={errors.phone}
-          helperText="7 to 14 digits, with an optional leading +."
-          autoComplete="tel"
-          maxLength={15}
-          required
-        />
+        <div className="form-grid">
+          <Input
+            label="Full name"
+            value={values.full_name}
+            onChange={(event) => updateField('full_name', event.target.value)}
+            error={errors.full_name}
+            autoComplete="name"
+            maxLength={150}
+            autoFocus
+            required
+          />
+          <Input
+            label="Phone"
+            type="tel"
+            value={values.phone}
+            onChange={(event) => updateField('phone', event.target.value)}
+            error={errors.phone}
+            helperText="7 to 14 digits, with an optional leading +."
+            autoComplete="tel"
+            maxLength={15}
+            required
+          />
+        </div>
         <Input
           label="Address line 1"
           value={values.address_line1}
@@ -224,7 +226,7 @@ export function AddressFormDialog({
           autoComplete="address-line2"
           maxLength={255}
         />
-        <div className="form-grid">
+        <div className="form-grid form-grid-pair">
           <Input
             label="City"
             value={values.city}
@@ -266,6 +268,7 @@ export function AddressFormDialog({
         </div>
         <Select
           label="Address type"
+          fieldWidth="short"
           value={values.address_type}
           onChange={(event) => updateField('address_type', event.target.value)}
           error={errors.address_type}

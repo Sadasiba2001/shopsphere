@@ -151,7 +151,7 @@ export function CategoryFormDialog({ category, defaultParentId, onSaved, onClose
         <TextArea
           label="Description"
           value={description}
-          rows={4}
+          rows={3}
           onChange={(event) => {
             setDescription(event.target.value)
             setErrors((current) => ({ ...current, description: undefined }))

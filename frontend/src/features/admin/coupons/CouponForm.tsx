@@ -61,7 +61,7 @@ export function CouponForm({ coupon, onSaved }: CouponFormProps) {
   }
 
   return (
-    <form className="card" aria-label="Coupon" onSubmit={handleSubmit} noValidate>
+    <form className="card form-card" aria-label="Coupon" onSubmit={handleSubmit} noValidate>
       <div className="form-grid">
         <Input
           label="Code"
@@ -84,7 +84,7 @@ export function CouponForm({ coupon, onSaved }: CouponFormProps) {
       </div>
 
       <h2 className="form-section-title">Discount</h2>
-      <div className="form-grid">
+      <div className="form-grid form-grid-compact">
         <Select
           label="Discount type"
           value={values.discountType}
@@ -163,21 +163,27 @@ export function CouponForm({ coupon, onSaved }: CouponFormProps) {
       <p className="helper-text">
         Leave these empty to include every product. Otherwise the discount applies to items that match any choice.
       </p>
-      <ScopePicker
-        label="Products"
-        selected={values.products}
-        search={searchProducts}
-        onChange={(products) => update({ products })}
-      />
-      <ScopePicker
-        label="Categories"
-        selected={values.categories}
-        search={searchCategories}
-        onChange={(categories) => update({ categories })}
-      />
-      <ScopePicker label="Shops" selected={values.shops} search={searchShops} onChange={(shops) => update({ shops })} />
+      <div className="scope-grid">
+        <ScopePicker
+          label="Products"
+          selected={values.products}
+          search={searchProducts}
+          onChange={(products) => update({ products })}
+        />
+        <ScopePicker
+          label="Categories"
+          selected={values.categories}
+          search={searchCategories}
+          onChange={(categories) => update({ categories })}
+        />
+        <ScopePicker label="Shops" selected={values.shops} search={searchShops} onChange={(shops) => update({ shops })} />
+      </div>
 
-      {failure && <Alert tone="error">{failure}</Alert>}
+      {failure && (
+        <div className="form-field">
+          <Alert tone="error">{failure}</Alert>
+        </div>
+      )}
       <div className="form-actions">
         <Button type="submit" loading={saving}>
           {coupon ? 'Save changes' : 'Create coupon'}

@@ -257,88 +257,89 @@ export function ProductForm({ product, onSaved, onCancel }: ProductFormProps) {
           </Alert>
         </div>
       )}
-      <h3 className="form-section-title">Basics</h3>
-      <Input {...input('name')} label="Product name" maxLength={MAX_LENGTHS.name} required autoFocus={creating} />
-      <div className="form-grid">
-        <Select
-          {...input('category')}
-          label="Category"
-          disabled={categoriesLoading}
-          helperText={categoryHelp}
-          required={categoryRequired}
-        >
-          <option value="">{categoriesLoading ? 'Loading categories…' : 'Choose a category'}</option>
-          {currentCategory && !currentCategoryListed && (
-            <option value={currentCategory.id} disabled>
-              {categoryPathLabel(currentCategory)}
-              {currentCategoryInactive ? ' (inactive)' : ''}
-            </option>
-          )}
-          <CategoryOptions categories={categories} />
-        </Select>
-        <Input {...input('brand')} label="Brand" maxLength={MAX_LENGTHS.brand} helperText="Optional." />
-      </div>
-      <Input
-        {...input('sku')}
-        label="SKU"
-        maxLength={MAX_LENGTHS.sku}
-        helperText="Your own stock code, unique within your shop. Saved in capitals."
-        required
-      />
-      <h3 className="form-section-title">Pricing</h3>
-      <div className="form-grid">
-        <Input {...input('price')} label="Price (₹)" inputMode="decimal" placeholder="999.00" required />
-        <Input
-          {...input('discount_price')}
-          label="Discount price (₹)"
-          inputMode="decimal"
-          placeholder="Optional"
-          helperText="Leave empty for no discount. Must be lower than the price."
-        />
-      </div>
-      {creating && (
-        <>
-          <h3 className="form-section-title">Stock</h3>
+      <div className={creating ? 'form-columns' : undefined}>
+        <div>
+          <h3 className="form-section-title">Basics</h3>
+          <Input {...input('name')} label="Product name" maxLength={MAX_LENGTHS.name} required autoFocus={creating} />
+          <div className="form-grid">
+            <Select
+              {...input('category')}
+              label="Category"
+              disabled={categoriesLoading}
+              helperText={categoryHelp}
+              required={categoryRequired}
+            >
+              <option value="">{categoriesLoading ? 'Loading categories…' : 'Choose a category'}</option>
+              {currentCategory && !currentCategoryListed && (
+                <option value={currentCategory.id} disabled>
+                  {categoryPathLabel(currentCategory)}
+                  {currentCategoryInactive ? ' (inactive)' : ''}
+                </option>
+              )}
+              <CategoryOptions categories={categories} />
+            </Select>
+            <Input {...input('brand')} label="Brand" maxLength={MAX_LENGTHS.brand} helperText="Optional." />
+            <Input
+              {...input('sku')}
+              label="SKU"
+              maxLength={MAX_LENGTHS.sku}
+              helperText="Your own stock code, unique within your shop. Saved in capitals."
+              required
+            />
+          </div>
+          <h3 className="form-section-title">{creating ? 'Pricing and stock' : 'Pricing'}</h3>
+          <div className="form-grid">
+            <Input {...input('price')} label="Price (₹)" inputMode="decimal" placeholder="999.00" required />
+            <Input
+              {...input('discount_price')}
+              label="Discount price (₹)"
+              inputMode="decimal"
+              placeholder="Optional"
+              helperText="Leave empty for no discount. Must be lower than the price."
+            />
+            {creating && (
+              <Input
+                {...input('initial_quantity')}
+                label="Starting stock"
+                type="number"
+                inputMode="numeric"
+                min={0}
+                max={MAX_STOCK_QUANTITY}
+                step={1}
+                helperText="How many you have now. You can change stock later from Inventory."
+              />
+            )}
+          </div>
+          <h3 className="form-section-title">Description</h3>
           <Input
-            {...input('initial_quantity')}
-            label="Starting stock"
-            type="number"
-            inputMode="numeric"
-            min={0}
-            max={MAX_STOCK_QUANTITY}
-            step={1}
-            helperText="How many you have now. You can change stock later from Inventory."
+            {...input('short_description')}
+            label="Short description"
+            maxLength={MAX_LENGTHS.short_description}
+            helperText={`Optional. Shown in product lists. ${values.short_description.length}/${MAX_LENGTHS.short_description}`}
           />
-        </>
-      )}
-      <h3 className="form-section-title">Description</h3>
-      <Input
-        {...input('short_description')}
-        label="Short description"
-        maxLength={MAX_LENGTHS.short_description}
-        helperText={`Optional. Shown in product lists. ${values.short_description.length}/${MAX_LENGTHS.short_description}`}
-      />
-      <TextArea
-        {...input('description')}
-        label="Full description"
-        rows={6}
-        maxLength={MAX_LENGTHS.description}
-        helperText="Optional."
-      />
-      {creating && (
-        <>
-          <h3 className="form-section-title">Main image</h3>
-          <ImageFileField
-            label="Image file (optional)"
-            error={imageError}
-            disabled={saving}
-            onChange={(selected) => {
-              setSelection(selected)
-              setImageError(undefined)
-            }}
+          <TextArea
+            {...input('description')}
+            label="Full description"
+            rows={4}
+            maxLength={MAX_LENGTHS.description}
+            helperText="Optional."
           />
-        </>
-      )}
+        </div>
+        {creating && (
+          <div>
+            <h3 className="form-section-title">Main image</h3>
+            <ImageFileField
+              label="Image file (optional)"
+              error={imageError}
+              disabled={saving}
+              onChange={(selected) => {
+                setSelection(selected)
+                setImageError(undefined)
+              }}
+            />
+          </div>
+        )}
+      </div>
       {formError && (
         <div className="form-field">
           <Alert tone="error">{formError}</Alert>

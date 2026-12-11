@@ -56,7 +56,7 @@ export function DeliveryPricingForm({ current, onSaved }: DeliveryPricingFormPro
   }
 
   return (
-    <form className="card" aria-label="Delivery pricing" onSubmit={handleSubmit} noValidate>
+    <form className="card form-card" aria-label="Delivery pricing" onSubmit={handleSubmit} noValidate>
       <div className="form-grid">
         <Input
           label="Delivery charge per order (₹)"
@@ -76,7 +76,11 @@ export function DeliveryPricingForm({ current, onSaved }: DeliveryPricingFormPro
           helperText="Optional. Compared with the items total after product discounts, before any coupon."
         />
       </div>
-      {failure && <Alert tone="error">{failure}</Alert>}
+      {failure && (
+        <div className="form-field">
+          <Alert tone="error">{failure}</Alert>
+        </div>
+      )}
       <div className="form-actions">
         <Button type="submit" loading={saving}>
           Save pricing

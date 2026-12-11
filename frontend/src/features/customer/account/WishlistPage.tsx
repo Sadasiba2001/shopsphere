@@ -145,7 +145,7 @@ export function WishlistPage() {
       )}
       {data && data.count > 0 && (
         <section className="card">
-          <ul className="checkout-lines">
+          <ul className="cart-lines">
             {data.results.map((item) => (
               <WishlistLine
                 key={item.id}

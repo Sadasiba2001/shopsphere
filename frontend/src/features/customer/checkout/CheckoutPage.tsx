@@ -64,7 +64,7 @@ function PlaceOrderForm({ addressId, total, couponCode, onStale }: PlaceOrderFor
     <form className="stack stack-sm" onSubmit={handleSubmit} noValidate>
       <TextArea
         label="Delivery notes (optional)"
-        rows={3}
+        rows={2}
         value={notes}
         maxLength={NOTES_MAX_LENGTH}
         onChange={(event) => setNotes(event.target.value)}

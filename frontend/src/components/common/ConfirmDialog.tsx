@@ -82,7 +82,7 @@ export function ConfirmDialog({
           <TextArea
             label={reasonField.label}
             placeholder={reasonField.placeholder}
-            rows={4}
+            rows={3}
             value={reason}
             maxLength={reasonField.maxLength}
             onChange={(event) => {

@@ -106,17 +106,19 @@ function ShopStatusCard({ shop }: { shop: Shop }) {
         </div>
         <ShopStatusBadge status={shop.approval_status} />
       </div>
-      <p>{step.text}</p>
-      <div className="form-actions">
-        <Link to="/seller/shop" className="btn btn-secondary">
-          {step.action}
-        </Link>
-        {shop.can_sell && (
-          <Link to="/seller/products/new" className="btn btn-primary">
-            <Icon name="plus" size={18} />
-            Add product
+      <div className="action-row">
+        <p>{step.text}</p>
+        <div className="form-actions">
+          <Link to="/seller/shop" className="btn btn-secondary">
+            {step.action}
           </Link>
-        )}
+          {shop.can_sell && (
+            <Link to="/seller/products/new" className="btn btn-primary">
+              <Icon name="plus" size={18} />
+              Add product
+            </Link>
+          )}
+        </div>
       </div>
     </section>
   )

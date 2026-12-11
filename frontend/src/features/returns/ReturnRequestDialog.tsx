@@ -83,7 +83,7 @@ export function ReturnRequestDialog({ item, onRequested, onClose }: ReturnReques
         </Select>
         <TextArea
           label={reason === 'OTHER' ? 'Details' : 'Details (optional)'}
-          rows={4}
+          rows={3}
           value={details}
           maxLength={RETURN_DETAILS_MAX_LENGTH}
           onChange={(event) => setDetails(event.target.value)}

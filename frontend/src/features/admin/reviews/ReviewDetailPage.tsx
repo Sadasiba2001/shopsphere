@@ -101,13 +101,17 @@ function ReviewDetail({ reviewId }: { reviewId: number }) {
       )}
       <div className="grid content-grid">
         <section className="card">
-          <h2 className="card-title">Review</h2>
+          <div className="card-header">
+            <h2 className="card-title">Review</h2>
+          </div>
           <ul className="review-list">
             <ReviewItem review={review} />
           </ul>
         </section>
         <section className="card">
-          <h2 className="card-title">Details</h2>
+          <div className="card-header">
+            <h2 className="card-title">Details</h2>
+          </div>
           <dl className="detail-list">
             <DetailRow label="Product">
               <Link to={`/admin/products/${review.product.id}`}>{review.product.name}</Link>

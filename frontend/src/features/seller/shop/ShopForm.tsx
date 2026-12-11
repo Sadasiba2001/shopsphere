@@ -140,11 +140,18 @@ export function ShopForm({ shop, onSaved, onCancel }: ShopFormProps) {
   return (
     <form onSubmit={handleSubmit} noValidate>
       <h3 className="form-section-title">About your shop</h3>
-      <Input {...field('name')} label="Shop name" helperText={lockedHelp('name')} required autoFocus={!shop} />
+      <Input
+        {...field('name')}
+        label="Shop name"
+        fieldWidth="medium"
+        helperText={lockedHelp('name')}
+        required
+        autoFocus={!shop}
+      />
       <TextArea
         {...field('description')}
         label="Description"
-        rows={4}
+        rows={3}
         helperText={`Required before you submit. ${values.description.length}/${MAX_LENGTHS.description} characters`}
       />
       <h3 className="form-section-title">Business contact</h3>
@@ -157,15 +164,15 @@ export function ShopForm({ shop, onSaved, onCancel }: ShopFormProps) {
           autoComplete="tel"
           helperText="7 to 14 digits, with an optional leading +."
         />
+        <Input
+          {...field('gst_number')}
+          label="GST number"
+          helperText={lockedHelp('gst_number', 'Optional. 15 characters, like 27ABCDE1234F1Z5.')}
+        />
       </div>
-      <Input
-        {...field('gst_number')}
-        label="GST number"
-        helperText={lockedHelp('gst_number', 'Optional. 15 characters, like 27ABCDE1234F1Z5.')}
-      />
       <h3 className="form-section-title">Address</h3>
       <Input {...field('address')} label="Street address" autoComplete="street-address" />
-      <div className="form-grid">
+      <div className="form-grid form-grid-compact">
         <Input {...field('city')} label="City" autoComplete="address-level2" />
         <Input {...field('state')} label="State" autoComplete="address-level1" />
         <Input {...field('postal_code')} label="Postal code" autoComplete="postal-code" />

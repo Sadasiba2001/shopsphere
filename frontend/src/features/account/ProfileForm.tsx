@@ -121,6 +121,7 @@ export function ProfileForm({ user, onSaved, phoneRequired = false }: ProfileFor
       </div>
       <Input
         label="Phone"
+        fieldWidth="short"
         type="tel"
         value={values.phone}
         onChange={(event) => updateField('phone', event.target.value)}

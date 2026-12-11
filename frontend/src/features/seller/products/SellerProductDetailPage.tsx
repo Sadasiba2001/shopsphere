@@ -248,7 +248,7 @@ function ProductDetail({ productId, shop }: { productId: number; shop: Shop }) {
 
       {editing ? (
         <>
-          <section className="card">
+          <section className="card form-card">
             <div className="card-header">
               <h2 className="card-title">Edit product</h2>
             </div>
@@ -259,6 +259,20 @@ function ProductDetail({ productId, shop }: { productId: number; shop: Shop }) {
       ) : (
         <div className="grid content-grid">
           <div className="stack">
+            <section className="card">
+              <div className="card-header">
+                <h2 className="card-title">Stock</h2>
+                <StockBadge quantity={product.available_quantity} />
+              </div>
+              <div className="action-row">
+                <p>
+                  Available <strong>{product.available_quantity}</strong>
+                </p>
+                <Link to={`/seller/inventory/${product.id}`} className="btn btn-secondary">
+                  Manage stock
+                </Link>
+              </div>
+            </section>
             <section className="card">
               <div className="card-header">
                 <h2 className="card-title">Product details</h2>
@@ -277,23 +291,8 @@ function ProductDetail({ productId, shop }: { productId: number; shop: Shop }) {
                 <DetailRow label="Last updated">{formatDateTime(product.updated_at)}</DetailRow>
               </dl>
             </section>
-            {imageManager}
           </div>
-
-          <section className="card">
-            <div className="card-header">
-              <h2 className="card-title">Stock</h2>
-              <StockBadge quantity={product.available_quantity} />
-            </div>
-            <dl className="detail-list">
-              <DetailRow label="Available">{product.available_quantity}</DetailRow>
-            </dl>
-            <div className="form-actions">
-              <Link to={`/seller/inventory/${product.id}`} className="btn btn-secondary">
-                Manage stock
-              </Link>
-            </div>
-          </section>
+          {imageManager}
         </div>
       )}
 
