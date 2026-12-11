@@ -19,8 +19,8 @@ class RecordingEmailService:
     def __init__(self):
         self.sent = []
 
-    def send(self, to, subject, html, text=None):
-        self.sent.append({"to": to, "subject": subject, "html": html, "text": text})
+    def send(self, to, subject, html, text=None, event_type=None):
+        self.sent.append({"to": to, "subject": subject, "html": html, "text": text, "event_type": event_type})
         return EmailResult(success=True, message_id="email_123")
 
 
