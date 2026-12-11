@@ -2,6 +2,8 @@ import type { AdminCategory, Category, CategoryPathStep } from '../types'
 
 export const MAX_CATEGORY_LEVEL = 3
 
+export const UNASSIGNED_LABEL = 'Unassigned'
+
 const PATH_SEPARATOR = ' › '
 
 const LEVEL_LABELS: Record<number, string> = { 1: 'Main category', 2: 'Subcategory', 3: 'Third level' }
@@ -16,6 +18,10 @@ export function pathLabel(names: string[]): string {
 
 export function categoryPathLabel(category: { path: CategoryPathStep[] }): string {
   return pathLabel(category.path.map((step) => step.name))
+}
+
+export function productCategoryLabel(category: Category | null): string {
+  return category ? categoryPathLabel(category) : UNASSIGNED_LABEL
 }
 
 export function adminCategoryLabel(category: AdminCategory): string {

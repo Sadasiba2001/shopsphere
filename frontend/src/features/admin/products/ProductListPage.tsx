@@ -12,6 +12,7 @@ import { useAsync } from '../../../hooks/useAsync'
 import { useFilterParams } from '../../../hooks/useFilterParams'
 import { listProducts } from '../../../services/adminProductService'
 import type { AdminProduct } from '../../../types'
+import { UNASSIGNED_LABEL } from '../../../utils/categoryTree'
 import { parseBoolean, parseId, parseOption, parsePage, parseText } from '../../../utils/queryParams'
 import { ShopFilterChip } from '../shared/ShopFilterChip'
 import { parseProductStatus, productStatusValue } from '../../common/productStatus'
@@ -70,7 +71,7 @@ const columns: TableColumn<AdminProduct>[] = [
     key: 'category',
     header: 'Category',
     hideOn: 'tablet',
-    render: (product) => product.category.name,
+    render: (product) => product.category?.name ?? UNASSIGNED_LABEL,
   },
   {
     key: 'price',

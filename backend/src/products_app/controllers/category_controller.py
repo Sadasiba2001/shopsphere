@@ -13,7 +13,9 @@ from src.products_app.serializers.category_serializer import (
     AdminCategoryDetailSerializer,
     AdminCategoryListQuerySerializer,
     AdminCategorySerializer,
+    BulkCategoryDeleteSerializer,
     BulkCategoryInputSerializer,
+    CategoryDeletionSerializer,
     CategoryDetailSerializer,
     CategoryInputSerializer,
     CategoryListQuerySerializer,
@@ -25,6 +27,13 @@ from src.users_app.permissions import IsAdmin
 
 CATEGORIES_RETRIEVED_MESSAGE = "Categories retrieved successfully."
 CATEGORY_RETRIEVED_MESSAGE = "Category retrieved successfully."
+
+
+def deletion_response(message, deletion):
+    count = deletion.unassigned_product_count
+    if count:
+        message = f"{message} {count} {'product is' if count == 1 else 'products are'} now unassigned."
+    return success_response(message, CategoryDeletionSerializer(deletion).data)
 
 
 class CategoryListController(APIView):
@@ -97,6 +106,17 @@ class AdminCategoryBulkController(APIView):
         )
 
 
+class AdminCategoryBulkDeleteController(APIView):
+    permission_classes = [IsAdmin]
+
+    def post(self, request):
+        data = validated_body(BulkCategoryDeleteSerializer, request)
+        deletion = CategoryService().delete_categories(data["categories"])
+        count = len(deletion.deleted_category_ids)
+        noun = "category" if count == 1 else "categories"
+        return deletion_response(f"{count} {noun} deleted successfully.", deletion)
+
+
 class AdminCategoryDetailController(APIView):
     permission_classes = [IsAdmin]
 
@@ -117,8 +137,8 @@ class AdminCategoryDetailController(APIView):
         )
 
     def delete(self, request, category_id):
-        CategoryService().delete_category(category_id)
-        return success_response("Category deleted successfully.")
+        deletion = CategoryService().delete_category(category_id)
+        return deletion_response("Category deleted successfully.", deletion)
 
 
 class AdminCategoryProductMoveController(APIView):

@@ -183,6 +183,133 @@ describe('category deletion', () => {
   })
 })
 
+describe('products of deleted categories', () => {
+  it('warns that products will be unassigned and shows the result', async () => {
+    const hiddenSarees = { ...sarees, is_active: false, is_visible: false }
+    const message = 'Category deleted successfully. 1 product is now unassigned.'
+    const api = mockApi({
+      ...base,
+      'GET /categories/admin/5/': { data: { category: hiddenSarees } },
+      'GET /categories/admin/': { data: page([]) },
+      'GET /products/admin/': { data: page([managedProduct()]) },
+      'DELETE /categories/admin/5/': { message, data: { deleted_category_ids: [5], unassigned_product_count: 1 } },
+    })
+    const { user } = renderApp('/admin/categories/5')
+    await user.click(await screen.findByRole('button', { name: 'Delete' }))
+    const dialog = within(await screen.findByRole('dialog', { name: 'Delete category' }))
+
+    expect(await dialog.findByText('1 product')).toBeInTheDocument()
+    expect(dialog.getByText(/will be kept and become unassigned/)).toBeInTheDocument()
+    expect(dialog.getByText(/will become visible to customers/)).toBeInTheDocument()
+    await user.click(dialog.getByRole('button', { name: 'Delete category' }))
+
+    expect(await screen.findByText(message)).toBeInTheDocument()
+    expect(screen.getByRole('heading', { name: 'Categories' })).toBeInTheDocument()
+    expect(api.sent('DELETE', '/categories/admin/5/')).toHaveLength(1)
+  })
+
+  it('shows an unassigned product to admins', async () => {
+    const product = managedProduct({ category: null })
+    mockApi({ ...base, [`GET /products/admin/${product.id}/`]: { data: { product } } })
+    renderApp(`/admin/products/${product.id}`)
+
+    expect(await screen.findByText('Unassigned')).toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: 'Change category' })).not.toBeInTheDocument()
+  })
+})
+
+describe('bulk category deletion', () => {
+  const bulkPath = '/categories/admin/bulk-delete/'
+  const selectAll = 'Select all displayed categories'
+
+  it('deletes the selected categories, shows the summary and clears the selection', async () => {
+    let current = categories
+    const message = '2 categories deleted successfully. 1 product is now unassigned.'
+    const api = mockApi({
+      ...base,
+      'GET /categories/admin/tree/': () => ({ data: { categories: current } }),
+      [`POST ${bulkPath}`]: () => {
+        current = categories.filter((category) => ![5, 6].includes(category.id))
+        return { message, data: { deleted_category_ids: [5, 6], unassigned_product_count: 1 } }
+      },
+    })
+    const { user } = renderApp('/admin/categories')
+    await user.click(await screen.findByRole('checkbox', { name: 'Select Sarees' }))
+    await user.click(screen.getByRole('checkbox', { name: 'Select Toys' }))
+    expect(screen.getByText('2 selected')).toBeInTheDocument()
+    expect(screen.getByRole('checkbox', { name: selectAll })).toBePartiallyChecked()
+    await user.click(screen.getByRole('button', { name: 'Delete selected' }))
+    const dialog = within(screen.getByRole('dialog'))
+    expect(dialog.getByText('Sarees')).toBeInTheDocument()
+    expect(dialog.getByText('1 product')).toBeInTheDocument()
+    expect(api.sent('POST', bulkPath)).toHaveLength(0)
+    await user.dblClick(dialog.getByRole('button', { name: 'Delete 2 categories' }))
+
+    expect(await screen.findByText(message)).toBeInTheDocument()
+    expect(api.sent('POST', bulkPath).map((request) => request.body)).toEqual([{ categories: [5, 6] }])
+    expect(await screen.findByRole('link', { name: 'Men' })).toBeInTheDocument()
+    expect(screen.queryByRole('link', { name: 'Toys' })).not.toBeInTheDocument()
+    expect(screen.queryByText(/selected$/)).not.toBeInTheDocument()
+  })
+
+  it('selects and clears every displayed category', async () => {
+    mockApi(base)
+    const { user } = renderApp('/admin/categories')
+    const all = await screen.findByRole('checkbox', { name: selectAll })
+
+    await user.click(all)
+    expect(screen.getByText('3 selected')).toBeInTheDocument()
+    expect(all).toBeChecked()
+    await user.click(screen.getByRole('button', { name: 'Expand all' }))
+    expect(screen.getByRole('checkbox', { name: 'Select Shirts' })).not.toBeChecked()
+    expect(screen.getByRole('checkbox', { name: selectAll })).toBePartiallyChecked()
+    await user.click(screen.getByRole('checkbox', { name: selectAll }))
+    expect(screen.getByText('6 selected')).toBeInTheDocument()
+    await user.click(screen.getByRole('checkbox', { name: selectAll }))
+    expect(screen.queryByText(/selected$/)).not.toBeInTheDocument()
+  })
+
+  it('keeps the selection while collapsing and filtering', async () => {
+    mockApi(base)
+    const { user } = renderApp('/admin/categories')
+    await user.click(await screen.findByRole('button', { name: 'Expand all' }))
+    await user.click(screen.getByRole('checkbox', { name: 'Select Shirts' }))
+    await user.click(screen.getByRole('button', { name: 'Collapse all' }))
+    expect(screen.getByText('1 selected')).toBeInTheDocument()
+    expect(screen.getByText('(1 not shown in this view)')).toBeInTheDocument()
+
+    await user.type(screen.getByLabelText('Search'), 'shirt')
+    await user.click(screen.getByRole('button', { name: 'Apply filters' }))
+    expect(await screen.findByRole('checkbox', { name: 'Select Shirts' })).toBeChecked()
+    expect(screen.queryByText(/not shown/)).not.toBeInTheDocument()
+
+    await user.click(screen.getByRole('button', { name: 'Clear selection' }))
+    expect(screen.getByRole('checkbox', { name: 'Select Shirts' })).not.toBeChecked()
+  })
+
+  it('names the blocking categories and keeps the selection', async () => {
+    const reason = "Men: It has 1 subcategory that isn't being deleted: Clothing. Delete or move it first."
+    mockApi({
+      ...base,
+      [`POST ${bulkPath}`]: {
+        status: 409,
+        message: "No categories were deleted because one of them can't be deleted.",
+        errors: { categories: [reason], blocking_category_ids: [1] },
+      },
+    })
+    const { user } = renderApp('/admin/categories')
+    await user.click(await screen.findByRole('checkbox', { name: 'Select Men' }))
+    await user.click(screen.getByRole('button', { name: 'Delete selected' }))
+    const dialog = within(screen.getByRole('dialog'))
+    await user.click(dialog.getByRole('button', { name: 'Delete 1 category' }))
+
+    expect(await dialog.findByText(reason)).toBeInTheDocument()
+    expect(dialog.getByText(/No categories were deleted/)).toBeInTheDocument()
+    await user.click(dialog.getByRole('button', { name: 'Cancel' }))
+    expect(screen.getByRole('checkbox', { name: 'Select Men' })).toBeChecked()
+  })
+})
+
 describe('moving products', () => {
   const movePath = '/categories/admin/5/move-products/'
 

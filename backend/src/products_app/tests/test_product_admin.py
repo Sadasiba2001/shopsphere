@@ -88,10 +88,16 @@ class ProductDatabaseConstraintTests(TestCase):
             with self.subTest(fields=fields), self.assertRaises(IntegrityError), transaction.atomic():
                 create_product(self.shop, self.category, **fields)
 
-    def test_shop_and_category_with_products_cannot_be_deleted(self):
+    def test_shop_with_products_cannot_be_deleted(self):
         create_product(self.shop, self.category)
 
         with self.assertRaises(ProtectedError):
-            self.category.delete()
-        with self.assertRaises(ProtectedError):
             self.shop.delete()
+
+    def test_deleting_a_category_unassigns_its_products(self):
+        product = create_product(self.shop, self.category)
+
+        self.category.delete()
+
+        product.refresh_from_db()
+        self.assertIsNone(product.category_id)

@@ -2,6 +2,7 @@ import { Link } from 'react-router-dom'
 
 import { Icon } from '../../../components/common/Icon'
 import type { AdminProduct } from '../../../types'
+import { UNASSIGNED_LABEL } from '../../../utils/categoryTree'
 import { ProductPrice } from '../../common/ProductPrice'
 import { ProductStatusBadge } from '../../common/ProductStatusBadge'
 import { StockBadge } from '../../common/StatusBadges'
@@ -21,7 +22,7 @@ export function AdminProductCard({ product }: { product: AdminProduct }) {
         )}
       </Link>
       <div className="product-card-body">
-        <p className="product-card-category">{product.category.name}</p>
+        <p className="product-card-category">{product.category?.name ?? UNASSIGNED_LABEL}</p>
         <h3 className="product-card-title">
           <Link to={productPath}>{product.name}</Link>
         </h3>

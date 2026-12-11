@@ -47,7 +47,7 @@ const MAX_STOCK_QUANTITY = 1_000_000
 
 function valuesFrom(product: ManagedProduct | null): ProductValues {
   return {
-    category: product ? String(product.category.id) : '',
+    category: product?.category ? String(product.category.id) : '',
     name: product?.name ?? '',
     sku: product?.sku ?? '',
     price: product?.price ?? '',
@@ -66,10 +66,10 @@ function sameAmount(a: string | null | undefined, b: string | null | undefined):
   return Number(a) === Number(b)
 }
 
-function validate(values: ProductValues, creating: boolean): ProductErrors {
+function validate(values: ProductValues, creating: boolean, categoryRequired: boolean): ProductErrors {
   const errors: ProductErrors = {}
   const sku = values.sku.trim().toUpperCase()
-  if (!values.category) {
+  if (categoryRequired && !values.category) {
     errors.category = 'Choose a category.'
   }
   if (!values.name.trim()) {
@@ -116,7 +116,7 @@ function validate(values: ProductValues, creating: boolean): ProductErrors {
 
 function changesFrom(values: ProductValues, product: ManagedProduct): ProductInput {
   const changes: ProductInput = {}
-  if (Number(values.category) !== product.category.id) {
+  if (values.category && Number(values.category) !== product.category?.id) {
     changes.category = Number(values.category)
   }
   const text = (field: 'name' | 'brand' | 'short_description' | 'description') => {
@@ -175,9 +175,15 @@ export function ProductForm({ product, onSaved, onCancel }: ProductFormProps) {
   const changes = product ? changesFrom(values, product) : null
   const hasChanges = creating || Object.keys(changes ?? {}).length > 0
   const categoriesLoaded = !categoriesLoading && !categoriesError
-  const currentCategoryInactive =
-    product !== null && categoriesLoaded && !categories.some((category) => category.id === product.category.id)
-  const currentCategoryListed = categories.some((category) => category.id === product?.category.id)
+  const currentCategory = product?.category ?? null
+  const categoryRequired = creating || currentCategory !== null
+  const currentCategoryListed = categories.some((category) => category.id === currentCategory?.id)
+  const currentCategoryInactive = currentCategory !== null && categoriesLoaded && !currentCategoryListed
+  const categoryHelp = currentCategoryInactive
+    ? 'The current category is no longer available. The product is hidden until you choose another one.'
+    : !categoryRequired
+      ? "This product's category was deleted. Choose a new one so customers can find it by category."
+      : undefined
 
   const updateField = (field: ProductField, value: string) => {
     setValues((current) => ({ ...current, [field]: value }))
@@ -186,7 +192,7 @@ export function ProductForm({ product, onSaved, onCancel }: ProductFormProps) {
 
   const handleSubmit = async (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault()
-    const validationErrors = validate(values, creating)
+    const validationErrors = validate(values, creating, categoryRequired)
     setErrors(validationErrors)
     setImageError(selection.problem)
     setFormError(null)
@@ -258,17 +264,13 @@ export function ProductForm({ product, onSaved, onCancel }: ProductFormProps) {
           {...input('category')}
           label="Category"
           disabled={categoriesLoading}
-          helperText={
-            currentCategoryInactive
-              ? 'The current category is no longer available. The product is hidden until you choose another one.'
-              : undefined
-          }
-          required
+          helperText={categoryHelp}
+          required={categoryRequired}
         >
           <option value="">{categoriesLoading ? 'Loading categories…' : 'Choose a category'}</option>
-          {product && !currentCategoryListed && (
-            <option value={product.category.id} disabled>
-              {categoryPathLabel(product.category)}
+          {currentCategory && !currentCategoryListed && (
+            <option value={currentCategory.id} disabled>
+              {categoryPathLabel(currentCategory)}
               {currentCategoryInactive ? ' (inactive)' : ''}
             </option>
           )}

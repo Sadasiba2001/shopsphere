@@ -11,7 +11,7 @@ import { Button } from '../../../components/ui/Button'
 import { useAsync } from '../../../hooks/useAsync'
 import { activateProduct, deactivateProduct, getProduct } from '../../../services/adminProductService'
 import { errorMessage } from '../../../services/api'
-import { categoryPathLabel } from '../../../utils/categoryTree'
+import { categoryPathLabel, UNASSIGNED_LABEL } from '../../../utils/categoryTree'
 import { formatCurrency } from '../../../utils/formatCurrency'
 import { formatDateTime } from '../../../utils/formatDate'
 import { formatDimensions } from '../../../utils/imageFile'
@@ -131,14 +131,20 @@ function ProductDetail({ productId }: { productId: number }) {
           <section className="card">
             <div className="card-header">
               <h2 className="card-title">Product details</h2>
-              <Button variant="secondary" onClick={() => setChangingCategory(true)}>
-                Change category
-              </Button>
+              {product.category && (
+                <Button variant="secondary" onClick={() => setChangingCategory(true)}>
+                  Change category
+                </Button>
+              )}
             </div>
             <dl className="detail-list">
               <DetailRow label="Brand">{display(product.brand)}</DetailRow>
               <DetailRow label="Category">
-                <Link to={`/admin/categories/${product.category.id}`}>{categoryPathLabel(product.category)}</Link>
+                {product.category ? (
+                  <Link to={`/admin/categories/${product.category.id}`}>{categoryPathLabel(product.category)}</Link>
+                ) : (
+                  UNASSIGNED_LABEL
+                )}
               </DetailRow>
               <DetailRow label="Shop">
                 <Link to={`/admin/shops/${product.shop.id}`}>{product.shop.name}</Link>
@@ -206,7 +212,7 @@ function ProductDetail({ productId }: { productId: number }) {
         </div>
       </div>
 
-      {changingCategory && (
+      {changingCategory && product.category && (
         <MoveProductsDialog
           title="Change category"
           message={`${product.name} is in ${categoryPathLabel(product.category)}.`}

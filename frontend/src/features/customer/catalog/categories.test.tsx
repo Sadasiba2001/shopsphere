@@ -83,4 +83,19 @@ describe('category browsing', () => {
     const links = await breadcrumbs.findAllByRole('link')
     expect(links.map((link) => link.textContent)).toEqual(['Home', 'Products', 'Men', 'Clothing', 'Shirts'])
   })
+
+  it('shows products without a category', async () => {
+    const unassigned = { ...shirt, category: null }
+    mockApi({
+      ...base,
+      'GET /products/': { data: page([unassigned]) },
+      'GET /products/oxford-shirt/': { data: { product: unassigned } },
+    })
+    const { user } = renderApp('/products')
+    await user.click(await screen.findByRole('link', { name: 'Oxford Shirt' }))
+
+    expect(await screen.findByRole('heading', { level: 1, name: 'Oxford Shirt' })).toBeInTheDocument()
+    const breadcrumbs = within(screen.getByRole('navigation', { name: 'Breadcrumb' }))
+    expect(breadcrumbs.getAllByRole('link').map((link) => link.textContent)).toEqual(['Home', 'Products'])
+  })
 })

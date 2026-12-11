@@ -22,7 +22,7 @@ export function ProductCard({ product }: { product: CatalogProduct }) {
       </Link>
       <WishlistButton product={product} />
       <div className="product-card-body">
-        <p className="product-card-category">{product.category.name}</p>
+        {product.category && <p className="product-card-category">{product.category.name}</p>}
         <h3 className="product-card-title">
           <Link to={productPath}>{product.name}</Link>
         </h3>

@@ -59,7 +59,7 @@ function ProductDetail({ slug }: { slug: string }) {
         <span aria-hidden="true">/</span>
         <Link to="/products">Products</Link>
         <span aria-hidden="true">/</span>
-        {product.category.path.map((step) => (
+        {product.category?.path.map((step) => (
           <Fragment key={step.id}>
             <Link to={`/categories/${step.slug}`}>{step.name}</Link>
             <span aria-hidden="true">/</span>
@@ -72,9 +72,11 @@ function ProductDetail({ slug }: { slug: string }) {
         <ProductGallery images={product.images} productName={product.name} />
         <div className="product-info">
           <div className="stack stack-sm">
-            <Link to={`/categories/${product.category.slug}`} className="product-card-category">
-              {product.category.name}
-            </Link>
+            {product.category && (
+              <Link to={`/categories/${product.category.slug}`} className="product-card-category">
+                {product.category.name}
+              </Link>
+            )}
             <h1 className="page-title">{product.name}</h1>
             <p className="product-info-meta">
               {product.brand && (
