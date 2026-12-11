@@ -14,19 +14,19 @@ import { listMyProducts } from '../../../services/sellerProductService'
 import type { ManagedProduct, Shop } from '../../../types'
 import { UNASSIGNED_LABEL } from '../../../utils/categoryTree'
 import { parseBoolean, parseId, parseOption, parsePage, parseText } from '../../../utils/queryParams'
+import { ProductFilterMenu } from '../../common/ProductFilterMenu'
 import { ProductPrice } from '../../common/ProductPrice'
+import { ProductSortMenu } from '../../common/ProductSortMenu'
 import { ProductThumb } from '../../common/ProductThumb'
-import { ORDERING_OPTIONS, PRICE_PATTERN } from '../../common/productFilters'
+import { ORDERING_OPTIONS, PRICE_PATTERN, PRODUCT_FILTER_KEYS } from '../../common/productFilters'
 import { parseProductStatus, productStatusValue } from '../../common/productStatus'
 import { ProductStatusBadge } from '../../common/ProductStatusBadge'
 import { StockBadge } from '../../common/StatusBadges'
 import { SellingLockedNotice } from '../shop/SellingLockedNotice'
 import { ShopRequired } from '../shop/ShopRequired'
 import { useActiveCategories } from '../../common/useActiveCategories'
-import { SellerProductFilters, SellerProductSort } from './SellerProductFilters'
 
 const PAGE_SIZE = 20
-const FILTER_KEYS = ['search', 'category', 'brand', 'is_active', 'in_stock', 'min_price', 'max_price']
 
 const ORDERINGS = ORDERING_OPTIONS.map((option) => option.value)
 
@@ -86,7 +86,7 @@ const columns: TableColumn<ManagedProduct>[] = [
 ]
 
 function ProductList({ shop }: { shop: Shop }) {
-  const { searchParams, updateParams, clearParams } = useFilterParams()
+  const { searchParams, updateParams } = useFilterParams()
   const { categories } = useActiveCategories()
   const notice = (useLocation().state as { notice?: string } | null)?.notice
 
@@ -122,7 +122,7 @@ function ProductList({ shop }: { shop: Shop }) {
     [search, category, brand, isActive, archived, inStock, validMinPrice, validMaxPrice, priceRangeInvalid, ordering, page],
   )
   const { data, error, errorStatus, loading, reload } = useAsync(loadProducts)
-  const activeCount = FILTER_KEYS.filter((key) => searchParams.has(key)).length
+  const hasFilters = PRODUCT_FILTER_KEYS.some((key) => searchParams.has(key))
 
   return (
     <div className="stack">
@@ -130,9 +130,7 @@ function ProductList({ shop }: { shop: Shop }) {
         title="Products"
         actions={
           <>
-            <SellerProductFilters
-              resetKey={searchParams.toString()}
-              activeCount={activeCount}
+            <ProductFilterMenu
               values={{
                 search,
                 category,
@@ -143,10 +141,8 @@ function ProductList({ shop }: { shop: Shop }) {
                 maxPrice,
               }}
               categories={categories}
-              onApply={updateParams}
-              onClear={() => clearParams(FILTER_KEYS)}
             />
-            <SellerProductSort
+            <ProductSortMenu
               value={ordering ?? 'newest'}
               onChange={(value) => updateParams({ ordering: value === 'newest' ? null : value })}
             />
@@ -195,7 +191,7 @@ function ProductList({ shop }: { shop: Shop }) {
               rows={data.results}
               rowKey={(product) => product.id}
               emptyMessage={
-                activeCount > 0
+                hasFilters
                   ? 'No products match these filters.'
                   : shop.can_sell
                     ? 'You haven’t added any products yet. Use “Add product” to list your first one.'

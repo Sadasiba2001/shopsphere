@@ -1,7 +1,7 @@
 import { useCallback } from 'react'
 import { Link } from 'react-router-dom'
 
-import { FilterForm } from '../../../components/common/FilterForm'
+import { FilterMenu } from '../../../components/common/FilterMenu'
 import { LoadError } from '../../../components/common/LoadError'
 import { PageHeader } from '../../../components/common/PageHeader'
 import { PageLoader } from '../../../components/common/PageLoader'
@@ -56,7 +56,7 @@ const columns: TableColumn<AdminPayment>[] = [
 ]
 
 export function PaymentListPage() {
-  const { searchParams, updateParams, clearParams } = useFilterParams()
+  const { searchParams, updateParams } = useFilterParams()
   const page = parsePage(searchParams.get('page'))
   const status = parseOption(searchParams.get('status'), PAYMENT_STATUSES)
   const search = parseText(searchParams.get('search'))
@@ -73,40 +73,37 @@ export function PaymentListPage() {
 
   return (
     <div>
-      <PageHeader title="Payments" />
-
-      <FilterForm
-        resetKey={searchParams.toString()}
-        label="Filter payments"
-        hasFilters={hasFilters}
-        onApply={(values) => updateParams(Object.fromEntries(FILTER_KEYS.map((key) => [key, values[key]])))}
-        onClear={() => clearParams(FILTER_KEYS)}
-      >
-        <Input
-          label="Payment reference"
-          name="search"
-          defaultValue={search ?? ''}
-          maxLength={64}
-          placeholder="PAY-… or pay_…"
-        />
-        <Input
-          label="Order number"
-          name="order_number"
-          defaultValue={orderNumber ?? ''}
-          maxLength={32}
-          placeholder="ORD-…"
-        />
-        <Select label="Status" name="status" defaultValue={status ?? ''}>
-          <option value="">All statuses</option>
-          {PAYMENT_STATUSES.map((option) => (
-            <option key={option} value={option}>
-              {PAYMENT_STATUS_LABELS[option]}
-            </option>
-          ))}
-        </Select>
-        <Input label="From" name="date_from" type="date" defaultValue={dateFrom ?? ''} />
-        <Input label="To" name="date_to" type="date" defaultValue={dateTo ?? ''} />
-      </FilterForm>
+      <PageHeader
+        title="Payments"
+        actions={
+          <FilterMenu label="Filter payments" filterKeys={FILTER_KEYS}>
+            <Input
+              label="Payment reference"
+              name="search"
+              defaultValue={search ?? ''}
+              maxLength={64}
+              placeholder="PAY-… or pay_…"
+            />
+            <Input
+              label="Order number"
+              name="order_number"
+              defaultValue={orderNumber ?? ''}
+              maxLength={32}
+              placeholder="ORD-…"
+            />
+            <Select label="Status" name="status" defaultValue={status ?? ''}>
+              <option value="">All statuses</option>
+              {PAYMENT_STATUSES.map((option) => (
+                <option key={option} value={option}>
+                  {PAYMENT_STATUS_LABELS[option]}
+                </option>
+              ))}
+            </Select>
+            <Input label="From" name="date_from" type="date" defaultValue={dateFrom ?? ''} />
+            <Input label="To" name="date_to" type="date" defaultValue={dateTo ?? ''} />
+          </FilterMenu>
+        }
+      />
 
       {loading && <PageLoader label="Loading payments" />}
 

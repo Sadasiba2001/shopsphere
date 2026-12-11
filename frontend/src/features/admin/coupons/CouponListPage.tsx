@@ -1,7 +1,7 @@
 import { useCallback } from 'react'
 import { Link } from 'react-router-dom'
 
-import { FilterForm } from '../../../components/common/FilterForm'
+import { FilterMenu } from '../../../components/common/FilterMenu'
 import { Icon } from '../../../components/common/Icon'
 import { LoadError } from '../../../components/common/LoadError'
 import { PageHeader } from '../../../components/common/PageHeader'
@@ -50,7 +50,7 @@ const columns: TableColumn<Coupon>[] = [
 ]
 
 export function CouponListPage() {
-  const { searchParams, updateParams, clearParams } = useFilterParams()
+  const { searchParams, updateParams } = useFilterParams()
   const page = parsePage(searchParams.get('page'))
   const search = parseText(searchParams.get('search'))
   const isActive = parseBoolean(searchParams.get('is_active'))
@@ -66,26 +66,22 @@ export function CouponListPage() {
       <PageHeader
         title="Coupons"
         actions={
-          <Link to="/admin/coupons/new" className="btn btn-primary">
-            <Icon name="plus" size={18} />
-            New coupon
-          </Link>
+          <>
+            <FilterMenu label="Filter coupons" filterKeys={FILTER_KEYS}>
+              <Input label="Search" name="search" defaultValue={search ?? ''} maxLength={100} placeholder="Code or description" />
+              <Select label="Switched on" name="is_active" defaultValue={isActive === undefined ? '' : String(isActive)}>
+                <option value="">All coupons</option>
+                <option value="true">Active</option>
+                <option value="false">Inactive</option>
+              </Select>
+            </FilterMenu>
+            <Link to="/admin/coupons/new" className="btn btn-primary">
+              <Icon name="plus" size={18} />
+              New coupon
+            </Link>
+          </>
         }
       />
-      <FilterForm
-        resetKey={searchParams.toString()}
-        label="Filter coupons"
-        hasFilters={hasFilters}
-        onApply={(values) => updateParams(Object.fromEntries(FILTER_KEYS.map((key) => [key, values[key]])))}
-        onClear={() => clearParams(FILTER_KEYS)}
-      >
-        <Input label="Search" name="search" defaultValue={search ?? ''} maxLength={100} placeholder="Code or description" />
-        <Select label="Switched on" name="is_active" defaultValue={isActive === undefined ? '' : String(isActive)}>
-          <option value="">All coupons</option>
-          <option value="true">Active</option>
-          <option value="false">Inactive</option>
-        </Select>
-      </FilterForm>
       {loading && <PageLoader label="Loading coupons" />}
       {error && (
         <LoadError

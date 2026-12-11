@@ -1,7 +1,7 @@
 import { useCallback } from 'react'
 import { Link } from 'react-router-dom'
 
-import { FilterForm } from '../../../components/common/FilterForm'
+import { FilterMenu } from '../../../components/common/FilterMenu'
 import { PageHeader } from '../../../components/common/PageHeader'
 import { PageLoader } from '../../../components/common/PageLoader'
 import { Alert } from '../../../components/ui/Alert'
@@ -17,14 +17,14 @@ import { ProductFilterChip } from '../shared/ProductFilterChip'
 import { ShopFilterChip } from '../shared/ShopFilterChip'
 import { MovementFilterFields } from '../../common/MovementFilterFields'
 import { movementColumns } from './movementColumns'
-import { DATE_PATTERN, MOVEMENT_TYPES, movementDateRange } from '../../common/movementTypes'
+import { DATE_PATTERN, MOVEMENT_TYPES, movementDateErrors, movementDateRange } from '../../common/movementTypes'
 
 const PAGE_SIZE = 20
 const FILTER_KEYS = ['movement_type', 'date_from', 'date_to', 'reference']
 const columns = movementColumns({ showProduct: true })
 
 export function MovementListPage() {
-  const { searchParams, updateParams, clearParams } = useFilterParams()
+  const { searchParams, updateParams } = useFilterParams()
   const page = parsePage(searchParams.get('page'))
   const movementType = parseOption(searchParams.get('movement_type'), MOVEMENT_TYPES)
   const reference = parseText(searchParams.get('reference'))
@@ -32,7 +32,7 @@ export function MovementListPage() {
   const product = parseId(searchParams.get('product'))
   const rawFrom = searchParams.get('date_from')
   const rawTo = searchParams.get('date_to')
-  const { dateFrom, dateTo, dateError } = movementDateRange(
+  const { dateFrom, dateTo } = movementDateRange(
     rawFrom && DATE_PATTERN.test(rawFrom) ? rawFrom : undefined,
     rawTo && DATE_PATTERN.test(rawTo) ? rawTo : undefined,
   )
@@ -55,30 +55,28 @@ export function MovementListPage() {
           </>
         }
         title="Stock movements"
-      />
-
-      <FilterForm
-        resetKey={searchParams.toString()}
-        label="Filter stock movements"
-        hasFilters={hasFilters}
-        onApply={(values) =>
-          updateParams({
-            movement_type: values.movement_type,
-            date_from: values.date_from,
-            date_to: values.date_to,
-            reference: values.reference,
-          })
+        actions={
+          <FilterMenu label="Filter stock movements" filterKeys={FILTER_KEYS} validate={movementDateErrors}>
+            {(errors) => (
+              <>
+                <Input
+                  label="Reference"
+                  name="reference"
+                  defaultValue={reference ?? ''}
+                  maxLength={64}
+                  placeholder="Exact reference"
+                />
+                <MovementFilterFields
+                  movementType={movementType}
+                  dateFrom={rawFrom ?? undefined}
+                  dateTo={rawTo ?? undefined}
+                  dateError={errors.date_to}
+                />
+              </>
+            )}
+          </FilterMenu>
         }
-        onClear={() => clearParams(FILTER_KEYS)}
-      >
-        <MovementFilterFields
-          movementType={movementType}
-          dateFrom={rawFrom ?? undefined}
-          dateTo={rawTo ?? undefined}
-          dateError={dateError}
-        />
-        <Input label="Reference" name="reference" defaultValue={reference ?? ''} maxLength={64} placeholder="Exact reference" />
-      </FilterForm>
+      />
 
       {(shop || product) && (
         <div className="filter-chips">

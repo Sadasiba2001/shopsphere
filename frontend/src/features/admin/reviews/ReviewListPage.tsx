@@ -1,7 +1,7 @@
 import { useCallback } from 'react'
 import { Link } from 'react-router-dom'
 
-import { FilterForm } from '../../../components/common/FilterForm'
+import { FilterMenu } from '../../../components/common/FilterMenu'
 import { LoadError } from '../../../components/common/LoadError'
 import { PageHeader } from '../../../components/common/PageHeader'
 import { PageLoader } from '../../../components/common/PageLoader'
@@ -62,7 +62,7 @@ const columns: TableColumn<AdminReview>[] = [
 ]
 
 export function ReviewListPage() {
-  const { searchParams, updateParams, clearParams } = useFilterParams()
+  const { searchParams, updateParams } = useFilterParams()
   const page = parsePage(searchParams.get('page'))
   const search = parseText(searchParams.get('search'))
   const rating = parseRating(searchParams.get('rating'))
@@ -76,28 +76,26 @@ export function ReviewListPage() {
 
   return (
     <div>
-      <PageHeader title="Reviews" />
-      <FilterForm
-        resetKey={searchParams.toString()}
-        label="Filter reviews"
-        hasFilters={hasFilters}
-        onApply={(values) => updateParams(Object.fromEntries(FILTER_KEYS.map((key) => [key, values[key]])))}
-        onClear={() => clearParams(FILTER_KEYS)}
-      >
-        <Input
-          label="Search"
-          name="search"
-          defaultValue={search ?? ''}
-          maxLength={100}
-          placeholder="Review text or product"
-        />
-        <RatingFilter rating={rating} />
-        <Select label="Status" name="is_active" defaultValue={isActive === undefined ? '' : String(isActive)}>
-          <option value="">All statuses</option>
-          <option value="true">Active</option>
-          <option value="false">Deactivated</option>
-        </Select>
-      </FilterForm>
+      <PageHeader
+        title="Reviews"
+        actions={
+          <FilterMenu label="Filter reviews" filterKeys={FILTER_KEYS}>
+            <Input
+              label="Search"
+              name="search"
+              defaultValue={search ?? ''}
+              maxLength={100}
+              placeholder="Review text or product"
+            />
+            <RatingFilter rating={rating} />
+            <Select label="Status" name="is_active" defaultValue={isActive === undefined ? '' : String(isActive)}>
+              <option value="">All statuses</option>
+              <option value="true">Active</option>
+              <option value="false">Deactivated</option>
+            </Select>
+          </FilterMenu>
+        }
+      />
       {loading && <PageLoader label="Loading reviews" />}
       {error && (
         <LoadError

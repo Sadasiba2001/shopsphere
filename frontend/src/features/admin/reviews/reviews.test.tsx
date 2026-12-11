@@ -19,6 +19,7 @@ describe('review moderation', () => {
     const { user } = renderApp('/admin/reviews')
     expect(await screen.findByText('Lovely saree')).toBeInTheDocument()
 
+    await user.click(screen.getByRole('button', { name: 'Filter reviews' }))
     await user.selectOptions(screen.getByLabelText('Rating'), '1')
     await user.selectOptions(screen.getByLabelText('Status'), 'false')
     await user.click(screen.getByRole('button', { name: 'Apply filters' }))

@@ -1,3 +1,4 @@
+import type { FilterErrors, FilterValues } from '../../components/common/FilterMenu'
 import type { BadgeTone, MovementType } from '../../types'
 
 export const MOVEMENT_TYPES: MovementType[] = [
@@ -31,6 +32,11 @@ export function movementDateRange(dateFrom: string | undefined, dateTo: string |
   return {
     dateFrom,
     dateTo: invalid ? undefined : dateTo,
-    dateError: invalid ? 'The end date must be on or after the start date.' : undefined,
+  }
+}
+
+export function movementDateErrors({ date_from: dateFrom, date_to: dateTo }: FilterValues): FilterErrors {
+  return {
+    date_to: dateFrom && dateTo && dateFrom > dateTo ? 'The end date must be on or after the start date.' : undefined,
   }
 }

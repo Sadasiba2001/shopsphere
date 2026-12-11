@@ -12,23 +12,24 @@ import { useAsync } from '../../../hooks/useAsync'
 import { useFilterParams } from '../../../hooks/useFilterParams'
 import { listProducts } from '../../../services/adminProductService'
 import type { AdminProduct } from '../../../types'
-import { UNASSIGNED_LABEL } from '../../../utils/categoryTree'
+import { adminCategoryLabel, UNASSIGNED_LABEL } from '../../../utils/categoryTree'
 import { parseBoolean, parseId, parseOption, parsePage, parseText } from '../../../utils/queryParams'
 import { ShopFilterChip } from '../shared/ShopFilterChip'
-import { ORDERING_OPTIONS, PRICE_PATTERN } from '../../common/productFilters'
+import { ORDERING_OPTIONS, PRICE_PATTERN, PRODUCT_FILTER_KEYS } from '../../common/productFilters'
 import { parseProductStatus, productStatusValue } from '../../common/productStatus'
 import { ProductStatusBadge } from '../../common/ProductStatusBadge'
 import { StockBadge } from '../../common/StatusBadges'
 import { useCategoryOptions } from '../shared/useCategoryOptions'
+import { ProductFilterMenu } from '../../common/ProductFilterMenu'
 import { ProductPrice } from '../../common/ProductPrice'
+import { ProductSortMenu } from '../../common/ProductSortMenu'
 import { ProductThumb } from '../../common/ProductThumb'
 import { AdminProductCard } from './AdminProductCard'
-import { ProductFilterBar } from './ProductFilterBar'
 import { loadProductStats, type StatFilter, type ViewMode } from './productListOptions'
 import { ProductStats } from './ProductStats'
+import { ProductViewToggle } from './ProductViewToggle'
 
 const PAGE_SIZE = 20
-const FILTER_KEYS = ['search', 'category', 'brand', 'is_active', 'in_stock', 'min_price', 'max_price', 'ordering', 'shop']
 const ORDERINGS = ORDERING_OPTIONS.map((option) => option.value)
 const VIEW_STORAGE_KEY = 'shopsphere.admin.products.view'
 
@@ -205,8 +206,8 @@ export function ProductListPage() {
   )
   const { data, error, errorStatus, loading, reload } = useAsync(loadProducts)
 
-  const hasFilters = FILTER_KEYS.some((key) => key !== 'shop' && searchParams.has(key))
-  const clearFilters = () => clearParams(FILTER_KEYS.filter((key) => key !== 'shop'))
+  const hasFilters = PRODUCT_FILTER_KEYS.some((key) => searchParams.has(key))
+  const clearFilters = () => clearParams(PRODUCT_FILTER_KEYS)
 
   const changeView = (next: ViewMode) => {
     setView(next)
@@ -227,33 +228,34 @@ export function ProductListPage() {
       <PageHeader
         title="Product management"
         badge={totalLabel && <span className="page-title-count">{totalLabel}</span>}
+        actions={
+          <>
+            <ProductFilterMenu
+              values={{
+                search,
+                category,
+                brand,
+                status: productStatusValue({ isActive, archived }),
+                inStock,
+                minPrice,
+                maxPrice,
+              }}
+              categories={categories}
+              categoryLabel={adminCategoryLabel}
+            />
+            <ProductSortMenu
+              value={ordering ?? 'newest'}
+              onChange={(value) => updateParams({ ordering: value === 'newest' ? null : value })}
+            />
+            <ProductViewToggle view={view} onChange={changeView} />
+          </>
+        }
       />
 
       <ProductStats
         stats={stats}
         selected={archived ? null : selectedStat(isActive, inStock)}
         onSelect={(filter) => updateParams(STAT_FILTERS[filter])}
-      />
-
-      <ProductFilterBar
-        values={{
-          search,
-          category,
-          brand,
-          status: productStatusValue({ isActive, archived }),
-          inStock,
-          minPrice,
-          maxPrice,
-          validMinPrice,
-          validMaxPrice: priceRangeInvalid ? undefined : validMaxPrice,
-          ordering,
-        }}
-        categories={categories}
-        hasFilters={hasFilters}
-        view={view}
-        onViewChange={changeView}
-        onChange={updateParams}
-        onClear={clearFilters}
       />
 
       {shop && (

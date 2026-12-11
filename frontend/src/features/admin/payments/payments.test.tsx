@@ -16,6 +16,7 @@ describe('admin payments', () => {
     const { user } = renderApp('/admin/payments')
 
     expect(await screen.findByText('buyer@example.com')).toBeInTheDocument()
+    await user.click(screen.getByRole('button', { name: 'Filter payments' }))
     await user.selectOptions(screen.getByLabelText('Status'), 'FAILED')
     await user.click(screen.getByRole('button', { name: 'Apply filters' }))
 

@@ -1,7 +1,7 @@
 import { useCallback } from 'react'
 import { Link } from 'react-router-dom'
 
-import { FilterForm } from '../../components/common/FilterForm'
+import { FilterMenu } from '../../components/common/FilterMenu'
 import { LoadError } from '../../components/common/LoadError'
 import { PageHeader } from '../../components/common/PageHeader'
 import { PageLoader } from '../../components/common/PageLoader'
@@ -49,7 +49,7 @@ function columnsFor(listPath: string): TableColumn<ReturnRequest>[] {
 
 export function ReturnListPage({ scope }: { scope: ReturnScope }) {
   const config = RETURN_SCOPES[scope]
-  const { searchParams, updateParams, clearParams } = useFilterParams()
+  const { searchParams, updateParams } = useFilterParams()
   const page = parsePage(searchParams.get('page'))
   const status = parseOption(searchParams.get('status'), RETURN_STATUSES)
   const search = scope === 'admin' ? parseText(searchParams.get('search')) : undefined
@@ -63,32 +63,30 @@ export function ReturnListPage({ scope }: { scope: ReturnScope }) {
 
   return (
     <div className="stack">
-      <PageHeader title={config.title} />
-      <FilterForm
-        resetKey={searchParams.toString()}
-        label="Filter returns"
-        hasFilters={hasFilters}
-        onApply={(values) => updateParams(Object.fromEntries(FILTER_KEYS.map((key) => [key, values[key] ?? null])))}
-        onClear={() => clearParams(FILTER_KEYS)}
-      >
-        {scope === 'admin' && (
-          <Input
-            label="Search"
-            name="search"
-            defaultValue={search ?? ''}
-            maxLength={40}
-            placeholder="Return or order number"
-          />
-        )}
-        <Select label="Status" name="status" defaultValue={status ?? ''}>
-          <option value="">All statuses</option>
-          {RETURN_STATUSES.map((option) => (
-            <option key={option} value={option}>
-              {RETURN_STATUS_LABELS[option]}
-            </option>
-          ))}
-        </Select>
-      </FilterForm>
+      <PageHeader
+        title={config.title}
+        actions={
+          <FilterMenu label="Filter returns" filterKeys={FILTER_KEYS}>
+            {scope === 'admin' && (
+              <Input
+                label="Search"
+                name="search"
+                defaultValue={search ?? ''}
+                maxLength={40}
+                placeholder="Return or order number"
+              />
+            )}
+            <Select label="Status" name="status" defaultValue={status ?? ''}>
+              <option value="">All statuses</option>
+              {RETURN_STATUSES.map((option) => (
+                <option key={option} value={option}>
+                  {RETURN_STATUS_LABELS[option]}
+                </option>
+              ))}
+            </Select>
+          </FilterMenu>
+        }
+      />
       {loading && <PageLoader label="Loading returns" />}
       {shopMissing && (
         <Alert
