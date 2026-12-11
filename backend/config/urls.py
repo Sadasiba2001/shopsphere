@@ -26,6 +26,7 @@ urlpatterns = [
     path('api/reviews/', include('src.reviews_app.urls')),
     path('api/payments/', include('src.payments_app.urls')),
     path('api/notifications/', include('src.notifications_app.urls')),
+    path('api/ai/', include('src.ai_app.urls')),
 ]
 
 if settings.DEBUG:

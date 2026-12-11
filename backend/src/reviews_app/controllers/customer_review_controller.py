@@ -3,6 +3,7 @@ from rest_framework.views import APIView
 
 from src.common.controller_responses import item_response, paginated_response, validated_body
 from src.common.responses import success_response
+from src.common.throttling import client_throttle
 from src.reviews_app.serializers.review_serializer import (
     CustomerReviewSerializer,
     ReviewCreateSerializer,
@@ -14,6 +15,7 @@ from src.users_app.permissions import IsCustomer
 
 class CustomerReviewCollectionController(APIView):
     permission_classes = [IsCustomer]
+    throttle_classes = [client_throttle("review_write", methods=("POST",))]
 
     def get(self, request):
         reviews = CustomerReviewService().list_my_reviews(request.user)
@@ -34,6 +36,7 @@ class CustomerReviewCollectionController(APIView):
 
 class CustomerReviewDetailController(APIView):
     permission_classes = [IsCustomer]
+    throttle_classes = [client_throttle("review_write", methods=("PATCH",))]
 
     def patch(self, request, review_id):
         changes = validated_body(ReviewUpdateSerializer, request)

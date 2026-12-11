@@ -2,6 +2,7 @@ from rest_framework import status
 from rest_framework.views import APIView
 
 from src.common.controller_responses import item_response, paginated_response, validated_body, validated_query
+from src.common.throttling import client_throttle
 from src.orders_app.serializers.order_serializer import (
     CancelOrderSerializer,
     OrderListQuerySerializer,
@@ -16,6 +17,7 @@ from src.users_app.permissions import IsCustomer
 
 class CustomerOrderCollectionController(APIView):
     permission_classes = [IsCustomer]
+    throttle_classes = [client_throttle("order_create", methods=("POST",))]
 
     def get(self, request):
         query = validated_query(OrderListQuerySerializer, request)

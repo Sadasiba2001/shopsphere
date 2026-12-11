@@ -42,10 +42,13 @@ def api_exception_handler(exc, context):
 
 def _domain_error_response(error):
     status_code = _status_code_for(error)
-    headers = None
+    headers = {}
     if status_code == status.HTTP_401_UNAUTHORIZED:
-        headers = {"WWW-Authenticate": BEARER_AUTHENTICATE_HEADER}
-    return Response(error_body(error.message, error.errors), status=status_code, headers=headers)
+        headers["WWW-Authenticate"] = BEARER_AUTHENTICATE_HEADER
+    retry_after = getattr(error, "retry_after", None)
+    if retry_after:
+        headers["Retry-After"] = str(retry_after)
+    return Response(error_body(error.message, error.errors), status=status_code, headers=headers or None)
 
 
 def _status_code_for(error):

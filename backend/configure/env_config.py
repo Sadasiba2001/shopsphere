@@ -61,6 +61,35 @@ def require_email_queue_settings(enabled, upstash_url, upstash_token):
         raise ImproperlyConfigured("UPSTASH_REDIS_REST_URL must be the https:// REST URL from the Upstash console.")
 
 
+def require_ai_settings(api_url, temperature, timeout, max_tokens):
+    if not api_url.startswith("https://"):
+        raise ImproperlyConfigured("NVIDIA_API_URL must be an https:// URL.")
+    if not 0 <= temperature <= 2:
+        raise ImproperlyConfigured("AI_TEMPERATURE must be between 0 and 2.")
+    if timeout <= 0 or max_tokens <= 0:
+        raise ImproperlyConfigured("AI_REQUEST_TIMEOUT and AI_MAX_TOKENS must be greater than 0.")
+
+
+class CacheBackend(StrEnum):
+    LOCAL_MEMORY = "locmem"
+    DATABASE = "database"
+
+
+CACHE_TABLE = "django_cache"
+
+
+def get_caches():
+    value = env.get_str("CACHE_BACKEND", CacheBackend.LOCAL_MEMORY).lower()
+    try:
+        backend = CacheBackend(value)
+    except ValueError as error:
+        allowed = ", ".join(CacheBackend)
+        raise ImproperlyConfigured(f"The CACHE_BACKEND environment variable must be one of: {allowed}.") from error
+    if backend == CacheBackend.DATABASE:
+        return {"default": {"BACKEND": "django.core.cache.backends.db.DatabaseCache", "LOCATION": CACHE_TABLE}}
+    return {"default": {"BACKEND": "django.core.cache.backends.locmem.LocMemCache"}}
+
+
 class ImageStorageProvider(StrEnum):
     LOCAL = "local"
     CLOUDINARY = "cloudinary"
