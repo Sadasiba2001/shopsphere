@@ -1,3 +1,5 @@
+from collections import defaultdict
+
 from django.db.models import Exists, F, Func, IntegerField, OuterRef, Q, Subquery
 from django.db.models.functions import Lower
 
@@ -131,9 +133,25 @@ class CategoryRepository:
     def descendants(category_id):
         return list(Category.objects.filter(Q(parent=category_id) | Q(parent__parent=category_id)))
 
+    @classmethod
+    def list_by_ids(cls, category_ids):
+        return list(cls._base_queryset().filter(pk__in=category_ids))
+
     @staticmethod
-    def coupon_codes(category):
-        return list(category.coupons.order_by("code").values_list("code", flat=True))
+    def child_names_outside(category_ids):
+        children = Category.objects.filter(parent__in=category_ids).exclude(pk__in=category_ids)
+        names = defaultdict(list)
+        for parent_id, name in children.order_by("name", "id").values_list("parent_id", "name"):
+            names[parent_id].append(name)
+        return names
+
+    @staticmethod
+    def coupon_codes(category_ids):
+        coupons = Category.objects.filter(pk__in=category_ids, coupons__isnull=False)
+        codes = defaultdict(list)
+        for category_id, code in coupons.order_by("coupons__code").values_list("pk", "coupons__code"):
+            codes[category_id].append(code)
+        return codes
 
     @staticmethod
     def update_fields(category, changes):
@@ -143,8 +161,12 @@ class CategoryRepository:
         return category
 
     @staticmethod
-    def delete(category):
-        category.delete()
+    def delete_all(categories):
+        ids_by_level = defaultdict(list)
+        for category in categories:
+            ids_by_level[category.level].append(category.id)
+        for level in sorted(ids_by_level, reverse=True):
+            Category.objects.filter(pk__in=ids_by_level[level]).delete()
 
     @staticmethod
     def _base_queryset():

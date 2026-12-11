@@ -213,10 +213,9 @@ class AdminCategoryHierarchyTests(CategoryHierarchyTestCase):
         self.assertEqual(self.client.delete(admin_category_url(self.shirts.id)).status_code, 404)
 
     def test_categories_in_use_are_not_deleted_and_the_reason_is_given(self):
-        create_product(self.shop, self.shirts, sku="S-1", is_active=False)
         coupon = Coupon.objects.create(code="PANTS10", discount_type=DiscountType.PERCENTAGE, discount_value=10)
         coupon.categories.add(self.trousers)
-        cases = ((self.clothing, "2 subcategories"), (self.shirts, "1 product"), (self.trousers, "PANTS10"))
+        cases = ((self.clothing, "2 subcategories"), (self.trousers, "PANTS10"))
         for category, reason in cases:
             with self.subTest(category=category.name):
                 detail = self.client.get(admin_category_url(category.id))
@@ -268,7 +267,7 @@ class CategoryProductMoveTests(CategoryHierarchyTestCase):
     def move(self, source, **fields):
         return self.client.post(admin_category_products_move_url(source.id), fields, format="json")
 
-    def test_moves_every_product_and_unblocks_deletion(self):
+    def test_moves_every_product_before_deletion(self):
         silk = create_category(name="Silk", parent=self.category)
 
         response = self.move(self.shirts, category=silk.id)

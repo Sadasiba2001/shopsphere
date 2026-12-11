@@ -75,7 +75,7 @@ class ProductService:
     def update_my_product(self, owner, product_id, changes):
         product = self.get_my_manageable_product(owner, product_id)
         fields = dict(changes)
-        if fields.get("category") == product.category_id:
+        if "category" in fields and fields["category"] == product.category_id:
             del fields["category"]
         ensure_valid_pricing(
             fields.get("price", product.price),

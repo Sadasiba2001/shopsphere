@@ -1,7 +1,10 @@
+from dataclasses import dataclass
+
 from django.db import IntegrityError, transaction
 
 from src.common.slugs import generate_unique_slug
 from src.products_app.exceptions import (
+    CategoriesNotDeletable,
     CategoryNameInUse,
     CategoryNamesInUse,
     CategoryNotDeletable,
@@ -10,6 +13,7 @@ from src.products_app.exceptions import (
     InvalidCategory,
     InvalidMoveTarget,
     InvalidProductSelection,
+    UnknownCategories,
 )
 from src.products_app.repositories.category_repository import CategoryRepository
 from src.products_app.repositories.product_repository import ProductRepository
@@ -18,6 +22,12 @@ from src.products_app.services.category_hierarchy_service import CategoryHierarc
 SLUG_BASE_MAX_LENGTH = 100
 DEFAULT_SLUG_BASE = "category"
 RESERVED_SLUGS = frozenset({"admin"})
+
+
+@dataclass(frozen=True)
+class CategoryDeletion:
+    deleted_category_ids: list
+    unassigned_product_count: int
 
 
 def in_tree_order(categories):
@@ -71,7 +81,7 @@ class CategoryService:
         return category
 
     def deletion_blockers(self, category):
-        return self._hierarchy_service.deletion_blockers(category)
+        return self._hierarchy_service.deletion_blockers([category.id])[category.id]
 
     def create_category(self, data):
         fields = dict(data)
@@ -122,13 +132,27 @@ class CategoryService:
     def delete_category(self, category_id):
         with transaction.atomic():
             self._category_repository.lock_hierarchy()
-            category = self._category_repository.lock(category_id)
+            category = self._category_repository.get_by_id(category_id)
             if category is None:
                 raise CategoryNotFound()
             reasons = self.deletion_blockers(category)
             if reasons:
                 raise CategoryNotDeletable(category.name, reasons)
-            self._category_repository.delete(category)
+            return self._delete([category])
+
+    def delete_categories(self, category_ids):
+        with transaction.atomic():
+            self._category_repository.lock_hierarchy()
+            categories = in_tree_order(self._category_repository.list_by_ids(category_ids))
+            unknown_ids = sorted(set(category_ids) - {category.id for category in categories})
+            if unknown_ids:
+                raise UnknownCategories(unknown_ids)
+            blockers = self._hierarchy_service.deletion_blockers(category_ids)
+            if blockers:
+                raise CategoriesNotDeletable(
+                    [(category, blockers[category.id]) for category in categories if category.id in blockers]
+                )
+            return self._delete(categories)
 
     def move_products(self, category_id, target_id, product_ids=None):
         source = self.get_category(category_id)
@@ -140,6 +164,12 @@ class CategoryService:
             if product_ids is not None and moved != len(set(product_ids)):
                 raise InvalidProductSelection()
         return moved
+
+    def _delete(self, categories):
+        category_ids = [category.id for category in categories]
+        product_count = self._product_repository.count_in_categories(category_ids)
+        self._category_repository.delete_all(categories)
+        return CategoryDeletion(category_ids, product_count)
 
     def _ensure_name_available(self, name, parent_id, exclude_category_id=None):
         if self._category_repository.name_in_use(name, parent_id, exclude_category_id):

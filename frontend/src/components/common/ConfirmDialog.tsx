@@ -21,7 +21,7 @@ interface ConfirmDialogProps {
   dismissLabel?: string
   reasonField?: ReasonField
   submitting?: boolean
-  error?: string | null
+  error?: ReactNode
   reasonError?: string
   onConfirm: (reason: string) => void
   onCancel: () => void

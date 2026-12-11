@@ -1,4 +1,4 @@
-import type { AdminCategory, AdminCategoryDetail, CategoryInput, Paginated } from '../types'
+import type { AdminCategory, AdminCategoryDetail, CategoryDeletion, CategoryInput, Paginated } from '../types'
 import { apiRequest } from './api'
 
 export interface CategoryListParams {
@@ -44,7 +44,15 @@ export async function updateCategory(categoryId: number, changes: CategoryInput)
 }
 
 export async function deleteCategory(categoryId: number): Promise<string> {
-  const response = await apiRequest(`/categories/admin/${categoryId}/`, { method: 'DELETE' })
+  const response = await apiRequest<CategoryDeletion>(`/categories/admin/${categoryId}/`, { method: 'DELETE' })
+  return response.message
+}
+
+export async function deleteCategories(categoryIds: number[]): Promise<string> {
+  const response = await apiRequest<CategoryDeletion>('/categories/admin/bulk-delete/', {
+    method: 'POST',
+    body: { categories: categoryIds },
+  })
   return response.message
 }
 

@@ -69,6 +69,26 @@ class CategoryNotDeletable(ConflictError):
         super().__init__(message, {self.field: reasons})
 
 
+class UnknownCategories(InvalidInputError):
+    field = "categories"
+
+    def __init__(self, category_ids):
+        listed = ", ".join(str(category_id) for category_id in category_ids)
+        super().__init__(f"No categories were deleted. These category IDs don't exist: {listed}.")
+
+
+class CategoriesNotDeletable(ConflictError):
+    field = "categories"
+
+    def __init__(self, reasons_by_category):
+        details = [f"{category.path_label}: {' '.join(reasons)}" for category, reasons in reasons_by_category]
+        count = f"{len(details)} of them" if len(details) > 1 else "one of them"
+        super().__init__(
+            f"No categories were deleted because {count} can't be deleted.",
+            {self.field: details, "blocking_category_ids": [category.id for category, _ in reasons_by_category]},
+        )
+
+
 class InvalidDiscountPrice(InvalidInputError):
     default_message = "Discount price must be lower than the price."
     field = "discount_price"

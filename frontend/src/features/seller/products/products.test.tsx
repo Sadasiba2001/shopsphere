@@ -198,6 +198,32 @@ describe('product category', () => {
     expect(await screen.findByText('No categories are available yet.')).toBeInTheDocument()
   })
 
+  it('saves a product without a category and lets the seller choose a new one', async () => {
+    const unassigned = { ...product, category: null }
+    const api = mockApi({
+      ...base,
+      'GET /categories/': { data: { categories: [trousers] } },
+      [`GET ${PRODUCT_PATH}`]: { data: { product: unassigned } },
+      [`PATCH ${PRODUCT_PATH}`]: { message: 'Product updated.', data: { product: unassigned } },
+    })
+    const { user } = renderApp(`/seller/products/${product.id}`)
+    expect(await screen.findByText('Unassigned')).toBeInTheDocument()
+    await user.click(screen.getByRole('button', { name: 'Edit details' }))
+    expect(await screen.findByText(/category was deleted/)).toBeInTheDocument()
+    await user.clear(screen.getByLabelText('Brand'))
+    await user.type(screen.getByLabelText('Brand'), 'New')
+    await user.click(screen.getByRole('button', { name: 'Save changes' }))
+    await waitFor(() => expect(api.sent('PATCH', PRODUCT_PATH)).toHaveLength(1))
+    expect(api.sent('PATCH', PRODUCT_PATH)[0].body).toEqual({ brand: 'New' })
+
+    await user.click(await screen.findByRole('button', { name: 'Edit details' }))
+    await screen.findByRole('option', { name: 'Men › Trousers' })
+    await user.selectOptions(screen.getByLabelText('Category'), 'Men › Trousers')
+    await user.click(screen.getByRole('button', { name: 'Save changes' }))
+    await waitFor(() => expect(api.sent('PATCH', PRODUCT_PATH)).toHaveLength(2))
+    expect(api.sent('PATCH', PRODUCT_PATH)[1].body).toEqual({ category: trousers.id })
+  })
+
   it('keeps a hidden current category while other details are saved', async () => {
     const hidden = { ...product, category: shirts }
     const api = mockApi({

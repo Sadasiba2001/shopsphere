@@ -1,13 +1,20 @@
+from collections import defaultdict
+
 from src.products_app.exceptions import CategoryHasProducts, InvalidParentCategory
 from src.products_app.models import MAX_CATEGORY_LEVEL
 from src.products_app.repositories.category_repository import CategoryRepository
 from src.products_app.repositories.product_repository import ProductRepository
 
 LISTED_PRODUCTS = 10
+LISTED_SUBCATEGORIES = 10
 
 
-def _counted(count, singular, plural):
-    return f"{count} {singular if count == 1 else plural}"
+def _subcategories_reason(names):
+    counted = "1 subcategory that isn't" if len(names) == 1 else f"{len(names)} subcategories that aren't"
+    remaining = len(names) - LISTED_SUBCATEGORIES
+    suffix = f" and {remaining} more" if remaining > 0 else ""
+    listed = ", ".join(names[:LISTED_SUBCATEGORIES])
+    return f"It has {counted} being deleted: {listed}{suffix}. Delete or move {'it' if len(names) == 1 else 'them'} first."
 
 
 class CategoryHierarchyService:
@@ -30,26 +37,18 @@ class CategoryHierarchyService:
         self._ensure_has_no_products(parent)
         return parent
 
-    def deletion_blockers(self, category):
-        reasons = []
-        child_count = self._category_repository.child_count(category.id)
-        if child_count:
-            reasons.append(
-                f"It has {_counted(child_count, 'subcategory', 'subcategories')}. Delete or move them first."
+    def deletion_blockers(self, category_ids):
+        blockers = defaultdict(list)
+        for category_id, names in self._category_repository.child_names_outside(category_ids).items():
+            blockers[category_id].append(_subcategories_reason(names))
+        for category_id, codes in self._category_repository.coupon_codes(category_ids).items():
+            blockers[category_id].append(
+                f"It is used by these coupons: {', '.join(codes)}. Remove it from them first."
             )
-        product_count = self._product_repository.count_in_category(category.id)
-        if product_count:
-            reasons.append(
-                f"It has {_counted(product_count, 'product', 'products')}, including archived ones. "
-                "Move them to another category first."
-            )
-        coupon_codes = self._category_repository.coupon_codes(category)
-        if coupon_codes:
-            reasons.append(f"It is used by these coupons: {', '.join(coupon_codes)}. Remove it from them first.")
-        return reasons
+        return blockers
 
     def _ensure_has_no_products(self, parent):
-        product_count = self._product_repository.count_in_category(parent.id)
+        product_count = self._product_repository.count_in_categories([parent.id])
         if product_count:
             labels = self._product_repository.labels_in_category(parent.id, LISTED_PRODUCTS)
             raise CategoryHasProducts(parent.name, product_count, labels)

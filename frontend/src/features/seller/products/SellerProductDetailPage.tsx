@@ -19,7 +19,7 @@ import {
   type ProductResult,
 } from '../../../services/sellerProductService'
 import type { ManagedProduct, Shop } from '../../../types'
-import { categoryPathLabel } from '../../../utils/categoryTree'
+import { productCategoryLabel } from '../../../utils/categoryTree'
 import { formatCurrency } from '../../../utils/formatCurrency'
 import { formatDateTime } from '../../../utils/formatDate'
 import { parseId } from '../../../utils/queryParams'
@@ -264,7 +264,7 @@ function ProductDetail({ productId, shop }: { productId: number; shop: Shop }) {
                 <h2 className="card-title">Product details</h2>
               </div>
               <dl className="detail-list">
-                <DetailRow label="Category">{categoryPathLabel(product.category)}</DetailRow>
+                <DetailRow label="Category">{productCategoryLabel(product.category)}</DetailRow>
                 <DetailRow label="Brand">{display(product.brand)}</DetailRow>
                 <DetailRow label="Price">{formatCurrency(product.price)}</DetailRow>
                 <DetailRow label="Discount price">{formatCurrency(product.discount_price)}</DetailRow>

@@ -58,7 +58,7 @@ Razorpay Checkout is loaded from `checkout.razorpay.com` when the customer pays.
 
 ## Seller pages
 
-The category field in the product form lists only active categories without subcategories, with their full path.
+The category field in the product form lists only active categories without subcategories, with their full path. Products whose category was deleted are shown as `Unassigned` and can be edited without choosing a new one.
 
 | Route | Purpose |
 |---|---|
@@ -72,7 +72,7 @@ The category field in the product form lists only active categories without subc
 
 | Route | Purpose |
 |---|---|
-| `/admin/categories` | Category tree with search, level and status filters. Create at any level, edit, move, activate, deactivate and delete |
+| `/admin/categories` | Category tree with search, level and status filters. Create at any level, edit, move, activate, deactivate and delete one or several at once. The selection is kept while searching, filtering and collapsing |
 | `/admin/categories/:categoryId` | Category details, subcategories and products. Move its products to another category |
 | `/admin/users` | Search and filter users. Deleted accounts are listed only with the `Deleted` filter |
 | `/admin/reviews`, `/admin/reviews/:reviewId` | Search reviews, deactivate or activate them, and see the moderation history |

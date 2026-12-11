@@ -15,6 +15,7 @@ import { useAsync } from '../../../hooks/useAsync'
 import { useFilterParams } from '../../../hooks/useFilterParams'
 import { listMyProducts } from '../../../services/sellerProductService'
 import type { ManagedProduct, ProductOrdering, Shop } from '../../../types'
+import { UNASSIGNED_LABEL } from '../../../utils/categoryTree'
 import { parseBoolean, parseId, parseOption, parsePage, parseText } from '../../../utils/queryParams'
 import { ProductPrice } from '../../common/ProductPrice'
 import { ProductThumb } from '../../common/ProductThumb'
@@ -59,7 +60,7 @@ const columns: TableColumn<ManagedProduct>[] = [
     key: 'category',
     header: 'Category',
     hideOn: 'tablet',
-    render: (product) => product.category.name,
+    render: (product) => product.category?.name ?? UNASSIGNED_LABEL,
   },
   {
     key: 'price',

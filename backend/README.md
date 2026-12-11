@@ -254,7 +254,8 @@ Base paths: `/api/products/` and `/api/categories/`. The product's shop is alway
 | GET | `/api/categories/admin/tree/` | Admin | Every category in tree order, with product counts |
 | POST | `/api/categories/admin/bulk/` | Admin | Create up to 100 categories, all or nothing |
 | GET, PATCH | `/api/categories/admin/{id}/` | Admin | View (with `deletion_blockers`) / update. `parent` moves the category, `null` makes it a main category |
-| DELETE | `/api/categories/admin/{id}/` | Admin | Delete an unused category |
+| DELETE | `/api/categories/admin/{id}/` | Admin | Delete a category without subcategories. Its products become unassigned |
+| POST | `/api/categories/admin/bulk-delete/` | Admin | Delete up to 500 `categories` (ids), all or nothing |
 | POST | `/api/categories/admin/{id}/move-products/` | Admin | Move its products to `category`. Optional `products` limits the move to those ids |
 
 Product fields: `category` (id of a visible category without subcategories), `name`, `short_description`, `description`, `sku`, `price`, optional `discount_price`, `brand`. Responses add `slug`, `effective_price` (discount or price), `main_image`, `images`, `category`, `shop`, and `is_active` for seller/admin views.
@@ -269,10 +270,12 @@ Rules:
 - Categories form a tree of at most three levels. Names are unique case-insensitively under the same parent. Only admins manage categories.
 - Products belong only to categories without subcategories. A category that has products, archived ones included, can't get a subcategory until its products are moved.
 - A category is visible when it and all its ancestors are active. Deactivating a category hides its whole branch from customers and sellers, and no other record changes.
-- A category is deleted only when it has no subcategories, products or coupons. Otherwise the reasons are returned with `409`.
+- A category is deleted only when none of its subcategories would be left behind and no coupon uses it. Otherwise nothing is deleted and the reasons are returned with `409`. A bulk request may include a category together with all its subcategories; unknown ids are rejected with `400`, and `blocking_category_ids` lists the categories that stopped the request.
+- Deleting a category keeps its products, images, stock and orders. The products become unassigned (`category` is `null`). Both delete endpoints return `deleted_category_ids` and `unassigned_product_count`.
+- Unassigned products stay visible to customers when they are active, and category filters leave them out. Products that were hidden only by an inactive category become visible when it is deleted. New products still need a category, and a seller can edit an unassigned product without choosing one.
 - Category filters on products and inventory, and category scopes on coupons, include all descendants. `product_count` does too.
-- Public queries return only products that are active, in a visible category and in an `APPROVED` shop.
-- Removing a product deletes it permanently only when it has no order or stock history. Otherwise it is archived: hidden from customers and from product and inventory lists, read-only, and its SKU stays reserved until it is restored. Orders are never affected. Shops and categories with products are protected from deletion.
+- Public queries return only products that are active, in a visible category or unassigned, and in an `APPROVED` shop.
+- Removing a product deletes it permanently only when it has no order or stock history. Otherwise it is archived: hidden from customers and from product and inventory lists, read-only, and its SKU stays reserved until it is restored. Orders are never affected. Shops with products are protected from deletion.
 
 Browse query parameters: `search` (name, descriptions, exact SKU), `category`, `brand` (case-insensitive), `min_price` / `max_price` (on effective price), `ordering` (`newest` default, `oldest`, `price`, `-price`, `name`, `-name`), `page`, `page_size` (max 100).
 

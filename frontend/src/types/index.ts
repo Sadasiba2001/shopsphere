@@ -149,6 +149,11 @@ export interface AdminCategoryDetail extends AdminCategory {
   deletion_blockers: string[]
 }
 
+export interface CategoryDeletion {
+  deleted_category_ids: number[]
+  unassigned_product_count: number
+}
+
 export interface CategoryInput {
   parent?: number | null
   name?: string
@@ -184,7 +189,7 @@ export interface CatalogProduct {
   main_image: string | null
   main_thumbnail: string | null
   images: ProductImage[]
-  category: Category
+  category: Category | null
   shop: ShopSummary
   created_at: string
   updated_at: string
