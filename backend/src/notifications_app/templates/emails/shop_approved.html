@@ -1,6 +1,6 @@
 {% extends "emails/base_email.html" %}
 {% block content %}
 <p style="margin:0 0 16px;">Good news! Your shop <strong>{{ shop_name }}</strong> has been approved.</p>
-<p style="margin:0 0 16px;">Your shop is now live on ShopSphere and you can start selling your products.</p>
+<p style="margin:0 0 16px;">Your shop is now live on {{ app_name }} and you can start selling your products.</p>
 {% endblock %}
-{% block action %}{% include "emails/action_button.html" with action_url=frontend_url action_label="Open ShopSphere" %}{% endblock %}
+{% block action %}{% include "emails/action_button.html" with action_url=frontend_url action_label="Open "|add:app_name %}{% endblock %}

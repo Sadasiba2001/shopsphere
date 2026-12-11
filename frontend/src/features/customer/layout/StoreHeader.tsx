@@ -1,6 +1,7 @@
 import { useState } from 'react'
 import { Link, NavLink, useNavigate } from 'react-router-dom'
 
+import { APP_NAME } from '../../../config/brand'
 import { Dropdown } from '../../../components/common/Dropdown'
 import { Icon } from '../../../components/common/Icon'
 import { Logo } from '../../../components/common/Logo'
@@ -50,7 +51,7 @@ export function StoreHeader() {
           <Icon name={menuOpen ? 'close' : 'menu'} />
         </button>
 
-        <Link to="/" className="store-logo-link" aria-label="ShopSphere home">
+        <Link to="/" className="store-logo-link" aria-label={`${APP_NAME} home`}>
           <Logo />
         </Link>
 

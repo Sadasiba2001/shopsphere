@@ -1,6 +1,7 @@
 import { useState, type FormEvent } from 'react'
 import { Link, useLocation, useNavigate } from 'react-router-dom'
 
+import { APP_NAME } from '../../../config/brand'
 import { Icon } from '../../../components/common/Icon'
 import { Alert } from '../../../components/ui/Alert'
 import { Button } from '../../../components/ui/Button'
@@ -96,7 +97,7 @@ const ACCOUNT_TYPES: Record<AccountType, AccountTypeConfig> = {
         first_name: values.first_name.trim(),
         last_name: values.last_name.trim(),
       }),
-    switchPrompt: 'Want to sell on ShopSphere?',
+    switchPrompt: `Want to sell on ${APP_NAME}?`,
     switchLabel: 'Create a seller account',
     switchTo: '/register/seller',
   },

@@ -1,5 +1,6 @@
 import { useState } from 'react'
 
+import { APP_NAME, LOGO_IMAGE_URL } from '../../../config/brand'
 import { useAuth } from '../../../hooks/useAuth'
 import { ApiError, errorMessage } from '../../../services/api'
 import { initiatePayment, reportPaymentFailure, syncPayment, verifyPayment } from '../../../services/paymentService'
@@ -61,7 +62,8 @@ export function usePaymentFlow(order: Order, latestPayment: Payment | undefined)
         amount: checkout.amount,
         currency: checkout.currency,
         order_id: checkout.razorpay_order_id,
-        name: 'ShopSphere',
+        name: APP_NAME,
+        image: LOGO_IMAGE_URL,
         description: order.order_number,
         prefill: {
           name: order.delivery_address.full_name,

@@ -1,3 +1,4 @@
+import { APP_NAME } from '../config/brand'
 import type { ApiErrorBody, ApiSuccess, AuthTokens, FieldErrors } from '../types'
 
 const API_BASE_URL: string = import.meta.env.VITE_API_BASE_URL ?? '/api'
@@ -5,7 +6,7 @@ const ACCESS_TOKEN_KEY = 'shopsphere.accessToken'
 const REFRESH_TOKEN_KEY = 'shopsphere.refreshToken'
 const NETWORK_ERROR_MESSAGE = "We couldn't reach the server. Check your connection and try again."
 const UNEXPECTED_RESPONSE_MESSAGE =
-  "The server's reply didn't come from the ShopSphere API. Check that the ShopSphere backend is running and that the dev proxy points to it."
+  `The server's reply didn't come from the ${APP_NAME} API. Check that the ${APP_NAME} backend is running and that the dev proxy points to it.`
 const SERVER_ERROR_MESSAGE = 'The server ran into a problem. Please try again in a moment.'
 const SESSION_EXPIRED_MESSAGE = 'Your session has expired. Please sign in again.'
 

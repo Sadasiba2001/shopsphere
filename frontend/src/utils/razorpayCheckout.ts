@@ -8,6 +8,7 @@ interface RazorpayOptions {
   currency: string
   order_id: string
   name: string
+  image?: string
   description: string
   prefill: { name?: string; email?: string; contact?: string }
   handler: (response: PaymentConfirmation) => void

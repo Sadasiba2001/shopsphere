@@ -1,6 +1,7 @@
 import { useState, type ReactNode } from 'react'
 import { Link, useParams } from 'react-router-dom'
 
+import { APP_NAME } from '../../../config/brand'
 import { ConfirmDialog } from '../../../components/common/ConfirmDialog'
 import { Icon } from '../../../components/common/Icon'
 import { NotFound } from '../../../components/common/NotFound'
@@ -71,7 +72,7 @@ function StatusNotice({ shop }: { shop: Shop }) {
         <Alert tone="error" title={`Suspended on ${formatDateTime(shop.suspended_at)}`}>
           <p className="text-pre-wrap">{shop.suspension_reason}</p>
           <p className="alert-note">
-            Your products are hidden from customers. Contact ShopSphere support to get your shop reactivated.
+            Your products are hidden from customers. Contact {APP_NAME} support to get your shop reactivated.
           </p>
         </Alert>
       )

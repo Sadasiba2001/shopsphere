@@ -45,7 +45,7 @@ class EmailNotificationsTests(SimpleTestCase):
         self.assertEqual(email["to"], "asha@example.com")
         self.assertEqual(email["subject"], WELCOME_SUBJECT)
         self.assertIn("Hello Asha,", email["html"])
-        self.assertIn("ShopSphere", email["html"])
+        self.assertIn("Haatika", email["html"])
         self.assertIn(FRONTEND_URL, email["html"])
         self.assertIn("browse products", email["html"])
         self.assertNotIn("set up your shop", email["html"])

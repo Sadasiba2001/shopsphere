@@ -1,6 +1,7 @@
 import { useCallback } from 'react'
 import { Link, useLocation, useParams } from 'react-router-dom'
 
+import { APP_NAME } from '../../../config/brand'
 import { LoadError } from '../../../components/common/LoadError'
 import { NotFound } from '../../../components/common/NotFound'
 import { PageHeader } from '../../../components/common/PageHeader'
@@ -88,8 +89,8 @@ function PaymentPanel({ order, latestPayment }: { order: Order; latestPayment?: 
     <section className="card stack stack-sm" aria-label="Payment">
       <h2 className="card-title">Pay with Razorpay</h2>
       <p className="cell-secondary">
-        Pay by card, UPI, netbanking or wallet. Your card details go straight to Razorpay and are never stored by
-        ShopSphere.
+        Pay by card, UPI, netbanking or wallet. Your card details go straight to Razorpay and are never stored by{' '}
+        {APP_NAME}.
       </p>
       <StageMessage stage={stage} />
       {busyLabel ? (

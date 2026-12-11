@@ -1,12 +1,10 @@
-import { Icon } from './Icon'
+import { APP_NAME, LOGO_PATH } from '../../config/brand'
 
 export function Logo() {
   return (
     <span className="logo">
-      <span className="logo-mark">
-        <Icon name="store" size={18} />
-      </span>
-      <span className="logo-text">ShopSphere</span>
+      <img className="logo-mark" src={LOGO_PATH} alt="" width={32} height={32} />
+      <span className="logo-text">{APP_NAME}</span>
     </span>
   )
 }

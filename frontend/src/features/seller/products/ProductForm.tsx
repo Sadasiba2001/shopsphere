@@ -1,5 +1,6 @@
 import { useState, type FormEvent } from 'react'
 
+import { APP_NAME } from '../../../config/brand'
 import { CategoryOptions } from '../../../components/common/CategoryOptions'
 import { Alert } from '../../../components/ui/Alert'
 import { Button } from '../../../components/ui/Button'
@@ -253,7 +254,7 @@ export function ProductForm({ product, onSaved, onCancel }: ProductFormProps) {
       {categoriesLoaded && categories.length === 0 && (
         <div className="form-field">
           <Alert tone="info" title="No categories are available yet.">
-            Products need a category. ShopSphere adds the categories, so please check back later.
+            Products need a category. {APP_NAME} adds the categories, so please check back later.
           </Alert>
         </div>
       )}

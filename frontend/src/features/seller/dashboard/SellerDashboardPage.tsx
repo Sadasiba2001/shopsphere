@@ -1,5 +1,6 @@
 import { Link } from 'react-router-dom'
 
+import { APP_NAME } from '../../../config/brand'
 import { Icon, type IconName } from '../../../components/common/Icon'
 import { PageHeader } from '../../../components/common/PageHeader'
 import { PageLoader } from '../../../components/common/PageLoader'
@@ -127,7 +128,7 @@ function ShopStatusCard({ shop }: { shop: Shop }) {
 function GettingStarted() {
   const steps = [
     { title: 'Create your shop', text: 'Add your shop name, contact details and address.' },
-    { title: 'Submit for approval', text: 'A ShopSphere admin reviews your details.' },
+    { title: 'Submit for approval', text: `A ${APP_NAME} admin reviews your details.` },
     { title: 'Add products and stock', text: 'Once approved, list products and keep stock up to date.' },
   ]
   return (

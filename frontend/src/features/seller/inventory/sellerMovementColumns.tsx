@@ -1,3 +1,4 @@
+import { APP_NAME } from '../../../config/brand'
 import { Badge } from '../../../components/ui/Badge'
 import type { TableColumn } from '../../../components/ui/Table'
 import type { Role, StockMovement } from '../../../types'
@@ -5,7 +6,7 @@ import { formatDateTime } from '../../../utils/formatDate'
 import { MOVEMENT_TYPE_LABELS, MOVEMENT_TYPE_TONES } from '../../common/movementTypes'
 
 const ROLE_LABELS: Record<Role, string> = {
-  ADMIN: 'ShopSphere admin',
+  ADMIN: `${APP_NAME} admin`,
   SELLER: 'You',
   CUSTOMER: 'Customer',
 }

@@ -1,3 +1,4 @@
+import { APP_NAME } from '../../config/brand'
 import type { BadgeTone, OrderHistoryEntry, OrderStatus, Role } from '../../types'
 
 export const ORDER_STATUSES: OrderStatus[] = ['PENDING', 'CONFIRMED', 'PROCESSING', 'SHIPPED', 'DELIVERED', 'CANCELLED']
@@ -25,7 +26,7 @@ export const CANCEL_REASON_MAX_LENGTH = 255
 const ACTOR_LABELS: Record<Role, string> = {
   CUSTOMER: 'the customer',
   SELLER: 'the seller',
-  ADMIN: 'ShopSphere',
+  ADMIN: APP_NAME,
 }
 
 export function cancellationNote(history: OrderHistoryEntry[], itemId: number): string | null {

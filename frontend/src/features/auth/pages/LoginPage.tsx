@@ -1,6 +1,7 @@
 import { useState, type FormEvent } from 'react'
 import { Link, Navigate, useLocation } from 'react-router-dom'
 
+import { APP_NAME } from '../../../config/brand'
 import { PageLoader } from '../../../components/common/PageLoader'
 import { Alert } from '../../../components/ui/Alert'
 import { Button } from '../../../components/ui/Button'
@@ -81,7 +82,7 @@ export function LoginPage() {
     <div className="card">
       <div className="card-header">
         <div>
-          <h1 className="section-title">Sign in to ShopSphere</h1>
+          <h1 className="section-title">Sign in to {APP_NAME}</h1>
         </div>
       </div>
       <form onSubmit={handleSubmit} noValidate>
@@ -127,13 +128,13 @@ export function LoginPage() {
         </Button>
       </form>
       <p className="auth-footer">
-        New to ShopSphere?{' '}
+        New to {APP_NAME}?{' '}
         <Link to="/register" state={locationState.from ? { from: locationState.from } : undefined}>
           Create an account
         </Link>
       </p>
       <p className="auth-footer">
-        Want to sell on ShopSphere? <Link to="/register/seller">Create a seller account</Link>
+        Want to sell on {APP_NAME}? <Link to="/register/seller">Create a seller account</Link>
       </p>
     </div>
   )

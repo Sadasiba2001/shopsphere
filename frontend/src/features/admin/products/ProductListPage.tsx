@@ -1,6 +1,7 @@
 import { useCallback, useState } from 'react'
 import { Link } from 'react-router-dom'
 
+import { APP_NAME } from '../../../config/brand'
 import { Icon } from '../../../components/common/Icon'
 import { PageHeader } from '../../../components/common/PageHeader'
 import { PageLoader } from '../../../components/common/PageLoader'
@@ -146,7 +147,7 @@ function ProductsEmptyState({ filtered, onClear }: EmptyStateProps) {
         <>
           <h2 className="products-empty-title">No products listed yet</h2>
           <p className="products-empty-text">
-            Sellers haven’t listed any products on ShopSphere yet. Sellers add products from their own dashboard once
+            Sellers haven’t listed any products on {APP_NAME} yet. Sellers add products from their own dashboard once
             their shop is approved, and they’ll appear here for you to review, deactivate and monitor stock.
           </p>
           <div className="products-empty-actions">

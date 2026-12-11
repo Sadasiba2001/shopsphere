@@ -1,6 +1,7 @@
 import { Fragment, useCallback, useState } from 'react'
 import { Link, useParams } from 'react-router-dom'
 
+import { APP_NAME } from '../../../config/brand'
 import { CategoryFilterSelect } from '../../../components/common/CategoryFilterSelect'
 import { FilterForm } from '../../../components/common/FilterForm'
 import { Icon } from '../../../components/common/Icon'
@@ -78,7 +79,7 @@ function Catalog({ shopSlug, categorySlug }: CatalogProps) {
     return (
       <NotFound
         title="Shop not found"
-        message="This shop doesn't exist or isn't selling on ShopSphere right now."
+        message={`This shop doesn't exist or isn't selling on ${APP_NAME} right now.`}
         backTo="/products"
         backLabel="Browse all products"
       />

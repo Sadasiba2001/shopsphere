@@ -1,5 +1,6 @@
 import { Link } from 'react-router-dom'
 
+import { APP_NAME } from '../../../config/brand'
 import { Icon } from '../../../components/common/Icon'
 import { PageLoader } from '../../../components/common/PageLoader'
 import { Alert } from '../../../components/ui/Alert'
@@ -21,7 +22,7 @@ export function HomePage() {
         <div className="store-hero-content">
           <h1 className="store-hero-title">Find something you'll love</h1>
           <p className="store-hero-text">
-            Browse products from approved ShopSphere sellers, all in one place.
+            Browse products from approved {APP_NAME} sellers, all in one place.
           </p>
           <ProductSearchForm size="large" />
           <div className="store-hero-actions">

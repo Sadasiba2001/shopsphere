@@ -1,3 +1,4 @@
+from src.notifications_app.brand import APP_NAME
 from src.notifications_app.services.templated_notifications import MessageNotifications, frontend_link
 
 
@@ -9,7 +10,7 @@ class OrderEmails(MessageNotifications):
             paragraphs.append("If you haven't paid yet, you can pay from your order page.")
         return self._send_message(
             order.customer,
-            f"Your ShopSphere order {order.order_number}",
+            f"Your {APP_NAME} order {order.order_number}",
             paragraphs,
             frontend_link(f"/my-orders/{order.id}"),
             "View my order",

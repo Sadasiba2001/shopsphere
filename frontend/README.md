@@ -1,6 +1,6 @@
-# ShopSphere frontend
+# Haatika frontend
 
-React 19, TypeScript, Vite and React Router 7 client for the ShopSphere API, with customer, seller and admin areas.
+React 19, TypeScript, Vite and React Router 7 client for the Haatika API, with customer, seller and admin areas.
 
 ## Setup
 

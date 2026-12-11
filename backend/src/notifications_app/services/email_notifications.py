@@ -1,11 +1,12 @@
+from src.notifications_app.brand import APP_NAME
 from src.notifications_app.services.templated_notifications import TemplatedNotifications, frontend_link
 
-WELCOME_SUBJECT = "Welcome to ShopSphere"
-PASSWORD_RESET_SUBJECT = "Reset your ShopSphere password"
-SHOP_APPROVED_SUBJECT = "Your ShopSphere shop has been approved"
-SHOP_REJECTED_SUBJECT = "Update needed for your ShopSphere shop"
-SHOP_SUSPENDED_SUBJECT = "Your ShopSphere shop has been suspended"
-SHOP_REACTIVATED_SUBJECT = "Your ShopSphere shop is active again"
+WELCOME_SUBJECT = f"Welcome to {APP_NAME}"
+PASSWORD_RESET_SUBJECT = f"Reset your {APP_NAME} password"
+SHOP_APPROVED_SUBJECT = f"Your {APP_NAME} shop has been approved"
+SHOP_REJECTED_SUBJECT = f"Update needed for your {APP_NAME} shop"
+SHOP_SUSPENDED_SUBJECT = f"Your {APP_NAME} shop has been suspended"
+SHOP_REACTIVATED_SUBJECT = f"Your {APP_NAME} shop is active again"
 
 
 class EmailNotifications(TemplatedNotifications):
@@ -17,7 +18,7 @@ class EmailNotifications(TemplatedNotifications):
     def send_password_reset(self, user, reset_link, valid_minutes):
         text = (
             f"Hello {user.first_name},\n\n"
-            f"Use the link below to reset your ShopSphere password. "
+            f"Use the link below to reset your {APP_NAME} password. "
             f"It expires in {valid_minutes} minutes.\n\n"
             f"{reset_link}\n\n"
             f"If you did not request a password reset, you can ignore this email."

@@ -1,4 +1,4 @@
-# ShopSphere
+# Haatika
 
 Multi-vendor e-commerce backend built with Django and Django REST Framework.
 

@@ -1,6 +1,7 @@
 from django.conf import settings
 from django.template.loader import render_to_string
 
+from src.notifications_app.brand import APP_NAME
 from src.notifications_app.services.email_service import BackgroundEmailService, EmailService
 
 MESSAGE_TEMPLATE = "emails/message.html"
@@ -17,7 +18,8 @@ class TemplatedNotifications:
         self._email_service = email_service
 
     def _send(self, to, subject, template_name, context, text=None):
-        html = render_to_string(template_name, {"frontend_url": settings.FRONTEND_BASE_URL, **context})
+        base_context = {"app_name": APP_NAME, "frontend_url": settings.FRONTEND_BASE_URL}
+        html = render_to_string(template_name, {**base_context, **context})
         return self._service().send(to, subject, html, text)
 
     def _service(self):

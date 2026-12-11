@@ -1,6 +1,7 @@
 import { useCallback, useState, type ReactNode } from 'react'
 import { Link, useParams } from 'react-router-dom'
 
+import { APP_NAME } from '../../../config/brand'
 import { ConfirmDialog } from '../../../components/common/ConfirmDialog'
 import { EmailLink } from '../../../components/common/EmailLink'
 import { NotFound } from '../../../components/common/NotFound'
@@ -71,7 +72,7 @@ function StatusNotice({ shop }: { shop: AdminShop }) {
     case 'APPROVED':
       return (
         <Alert tone="success" title="Approved">
-          This shop can sell on ShopSphere.
+          This shop can sell on {APP_NAME}.
         </Alert>
       )
     case 'REJECTED':

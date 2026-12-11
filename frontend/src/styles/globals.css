@@ -1101,15 +1101,9 @@ p.form-field {
 }
 
 .logo-mark {
-  display: inline-flex;
   flex: 0 0 auto;
-  align-items: center;
-  justify-content: center;
   width: 32px;
   height: 32px;
-  border-radius: var(--radius-button);
-  background: var(--color-primary);
-  color: #ffffff;
 }
 
 .page-header {
