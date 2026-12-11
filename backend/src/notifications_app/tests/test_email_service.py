@@ -63,6 +63,20 @@ class ResendEmailServiceTests(SimpleTestCase):
             self.assertNotIn(secret, logged)
             self.assertNotIn(secret, result.error)
 
+    @mock.patch(RESEND_SEND, return_value={"id": "email_123"})
+    def test_idempotency_key_is_passed_to_resend(self, resend_send):
+        send_email(idempotency_key="key-1")
+
+        self.assertEqual(resend_send.call_args.args[1], {"idempotency_key": "key-1"})
+
+    def test_client_errors_are_permanent_and_server_errors_are_not(self):
+        cases = ((422, True), (403, True), (429, False), (409, False), (500, False))
+        for code, permanent in cases:
+            api_error = ResendError(code, "error", "failure", "")
+            with self.subTest(code=code), mock.patch(RESEND_SEND, side_effect=api_error), \
+                    self.assertLogs(SERVICE_LOGGER, "ERROR"):
+                self.assertEqual(send_email().permanent, permanent)
+
     @override_settings(RESEND_TIMEOUT=7)
     def test_network_failure_returns_failure(self):
         with mock.patch(RESEND_HTTP_REQUEST, side_effect=requests.ConnectionError("unreachable")) as request, \

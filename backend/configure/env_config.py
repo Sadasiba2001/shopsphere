@@ -48,6 +48,19 @@ def _postgres_database():
     }
 
 
+def require_email_queue_settings(enabled, upstash_url, upstash_token):
+    if not enabled:
+        return
+    missing = [name for name, value in (
+        ("UPSTASH_REDIS_REST_URL", upstash_url),
+        ("UPSTASH_REDIS_REST_TOKEN", upstash_token),
+    ) if not value]
+    if missing:
+        raise ImproperlyConfigured(f"EMAIL_QUEUE_ENABLED=True requires: {', '.join(missing)}.")
+    if not upstash_url.startswith("https://"):
+        raise ImproperlyConfigured("UPSTASH_REDIS_REST_URL must be the https:// REST URL from the Upstash console.")
+
+
 class ImageStorageProvider(StrEnum):
     LOCAL = "local"
     CLOUDINARY = "cloudinary"

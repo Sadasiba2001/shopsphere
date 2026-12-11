@@ -39,3 +39,10 @@ def get_int(name, default):
 
 def get_list(name, default=""):
     return [item.strip() for item in get_str(name, default).split(",") if item.strip()]
+
+
+def get_int_list(name, default=""):
+    try:
+        return [int(item) for item in get_list(name, default)]
+    except ValueError as error:
+        raise ImproperlyConfigured(f"The {name} environment variable must be a comma-separated list of integers.") from error

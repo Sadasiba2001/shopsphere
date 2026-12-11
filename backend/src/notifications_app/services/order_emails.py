@@ -9,6 +9,7 @@ class OrderEmails(MessageNotifications):
         if order.payment_status == order.PaymentStatus.UNPAID:
             paragraphs.append("If you haven't paid yet, you can pay from your order page.")
         return self._send_message(
+            "order.placed",
             order.customer,
             f"Your {APP_NAME} order {order.order_number}",
             paragraphs,
@@ -20,6 +21,7 @@ class OrderEmails(MessageNotifications):
 
     def send_new_order(self, shop, order, items):
         return self._send_message(
+            "order.new_for_seller",
             shop.owner,
             f"New order {order.order_number} for {shop.name}",
             [f"{shop.name} has a new order. Confirm the items to let the customer know you are preparing them."],
@@ -30,6 +32,7 @@ class OrderEmails(MessageNotifications):
 
     def send_items_updated(self, shop, order, items, status_label):
         return self._send_message(
+            "order.items_updated",
             shop.owner,
             f"Order {order.order_number}: items {status_label.lower()}",
             [f"These items from {shop.name} are now marked as {status_label.lower()}."],
@@ -43,6 +46,7 @@ class OrderEmails(MessageNotifications):
         if order.payment_status != order.PaymentStatus.UNPAID:
             paragraphs.append("What you paid for them is refunded to your original payment method.")
         return self._send_message(
+            "order.cancelled_for_customer",
             order.customer,
             self._cancellation_subject(order),
             paragraphs,
@@ -54,6 +58,7 @@ class OrderEmails(MessageNotifications):
 
     def send_cancellation_to_seller(self, shop, order, items, reason):
         return self._send_message(
+            "order.cancelled_for_seller",
             shop.owner,
             self._cancellation_subject(order),
             [f"These items from {shop.name} were cancelled, so please don't ship them. Their stock was returned."],
