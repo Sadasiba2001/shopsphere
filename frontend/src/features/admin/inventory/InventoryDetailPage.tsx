@@ -5,6 +5,7 @@ import { FilterMenu } from '../../../components/common/FilterMenu'
 import { NotFound } from '../../../components/common/NotFound'
 import { PageHeader } from '../../../components/common/PageHeader'
 import { PageLoader } from '../../../components/common/PageLoader'
+import { SortMenu } from '../../../components/common/SortMenu'
 import { Alert } from '../../../components/ui/Alert'
 import { Button } from '../../../components/ui/Button'
 import { Pagination } from '../../../components/ui/Pagination'
@@ -17,8 +18,9 @@ import {
   type StockAdjustmentResult,
 } from '../../../services/adminInventoryService'
 import { formatDateTime } from '../../../utils/formatDate'
-import { parseId, parseOption, parsePage } from '../../../utils/queryParams'
+import { parseId, parseOption, parseOrdering, parsePage } from '../../../utils/queryParams'
 import { ActiveBadge, StockBadge } from '../../common/StatusBadges'
+import { DATE_SORT_OPTIONS } from '../../common/sortOptions'
 import { AdjustStockDialog } from './AdjustStockDialog'
 import { MovementFilterFields } from '../../common/MovementFilterFields'
 import { movementColumns } from './movementColumns'
@@ -31,6 +33,7 @@ const columns = movementColumns({ showProduct: false })
 function ProductMovements({ productId }: { productId: number }) {
   const { searchParams, updateParams } = useFilterParams()
   const page = parsePage(searchParams.get('page'))
+  const ordering = parseOrdering(searchParams.get('ordering'), DATE_SORT_OPTIONS)
   const movementType = parseOption(searchParams.get('movement_type'), MOVEMENT_TYPES)
   const rawFrom = searchParams.get('date_from')
   const rawTo = searchParams.get('date_to')
@@ -40,8 +43,8 @@ function ProductMovements({ productId }: { productId: number }) {
   )
 
   const loadMovements = useCallback(
-    () => listProductMovements(productId, { movementType, dateFrom, dateTo, page, pageSize: PAGE_SIZE }),
-    [productId, movementType, dateFrom, dateTo, page],
+    () => listProductMovements(productId, { movementType, dateFrom, dateTo, ordering, page, pageSize: PAGE_SIZE }),
+    [productId, movementType, dateFrom, dateTo, ordering, page],
   )
   const { data, error, errorStatus, loading, reload } = useAsync(loadMovements)
   const hasFilters = FILTER_KEYS.some((key) => searchParams.has(key))
@@ -50,16 +53,19 @@ function ProductMovements({ productId }: { productId: number }) {
     <section className="card">
       <div className="card-header">
         <h2 className="card-title">Stock history</h2>
-        <FilterMenu label="Filter stock history" filterKeys={FILTER_KEYS} validate={movementDateErrors}>
-          {(errors) => (
-            <MovementFilterFields
-              movementType={movementType}
-              dateFrom={rawFrom ?? undefined}
-              dateTo={rawTo ?? undefined}
-              dateError={errors.date_to}
-            />
-          )}
-        </FilterMenu>
+        <div className="page-actions">
+          <FilterMenu label="Filter stock history" filterKeys={FILTER_KEYS} validate={movementDateErrors}>
+            {(errors) => (
+              <MovementFilterFields
+                movementType={movementType}
+                dateFrom={rawFrom ?? undefined}
+                dateTo={rawTo ?? undefined}
+                dateError={errors.date_to}
+              />
+            )}
+          </FilterMenu>
+          <SortMenu label="Sort stock history" options={DATE_SORT_OPTIONS} />
+        </div>
       </div>
       {loading && <PageLoader label="Loading stock history" />}
       {error && (

@@ -1,4 +1,12 @@
-import type { CustomerReview, Paginated, Review, ReviewInput, ReviewStatus, SellerReview } from '../types'
+import type {
+  CustomerReview,
+  Paginated,
+  RatingOrdering,
+  Review,
+  ReviewInput,
+  ReviewStatus,
+  SellerReview,
+} from '../types'
 import { apiRequest } from './api'
 
 export interface ReviewResult {
@@ -48,13 +56,19 @@ export async function deleteReview(reviewId: number): Promise<string> {
 
 export interface SellerReviewParams {
   rating?: number
+  ordering?: RatingOrdering
   page: number
   pageSize: number
 }
 
-export async function listSellerReviews({ rating, page, pageSize }: SellerReviewParams): Promise<Paginated<SellerReview>> {
+export async function listSellerReviews({
+  rating,
+  ordering,
+  page,
+  pageSize,
+}: SellerReviewParams): Promise<Paginated<SellerReview>> {
   const response = await apiRequest<Paginated<SellerReview>>('/reviews/seller/', {
-    query: { rating, page, page_size: pageSize },
+    query: { rating, ordering, page, page_size: pageSize },
   })
   return response.data
 }

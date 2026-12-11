@@ -3,6 +3,7 @@ from decimal import Decimal
 from django.core.exceptions import ObjectDoesNotExist
 from rest_framework import serializers
 
+from src.common.ordering import ordering_field
 from src.common.serializers import RejectUnknownFieldsMixin
 from src.inventory_app.models import MAX_STOCK_QUANTITY
 from src.products_app.models import Product
@@ -57,7 +58,7 @@ class ProductListQuerySerializer(serializers.Serializer):
     brand = serializers.CharField(required=False, max_length=100)
     min_price = serializers.DecimalField(required=False, min_value=Decimal(0), **PRICE_FIELD_OPTIONS)
     max_price = serializers.DecimalField(required=False, min_value=Decimal(0), **PRICE_FIELD_OPTIONS)
-    ordering = serializers.ChoiceField(choices=sorted(ORDERINGS), required=False)
+    ordering = ordering_field(ORDERINGS)
     in_stock = serializers.BooleanField(required=False, allow_null=True, default=None)
 
     def validate(self, attrs):

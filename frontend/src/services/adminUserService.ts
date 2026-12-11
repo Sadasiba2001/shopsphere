@@ -1,10 +1,11 @@
-import type { AccountStatus, AdminUser, Paginated, Role, UserAdminAction } from '../types'
+import type { AccountStatus, AdminUser, NameOrdering, Paginated, Role, UserAdminAction } from '../types'
 import { apiRequest } from './api'
 
 export interface AdminUserListParams {
   search?: string
   role?: Role
   status?: AccountStatus
+  ordering?: NameOrdering
   page?: number
   pageSize?: number
 }
@@ -16,11 +17,18 @@ export interface AdminUserDetail {
 
 export type AccountAction = 'suspend' | 'deactivate' | 'reactivate'
 
-export async function listUsers({ search, role, status, page, pageSize }: AdminUserListParams = {}): Promise<
+export async function listUsers({
+  search,
+  role,
+  status,
+  ordering,
+  page,
+  pageSize,
+}: AdminUserListParams = {}): Promise<
   Paginated<AdminUser>
 > {
   const response = await apiRequest<Paginated<AdminUser>>('/users/admin/', {
-    query: { search, role, status, page, page_size: pageSize },
+    query: { search, role, status, ordering, page, page_size: pageSize },
   })
   return response.data
 }

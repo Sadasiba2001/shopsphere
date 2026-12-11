@@ -5,6 +5,7 @@ import { CategoryFilterSelect } from '../../../components/common/CategoryFilterS
 import { FilterMenu } from '../../../components/common/FilterMenu'
 import { PageHeader } from '../../../components/common/PageHeader'
 import { PageLoader } from '../../../components/common/PageLoader'
+import { SortMenu } from '../../../components/common/SortMenu'
 import { RowActionsMenu, type RowAction } from '../../../components/common/RowActionsMenu'
 import { Alert } from '../../../components/ui/Alert'
 import { Button } from '../../../components/ui/Button'
@@ -16,8 +17,9 @@ import { useFilterParams } from '../../../hooks/useFilterParams'
 import { listMyInventory, listMyLowStock, type StockChangeResult } from '../../../services/sellerInventoryService'
 import type { Inventory, Shop } from '../../../types'
 import { formatDate } from '../../../utils/formatDate'
-import { parseId, parsePage, parseText } from '../../../utils/queryParams'
+import { parseId, parseOrdering, parsePage, parseText } from '../../../utils/queryParams'
 import { ActiveBadge, StockBadge } from '../../common/StatusBadges'
+import { INVENTORY_SORT_OPTIONS, LOW_STOCK_SORT_OPTIONS } from '../../common/sortOptions'
 import { useActiveCategories } from '../../common/useActiveCategories'
 import { SellingLockedNotice } from '../shop/SellingLockedNotice'
 import { ShopRequired } from '../shop/ShopRequired'
@@ -41,13 +43,15 @@ function InventoryList({ mode, shop }: InventoryListProps) {
   const { searchParams, updateParams } = useFilterParams()
   const { categories } = useActiveCategories()
   const page = parsePage(searchParams.get('page'))
+  const sortOptions = mode === 'low' ? LOW_STOCK_SORT_OPTIONS : INVENTORY_SORT_OPTIONS
+  const ordering = parseOrdering(searchParams.get('ordering'), sortOptions)
   const search = parseText(searchParams.get('search'))
   const category = parseId(searchParams.get('category'))
 
   const loadInventory = useCallback(() => {
-    const params = { search, category, page, pageSize: PAGE_SIZE }
+    const params = { search, category, ordering, page, pageSize: PAGE_SIZE }
     return mode === 'low' ? listMyLowStock(params) : listMyInventory(params)
-  }, [mode, search, category, page])
+  }, [mode, search, category, ordering, page])
   const { data, error, errorStatus, loading, reload } = useAsync(loadInventory)
   const [updating, setUpdating] = useState<Inventory | null>(null)
   const [feedback, setFeedback] = useState<string | null>(null)
@@ -129,17 +133,20 @@ function InventoryList({ mode, shop }: InventoryListProps) {
       <PageHeader
         title={mode === 'low' ? 'Low stock' : 'Stock levels'}
         actions={
-          <FilterMenu label="Filter stock" filterKeys={FILTER_KEYS}>
-            <Input
-              label="Search"
-              name="search"
-              type="search"
-              defaultValue={search ?? ''}
-              placeholder="Product name or SKU"
-              maxLength={100}
-            />
-            <CategoryFilterSelect categories={categories} value={category} />
-          </FilterMenu>
+          <>
+            <FilterMenu label="Filter stock" filterKeys={FILTER_KEYS}>
+              <Input
+                label="Search"
+                name="search"
+                type="search"
+                defaultValue={search ?? ''}
+                placeholder="Product name or SKU"
+                maxLength={100}
+              />
+              <CategoryFilterSelect categories={categories} value={category} />
+            </FilterMenu>
+            <SortMenu label="Sort stock" options={sortOptions} />
+          </>
         }
       />
 

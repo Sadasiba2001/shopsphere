@@ -5,6 +5,7 @@ import { CategoryFilterSelect } from '../../../components/common/CategoryFilterS
 import { FilterMenu } from '../../../components/common/FilterMenu'
 import { PageHeader } from '../../../components/common/PageHeader'
 import { PageLoader } from '../../../components/common/PageLoader'
+import { SortMenu } from '../../../components/common/SortMenu'
 import { Alert } from '../../../components/ui/Alert'
 import { Button } from '../../../components/ui/Button'
 import { Input } from '../../../components/ui/Input'
@@ -16,7 +17,8 @@ import { listInventory, listLowStock, type StockAdjustmentResult } from '../../.
 import type { AdminInventory } from '../../../types'
 import { adminCategoryLabel } from '../../../utils/categoryTree'
 import { formatDate } from '../../../utils/formatDate'
-import { parseId, parsePage, parseText } from '../../../utils/queryParams'
+import { parseId, parseOrdering, parsePage, parseText } from '../../../utils/queryParams'
+import { INVENTORY_SORT_OPTIONS, LOW_STOCK_SORT_OPTIONS } from '../../common/sortOptions'
 import { ShopFilterChip } from '../shared/ShopFilterChip'
 import { ActiveBadge, StockBadge } from '../../common/StatusBadges'
 import { useCategoryOptions } from '../shared/useCategoryOptions'
@@ -39,14 +41,16 @@ export function InventoryListPage({ mode }: InventoryListPageProps) {
   const { searchParams, updateParams } = useFilterParams()
   const { categories } = useCategoryOptions()
   const page = parsePage(searchParams.get('page'))
+  const sortOptions = mode === 'low' ? LOW_STOCK_SORT_OPTIONS : INVENTORY_SORT_OPTIONS
+  const ordering = parseOrdering(searchParams.get('ordering'), sortOptions)
   const search = parseText(searchParams.get('search'))
   const category = parseId(searchParams.get('category'))
   const shop = parseId(searchParams.get('shop'))
 
   const loadInventory = useCallback(() => {
-    const params = { search, category, shop, page, pageSize: PAGE_SIZE }
+    const params = { search, category, shop, ordering, page, pageSize: PAGE_SIZE }
     return mode === 'low' ? listLowStock(params) : listInventory(params)
-  }, [mode, search, category, shop, page])
+  }, [mode, search, category, shop, ordering, page])
   const { data, error, errorStatus, loading, reload } = useAsync(loadInventory)
 
   const [adjusting, setAdjusting] = useState<AdminInventory | null>(null)
@@ -145,6 +149,7 @@ export function InventoryListPage({ mode }: InventoryListPageProps) {
               />
               <CategoryFilterSelect categories={categories} value={category} label={adminCategoryLabel} />
             </FilterMenu>
+            <SortMenu label="Sort inventory" options={sortOptions} />
             <Link to="/admin/inventory/movements" className="btn btn-secondary">
               Stock movements
             </Link>

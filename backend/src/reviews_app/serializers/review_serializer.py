@@ -1,8 +1,10 @@
 from rest_framework import serializers
 
+from src.common.ordering import ordering_field
 from src.common.serializers import RejectUnknownFieldsMixin
 from src.products_app.models import Product
 from src.reviews_app.models import MAX_RATING, MIN_RATING, ProductReview, ReviewModeration
+from src.reviews_app.repositories.review_repository import ORDERINGS
 
 RATING_OPTIONS = {"min_value": MIN_RATING, "max_value": MAX_RATING}
 
@@ -26,6 +28,7 @@ class ReviewCreateSerializer(ReviewUpdateSerializer):
 class ReviewListQuerySerializer(serializers.Serializer):
     product = serializers.IntegerField(required=False, min_value=1)
     rating = serializers.IntegerField(required=False, **RATING_OPTIONS)
+    ordering = ordering_field(ORDERINGS)
 
 
 class AdminReviewListQuerySerializer(ReviewListQuerySerializer):

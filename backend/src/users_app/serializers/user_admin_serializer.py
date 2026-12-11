@@ -1,7 +1,9 @@
 from rest_framework import serializers
 
+from src.common.ordering import ordering_field
 from src.common.serializers import RejectUnknownFieldsMixin
 from src.users_app.models import AccountStatus, User, UserAdminAction
+from src.users_app.repositories.user_repository import ORDERINGS
 from src.users_app.serializers.user_serializer import UserProfileSerializer
 from src.users_app.services.account_status_policy import is_protected
 
@@ -12,6 +14,7 @@ class AdminUserListQuerySerializer(serializers.Serializer):
     search = serializers.CharField(required=False, allow_blank=True, max_length=100)
     role = serializers.ChoiceField(choices=User.Role.choices, required=False)
     status = serializers.ChoiceField(choices=AccountStatus.choices, required=False)
+    ordering = ordering_field(ORDERINGS)
 
 
 class AccountReasonSerializer(RejectUnknownFieldsMixin, serializers.Serializer):

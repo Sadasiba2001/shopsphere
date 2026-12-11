@@ -5,6 +5,7 @@ import { FilterMenu } from '../../../components/common/FilterMenu'
 import { LoadError } from '../../../components/common/LoadError'
 import { PageHeader } from '../../../components/common/PageHeader'
 import { PageLoader } from '../../../components/common/PageLoader'
+import { SortMenu } from '../../../components/common/SortMenu'
 import { Rating } from '../../../components/common/Rating'
 import { parseRating } from '../../../components/common/ratingScale'
 import { Badge } from '../../../components/ui/Badge'
@@ -16,8 +17,9 @@ import { useFilterParams } from '../../../hooks/useFilterParams'
 import { listAdminReviews } from '../../../services/adminReviewService'
 import type { AdminReview } from '../../../types'
 import { formatDateTime } from '../../../utils/formatDate'
-import { parseBoolean, parsePage, parseText } from '../../../utils/queryParams'
+import { parseBoolean, parseOrdering, parsePage, parseText } from '../../../utils/queryParams'
 import { RatingFilter } from '../../common/RatingFilter'
+import { RATING_SORT_OPTIONS } from '../../common/sortOptions'
 
 const PAGE_SIZE = 20
 const FILTER_KEYS = ['search', 'rating', 'is_active']
@@ -64,12 +66,13 @@ const columns: TableColumn<AdminReview>[] = [
 export function ReviewListPage() {
   const { searchParams, updateParams } = useFilterParams()
   const page = parsePage(searchParams.get('page'))
+  const ordering = parseOrdering(searchParams.get('ordering'), RATING_SORT_OPTIONS)
   const search = parseText(searchParams.get('search'))
   const rating = parseRating(searchParams.get('rating'))
   const isActive = parseBoolean(searchParams.get('is_active'))
   const loadReviews = useCallback(
-    () => listAdminReviews({ search, rating, isActive, page, pageSize: PAGE_SIZE }),
-    [search, rating, isActive, page],
+    () => listAdminReviews({ search, rating, isActive, ordering, page, pageSize: PAGE_SIZE }),
+    [search, rating, isActive, ordering, page],
   )
   const { data, error, errorStatus, loading, reload } = useAsync(loadReviews)
   const hasFilters = FILTER_KEYS.some((key) => searchParams.has(key))
@@ -79,21 +82,24 @@ export function ReviewListPage() {
       <PageHeader
         title="Reviews"
         actions={
-          <FilterMenu label="Filter reviews" filterKeys={FILTER_KEYS}>
-            <Input
-              label="Search"
-              name="search"
-              defaultValue={search ?? ''}
-              maxLength={100}
-              placeholder="Review text or product"
-            />
-            <RatingFilter rating={rating} />
-            <Select label="Status" name="is_active" defaultValue={isActive === undefined ? '' : String(isActive)}>
-              <option value="">All statuses</option>
-              <option value="true">Active</option>
-              <option value="false">Deactivated</option>
-            </Select>
-          </FilterMenu>
+          <>
+            <FilterMenu label="Filter reviews" filterKeys={FILTER_KEYS}>
+              <Input
+                label="Search"
+                name="search"
+                defaultValue={search ?? ''}
+                maxLength={100}
+                placeholder="Review text or product"
+              />
+              <RatingFilter rating={rating} />
+              <Select label="Status" name="is_active" defaultValue={isActive === undefined ? '' : String(isActive)}>
+                <option value="">All statuses</option>
+                <option value="true">Active</option>
+                <option value="false">Deactivated</option>
+              </Select>
+            </FilterMenu>
+            <SortMenu label="Sort reviews" options={RATING_SORT_OPTIONS} />
+          </>
         }
       />
       {loading && <PageLoader label="Loading reviews" />}

@@ -11,9 +11,9 @@ class SellerReturnService:
         self._workflow = workflow or ReturnWorkflowService()
         self._shop_service = shop_service or ShopService()
 
-    def list_shop_returns(self, owner, status=None):
+    def list_shop_returns(self, owner, status=None, ordering=None):
         shop = self._shop_service.get_my_shop(owner)
-        return self._return_repository.list_for_shop(shop.id, status)
+        return self._return_repository.list_for_shop(shop.id, status, ordering)
 
     def get_shop_return(self, owner, return_id):
         shop = self._shop_service.get_my_shop(owner)

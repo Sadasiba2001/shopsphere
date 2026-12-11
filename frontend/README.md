@@ -58,7 +58,7 @@ Razorpay Checkout is loaded from `checkout.razorpay.com` when the customer pays.
 
 ## Seller pages
 
-Seller and admin lists open their filters from an icon button in the page header. The badge shows how many filters are applied. Product lists also have a sort button.
+Seller and admin lists open their filters from an icon button in the page header. The badge shows how many filters are applied. A sort button next to it changes the order, and the first option is the default. Categories are sorted in the browser within each level, the other lists by the backend.
 
 The category field in the product form lists only active categories without subcategories, with their full path. Products whose category was deleted are shown as `Unassigned` and can be edited without choosing a new one.
 

@@ -1,4 +1,4 @@
-import type { AdminOrder, OrderPaymentStatus, OrderStatus, Paginated } from '../types'
+import type { AdminOrder, AmountOrdering, OrderPaymentStatus, OrderStatus, Paginated } from '../types'
 import { apiRequest } from './api'
 
 export interface AdminOrderListParams {
@@ -7,6 +7,7 @@ export interface AdminOrderListParams {
   search?: string
   customer?: number
   shop?: number
+  ordering?: AmountOrdering
   page?: number
   pageSize?: number
 }
@@ -17,11 +18,12 @@ export async function listAdminOrders({
   search,
   customer,
   shop,
+  ordering,
   page,
   pageSize,
 }: AdminOrderListParams = {}): Promise<Paginated<AdminOrder>> {
   const response = await apiRequest<Paginated<AdminOrder>>('/orders/admin/', {
-    query: { status, payment_status: paymentStatus, search, customer, shop, page, page_size: pageSize },
+    query: { status, payment_status: paymentStatus, search, customer, shop, ordering, page, page_size: pageSize },
   })
   return response.data
 }

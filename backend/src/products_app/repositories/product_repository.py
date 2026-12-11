@@ -2,20 +2,19 @@ from django.db.models import Avg, Count, OuterRef, Q, Subquery
 from django.db.models.functions import Coalesce
 from django.utils import timezone
 
+from src.common.ordering import DATE_ORDERINGS, apply_ordering
 from src.products_app.models import Product
 from src.products_app.repositories.category_repository import CategoryRepository
 from src.reviews_app.models import ProductReview
 from src.shops_app.services.shop_status_policy import SELLABLE_STATUSES
 
 ORDERINGS = {
-    "newest": ("-created_at", "-id"),
-    "oldest": ("created_at", "id"),
+    **DATE_ORDERINGS,
     "price": ("effective_price", "id"),
     "-price": ("-effective_price", "-id"),
     "name": ("name", "id"),
     "-name": ("-name", "-id"),
 }
-DEFAULT_ORDERING = "newest"
 
 
 def _review_summary(aggregate):
@@ -178,4 +177,4 @@ class ProductRepository:
             products = products.filter(effective_price__gte=filters["min_price"])
         if filters.get("max_price") is not None:
             products = products.filter(effective_price__lte=filters["max_price"])
-        return products.order_by(*ORDERINGS[filters.get("ordering") or DEFAULT_ORDERING])
+        return apply_ordering(products, ORDERINGS, filters.get("ordering"))

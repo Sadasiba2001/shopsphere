@@ -6,6 +6,7 @@ import { Icon } from '../../../components/common/Icon'
 import { LoadError } from '../../../components/common/LoadError'
 import { PageHeader } from '../../../components/common/PageHeader'
 import { PageLoader } from '../../../components/common/PageLoader'
+import { SortMenu } from '../../../components/common/SortMenu'
 import { Badge } from '../../../components/ui/Badge'
 import { Input, Select } from '../../../components/ui/Input'
 import { Pagination } from '../../../components/ui/Pagination'
@@ -15,7 +16,8 @@ import { useFilterParams } from '../../../hooks/useFilterParams'
 import { listCoupons } from '../../../services/adminCouponService'
 import type { Coupon } from '../../../types'
 import { formatDateTime } from '../../../utils/formatDate'
-import { parseBoolean, parsePage, parseText } from '../../../utils/queryParams'
+import { parseBoolean, parseOrdering, parsePage, parseText } from '../../../utils/queryParams'
+import { CODE_SORT_OPTIONS } from '../../common/sortOptions'
 import { COUPON_STATE_LABELS, COUPON_STATE_TONES, describeDiscount, describeUsage } from './couponDisplay'
 
 const PAGE_SIZE = 20
@@ -52,11 +54,12 @@ const columns: TableColumn<Coupon>[] = [
 export function CouponListPage() {
   const { searchParams, updateParams } = useFilterParams()
   const page = parsePage(searchParams.get('page'))
+  const ordering = parseOrdering(searchParams.get('ordering'), CODE_SORT_OPTIONS)
   const search = parseText(searchParams.get('search'))
   const isActive = parseBoolean(searchParams.get('is_active'))
   const loadCoupons = useCallback(
-    () => listCoupons({ search, isActive, page, pageSize: PAGE_SIZE }),
-    [search, isActive, page],
+    () => listCoupons({ search, isActive, ordering, page, pageSize: PAGE_SIZE }),
+    [search, isActive, ordering, page],
   )
   const { data, error, errorStatus, loading, reload } = useAsync(loadCoupons)
   const hasFilters = FILTER_KEYS.some((key) => searchParams.has(key))
@@ -75,6 +78,7 @@ export function CouponListPage() {
                 <option value="false">Inactive</option>
               </Select>
             </FilterMenu>
+            <SortMenu label="Sort coupons" options={CODE_SORT_OPTIONS} />
             <Link to="/admin/coupons/new" className="btn btn-primary">
               <Icon name="plus" size={18} />
               New coupon

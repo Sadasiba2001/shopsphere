@@ -3,8 +3,10 @@ from decimal import Decimal
 from django.utils import timezone
 from rest_framework import serializers
 
+from src.common.ordering import ordering_field
 from src.common.serializers import RejectUnknownFieldsMixin
 from src.coupons_app.models import COUPON_CODE_LENGTH, Coupon, DiscountType, coupon_code_validator
+from src.coupons_app.repositories.coupon_repository import ORDERINGS
 from src.coupons_app.services.coupon_policy import coupon_state
 from src.products_app.models import Category, Product
 from src.shops_app.models import Shop
@@ -72,6 +74,7 @@ class CouponCreateSerializer(CouponUpdateSerializer):
 class CouponListQuerySerializer(serializers.Serializer):
     search = serializers.CharField(required=False, max_length=100)
     is_active = serializers.BooleanField(required=False, allow_null=True, default=None)
+    ordering = ordering_field(ORDERINGS)
 
 
 class CouponSerializer(serializers.ModelSerializer):

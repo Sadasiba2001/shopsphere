@@ -62,6 +62,23 @@ describe('category list', () => {
     expect(screen.queryByRole('link', { name: 'Toys' })).not.toBeInTheDocument()
   })
 
+  it('sorts every level of the hierarchy', async () => {
+    mockApi(base)
+    const { user } = renderApp('/admin/categories')
+    const names = () =>
+      categories
+        .map(({ name }) => screen.getByRole('link', { name }))
+        .sort((first, second) => (first.compareDocumentPosition(second) & Node.DOCUMENT_POSITION_FOLLOWING ? -1 : 1))
+        .map((link) => link.textContent)
+
+    await user.click(await screen.findByRole('button', { name: 'Expand all' }))
+    await user.click(screen.getByRole('button', { name: 'Sort categories: Name A–Z' }))
+    await user.click(screen.getByRole('button', { name: 'Name Z–A' }))
+
+    expect(await screen.findByRole('button', { name: 'Sort categories: Name Z–A' })).toBeInTheDocument()
+    expect(names()).toEqual(['Toys', 'Sarees', 'Men', 'Clothing', 'Trousers', 'Shirts'])
+  })
+
   it('filters by status and level', async () => {
     mockApi(base)
     const { user } = renderApp('/admin/categories?level=1')

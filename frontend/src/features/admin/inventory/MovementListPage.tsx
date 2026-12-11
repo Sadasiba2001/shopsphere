@@ -4,6 +4,7 @@ import { Link } from 'react-router-dom'
 import { FilterMenu } from '../../../components/common/FilterMenu'
 import { PageHeader } from '../../../components/common/PageHeader'
 import { PageLoader } from '../../../components/common/PageLoader'
+import { SortMenu } from '../../../components/common/SortMenu'
 import { Alert } from '../../../components/ui/Alert'
 import { Button } from '../../../components/ui/Button'
 import { Input } from '../../../components/ui/Input'
@@ -12,7 +13,8 @@ import { Table } from '../../../components/ui/Table'
 import { useAsync } from '../../../hooks/useAsync'
 import { useFilterParams } from '../../../hooks/useFilterParams'
 import { listMovements } from '../../../services/adminInventoryService'
-import { parseId, parseOption, parsePage, parseText } from '../../../utils/queryParams'
+import { parseId, parseOption, parseOrdering, parsePage, parseText } from '../../../utils/queryParams'
+import { DATE_SORT_OPTIONS } from '../../common/sortOptions'
 import { ProductFilterChip } from '../shared/ProductFilterChip'
 import { ShopFilterChip } from '../shared/ShopFilterChip'
 import { MovementFilterFields } from '../../common/MovementFilterFields'
@@ -26,6 +28,7 @@ const columns = movementColumns({ showProduct: true })
 export function MovementListPage() {
   const { searchParams, updateParams } = useFilterParams()
   const page = parsePage(searchParams.get('page'))
+  const ordering = parseOrdering(searchParams.get('ordering'), DATE_SORT_OPTIONS)
   const movementType = parseOption(searchParams.get('movement_type'), MOVEMENT_TYPES)
   const reference = parseText(searchParams.get('reference'))
   const shop = parseId(searchParams.get('shop'))
@@ -38,8 +41,18 @@ export function MovementListPage() {
   )
 
   const loadMovements = useCallback(
-    () => listMovements({ movementType, dateFrom, dateTo, reference, shop, product, page, pageSize: PAGE_SIZE }),
-    [movementType, dateFrom, dateTo, reference, shop, product, page],
+    () => listMovements({
+        movementType,
+        dateFrom,
+        dateTo,
+        reference,
+        shop,
+        product,
+        ordering,
+        page,
+        pageSize: PAGE_SIZE,
+      }),
+    [movementType, dateFrom, dateTo, reference, shop, product, ordering, page],
   )
   const { data, error, errorStatus, loading, reload } = useAsync(loadMovements)
   const hasFilters = FILTER_KEYS.some((key) => searchParams.has(key))
@@ -56,25 +69,28 @@ export function MovementListPage() {
         }
         title="Stock movements"
         actions={
-          <FilterMenu label="Filter stock movements" filterKeys={FILTER_KEYS} validate={movementDateErrors}>
-            {(errors) => (
-              <>
-                <Input
-                  label="Reference"
-                  name="reference"
-                  defaultValue={reference ?? ''}
-                  maxLength={64}
-                  placeholder="Exact reference"
-                />
-                <MovementFilterFields
-                  movementType={movementType}
-                  dateFrom={rawFrom ?? undefined}
-                  dateTo={rawTo ?? undefined}
-                  dateError={errors.date_to}
-                />
-              </>
-            )}
-          </FilterMenu>
+          <>
+            <FilterMenu label="Filter stock movements" filterKeys={FILTER_KEYS} validate={movementDateErrors}>
+              {(errors) => (
+                <>
+                  <Input
+                    label="Reference"
+                    name="reference"
+                    defaultValue={reference ?? ''}
+                    maxLength={64}
+                    placeholder="Exact reference"
+                  />
+                  <MovementFilterFields
+                    movementType={movementType}
+                    dateFrom={rawFrom ?? undefined}
+                    dateTo={rawTo ?? undefined}
+                    dateError={errors.date_to}
+                  />
+                </>
+              )}
+            </FilterMenu>
+            <SortMenu label="Sort stock movements" options={DATE_SORT_OPTIONS} />
+          </>
         }
       />
 

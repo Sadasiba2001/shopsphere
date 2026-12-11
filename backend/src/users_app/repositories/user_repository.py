@@ -2,6 +2,7 @@ from django.contrib.auth import get_user_model
 from django.db.models import Q
 from django.utils import timezone
 
+from src.common.ordering import apply_ordering
 from src.users_app.models import AccountStatus
 
 User = get_user_model()
@@ -11,6 +12,13 @@ ACCOUNT_STATUS_FILTERS = {
     AccountStatus.SUSPENDED: Q(is_active=False, suspended_at__isnull=False),
     AccountStatus.DEACTIVATED: Q(is_active=False, suspended_at__isnull=True, deleted_at__isnull=True),
     AccountStatus.DELETED: Q(deleted_at__isnull=False),
+}
+
+ORDERINGS = {
+    "newest": ("-date_joined", "-id"),
+    "oldest": ("date_joined", "id"),
+    "name": ("first_name", "last_name", "id"),
+    "-name": ("-first_name", "-last_name", "-id"),
 }
 
 
@@ -93,4 +101,4 @@ class UserRepository:
             users = users.filter(ACCOUNT_STATUS_FILTERS[filters["status"]])
         else:
             users = users.filter(deleted_at__isnull=True)
-        return users.order_by("-date_joined", "-id")
+        return apply_ordering(users, ORDERINGS, filters.get("ordering"))

@@ -5,6 +5,7 @@ import { FilterMenu } from '../../../components/common/FilterMenu'
 import { LoadError } from '../../../components/common/LoadError'
 import { PageHeader } from '../../../components/common/PageHeader'
 import { PageLoader } from '../../../components/common/PageLoader'
+import { SortMenu } from '../../../components/common/SortMenu'
 import { Input, Select } from '../../../components/ui/Input'
 import { Pagination } from '../../../components/ui/Pagination'
 import { Table, type TableColumn } from '../../../components/ui/Table'
@@ -14,9 +15,10 @@ import { listAdminPayments } from '../../../services/adminPaymentService'
 import type { AdminPayment } from '../../../types'
 import { formatCurrency } from '../../../utils/formatCurrency'
 import { formatDateTime } from '../../../utils/formatDate'
-import { parseOption, parsePage, parseText } from '../../../utils/queryParams'
+import { parseOption, parseOrdering, parsePage, parseText } from '../../../utils/queryParams'
 import { PaymentStatusBadge } from '../../common/PaymentBadges'
 import { PAYMENT_STATUS_LABELS, PAYMENT_STATUSES } from '../../common/paymentStatus'
+import { AMOUNT_SORT_OPTIONS } from '../../common/sortOptions'
 
 const PAGE_SIZE = 20
 const FILTER_KEYS = ['search', 'order_number', 'status', 'date_from', 'date_to']
@@ -58,6 +60,7 @@ const columns: TableColumn<AdminPayment>[] = [
 export function PaymentListPage() {
   const { searchParams, updateParams } = useFilterParams()
   const page = parsePage(searchParams.get('page'))
+  const ordering = parseOrdering(searchParams.get('ordering'), AMOUNT_SORT_OPTIONS)
   const status = parseOption(searchParams.get('status'), PAYMENT_STATUSES)
   const search = parseText(searchParams.get('search'))
   const orderNumber = parseText(searchParams.get('order_number'))
@@ -65,8 +68,8 @@ export function PaymentListPage() {
   const dateTo = parseText(searchParams.get('date_to'))
 
   const loadPayments = useCallback(
-    () => listAdminPayments({ status, search, orderNumber, dateFrom, dateTo, page, pageSize: PAGE_SIZE }),
-    [status, search, orderNumber, dateFrom, dateTo, page],
+    () => listAdminPayments({ status, search, orderNumber, dateFrom, dateTo, ordering, page, pageSize: PAGE_SIZE }),
+    [status, search, orderNumber, dateFrom, dateTo, ordering, page],
   )
   const { data, error, errorStatus, loading, reload } = useAsync(loadPayments)
   const hasFilters = FILTER_KEYS.some((key) => searchParams.has(key))
@@ -76,32 +79,35 @@ export function PaymentListPage() {
       <PageHeader
         title="Payments"
         actions={
-          <FilterMenu label="Filter payments" filterKeys={FILTER_KEYS}>
-            <Input
-              label="Payment reference"
-              name="search"
-              defaultValue={search ?? ''}
-              maxLength={64}
-              placeholder="PAY-… or pay_…"
-            />
-            <Input
-              label="Order number"
-              name="order_number"
-              defaultValue={orderNumber ?? ''}
-              maxLength={32}
-              placeholder="ORD-…"
-            />
-            <Select label="Status" name="status" defaultValue={status ?? ''}>
-              <option value="">All statuses</option>
-              {PAYMENT_STATUSES.map((option) => (
-                <option key={option} value={option}>
-                  {PAYMENT_STATUS_LABELS[option]}
-                </option>
-              ))}
-            </Select>
-            <Input label="From" name="date_from" type="date" defaultValue={dateFrom ?? ''} />
-            <Input label="To" name="date_to" type="date" defaultValue={dateTo ?? ''} />
-          </FilterMenu>
+          <>
+            <FilterMenu label="Filter payments" filterKeys={FILTER_KEYS}>
+              <Input
+                label="Payment reference"
+                name="search"
+                defaultValue={search ?? ''}
+                maxLength={64}
+                placeholder="PAY-… or pay_…"
+              />
+              <Input
+                label="Order number"
+                name="order_number"
+                defaultValue={orderNumber ?? ''}
+                maxLength={32}
+                placeholder="ORD-…"
+              />
+              <Select label="Status" name="status" defaultValue={status ?? ''}>
+                <option value="">All statuses</option>
+                {PAYMENT_STATUSES.map((option) => (
+                  <option key={option} value={option}>
+                    {PAYMENT_STATUS_LABELS[option]}
+                  </option>
+                ))}
+              </Select>
+              <Input label="From" name="date_from" type="date" defaultValue={dateFrom ?? ''} />
+              <Input label="To" name="date_to" type="date" defaultValue={dateTo ?? ''} />
+            </FilterMenu>
+            <SortMenu label="Sort payments" options={AMOUNT_SORT_OPTIONS} />
+          </>
         }
       />
 

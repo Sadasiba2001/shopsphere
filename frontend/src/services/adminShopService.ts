@@ -1,9 +1,10 @@
-import type { AdminShop, Paginated, ShopStatus } from '../types'
+import type { AdminShop, NameOrdering, Paginated, ShopStatus } from '../types'
 import { apiRequest } from './api'
 
 export interface ShopListParams {
   status?: ShopStatus
   search?: string
+  ordering?: NameOrdering
   page?: number
   pageSize?: number
 }
@@ -13,9 +14,15 @@ export interface ShopActionResult {
   message: string
 }
 
-export async function listShops({ status, search, page, pageSize }: ShopListParams = {}): Promise<Paginated<AdminShop>> {
+export async function listShops({
+  status,
+  search,
+  ordering,
+  page,
+  pageSize,
+}: ShopListParams = {}): Promise<Paginated<AdminShop>> {
   const response = await apiRequest<Paginated<AdminShop>>('/shops/admin/', {
-    query: { status, search, page, page_size: pageSize },
+    query: { status, search, ordering, page, page_size: pageSize },
   })
   return response.data
 }

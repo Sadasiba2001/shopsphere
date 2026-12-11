@@ -1,6 +1,13 @@
 from django.utils import timezone
 
+from src.common.ordering import DATE_ORDERINGS, apply_ordering
 from src.shops_app.models import Shop, ShopApprovalStatus
+
+ORDERINGS = {
+    **DATE_ORDERINGS,
+    "name": ("name", "id"),
+    "-name": ("-name", "-id"),
+}
 
 
 class ShopRepository:
@@ -39,7 +46,7 @@ class ShopRepository:
         return Shop.objects.select_related("owner", "reviewed_by").filter(pk=shop_id).first()
 
     @staticmethod
-    def list(approval_status=None, search=None):
+    def list(approval_status=None, search=None, ordering=None):
         shops = Shop.objects.select_related("owner", "reviewed_by")
         if approval_status:
             shops = shops.filter(approval_status=approval_status)
@@ -47,7 +54,7 @@ class ShopRepository:
             shops = shops.exclude(approval_status=ShopApprovalStatus.CLOSED)
         if search:
             shops = shops.filter(name__icontains=search)
-        return shops
+        return apply_ordering(shops, ORDERINGS, ordering)
 
     @staticmethod
     def update_fields(shop, changes):

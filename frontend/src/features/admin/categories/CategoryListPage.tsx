@@ -7,6 +7,7 @@ import { Icon } from '../../../components/common/Icon'
 import { PageHeader } from '../../../components/common/PageHeader'
 import { PageLoader } from '../../../components/common/PageLoader'
 import { RowActionsMenu } from '../../../components/common/RowActionsMenu'
+import { SortMenu } from '../../../components/common/SortMenu'
 import { Alert } from '../../../components/ui/Alert'
 import { Button } from '../../../components/ui/Button'
 import { Input, Select } from '../../../components/ui/Input'
@@ -16,9 +17,16 @@ import { useAsync } from '../../../hooks/useAsync'
 import { useFilterParams } from '../../../hooks/useFilterParams'
 import { listAllCategories, type CategoryActionResult } from '../../../services/adminCategoryService'
 import type { AdminCategory } from '../../../types'
-import { levelLabel, mainCategories, MAX_CATEGORY_LEVEL, withAncestors } from '../../../utils/categoryTree'
+import {
+  levelLabel,
+  mainCategories,
+  MAX_CATEGORY_LEVEL,
+  sortCategoryTree,
+  withAncestors,
+} from '../../../utils/categoryTree'
 import { formatDate } from '../../../utils/formatDate'
-import { parseBoolean, parseId, parsePage, parseText } from '../../../utils/queryParams'
+import { parseBoolean, parseId, parseOrdering, parsePage, parseText } from '../../../utils/queryParams'
+import { CATEGORY_SORT_OPTIONS } from '../../common/sortOptions'
 import { ActiveBadge } from '../../common/StatusBadges'
 import { CategoryBulkDeleteDialog } from './CategoryBulkDeleteDialog'
 import { CategoryDeleteDialog } from './CategoryDeleteDialog'
@@ -51,6 +59,7 @@ export function CategoryListPage() {
   const isActive = parseBoolean(searchParams.get('is_active'))
   const search = parseText(searchParams.get('search'))
   const level = parseId(searchParams.get('level'))
+  const ordering = parseOrdering(searchParams.get('ordering'), CATEGORY_SORT_OPTIONS)
   const hasFormFilters = search !== undefined || level !== undefined
   const filtering = hasFormFilters || isActive !== undefined
 
@@ -66,14 +75,15 @@ export function CategoryListPage() {
 
   const matching = useMemo(() => {
     const text = search?.toLowerCase()
+    const categories = data ?? []
     return withAncestors(
-      data ?? [],
+      ordering ? sortCategoryTree(categories, ordering) : categories,
       (category) =>
         (isActive === undefined || category.is_active === isActive) &&
         (level === undefined || category.level === level) &&
         (!text || category.name.toLowerCase().includes(text) || category.slug.includes(text)),
     )
-  }, [data, isActive, level, search])
+  }, [data, isActive, level, ordering, search])
   const parentIds = new Set(matching.flatMap((category) => category.parent ?? []))
   const allExpanded = [...parentIds].every((id) => expandedIds.has(id))
   const isExpanded = (categoryId: number) => filtering || expandedIds.has(categoryId)
@@ -224,6 +234,7 @@ export function CategoryListPage() {
                 ))}
               </Select>
             </FilterMenu>
+            <SortMenu label="Sort categories" options={CATEGORY_SORT_OPTIONS} />
             <Button onClick={() => setForm({})}>
               <Icon name="plus" size={18} />
               New category

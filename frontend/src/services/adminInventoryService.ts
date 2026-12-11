@@ -1,10 +1,19 @@
-import type { AdminInventory, AdminStockMovement, MovementType, Paginated, StockAdjustment } from '../types'
+import type {
+  AdminInventory,
+  AdminStockMovement,
+  DateOrdering,
+  InventoryOrdering,
+  MovementType,
+  Paginated,
+  StockAdjustment,
+} from '../types'
 import { apiRequest } from './api'
 
 export interface InventoryListParams {
   search?: string
   category?: number
   shop?: number
+  ordering?: InventoryOrdering
   page?: number
   pageSize?: number
 }
@@ -16,6 +25,7 @@ export interface MovementListParams {
   shop?: number
   product?: number
   reference?: string
+  ordering?: DateOrdering
   page?: number
   pageSize?: number
 }
@@ -31,6 +41,7 @@ function inventoryQuery(params: InventoryListParams) {
     search: params.search,
     category: params.category,
     shop: params.shop,
+    ordering: params.ordering,
     page: params.page,
     page_size: params.pageSize,
   }
@@ -44,6 +55,7 @@ function movementQuery(params: MovementListParams) {
     shop: params.shop,
     product: params.product,
     reference: params.reference,
+    ordering: params.ordering,
     page: params.page,
     page_size: params.pageSize,
   }

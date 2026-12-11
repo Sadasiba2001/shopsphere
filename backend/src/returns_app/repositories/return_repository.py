@@ -1,7 +1,14 @@
 from django.db.models import OuterRef, Prefetch, Q, Subquery
 
+from src.common.ordering import DATE_ORDERINGS, apply_ordering
 from src.payments_app.models import Refund, RefundStatus
 from src.returns_app.models import ReturnRequest, ReturnStatus, ReturnStatusHistory
+
+ORDERINGS = {
+    **DATE_ORDERINGS,
+    "amount": ("refund_amount", "id"),
+    "-amount": ("-refund_amount", "-id"),
+}
 
 
 class ReturnRepository:
@@ -44,8 +51,9 @@ class ReturnRepository:
         return cls._detailed().filter(pk=return_id, customer_id=customer_id).first()
 
     @classmethod
-    def list_for_shop(cls, shop_id, status=None):
-        return cls._filter_status(cls._detailed().filter(order_item__shop_id=shop_id), status)
+    def list_for_shop(cls, shop_id, status=None, ordering=None):
+        returns = cls._filter_status(cls._detailed().filter(order_item__shop_id=shop_id), status)
+        return apply_ordering(returns, ORDERINGS, ordering)
 
     @classmethod
     def get_for_shop(cls, return_id, shop_id):
@@ -66,7 +74,7 @@ class ReturnRepository:
             returns = returns.filter(reference__icontains=search) | returns.filter(
                 order_item__order__order_number__icontains=search
             )
-        return returns
+        return apply_ordering(returns, ORDERINGS, filters.get("ordering"))
 
     @classmethod
     def count_with_status(cls, statuses, customer_id=None, shop_id=None):

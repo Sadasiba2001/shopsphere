@@ -1,10 +1,12 @@
 from rest_framework import serializers
 
 from src.cart_app.services.cart_pricing import ZERO, money
+from src.common.ordering import DATE_ORDERINGS, ordering_field
 from src.common.serializers import RejectUnknownFieldsMixin
 from src.common.storage.media_files import resolve_image_url
 from src.coupons_app.serializers.coupon_serializer import CouponCodeField
 from src.orders_app.models import Order, OrderItem, OrderPaymentStatus, OrderStatus, OrderStatusHistory
+from src.orders_app.repositories.order_repository import ADMIN_ORDERINGS
 from src.orders_app.services.order_status_policy import CANCELLABLE_ITEM_STATUSES, derive_order_status, is_payable
 
 MONEY_FIELD_OPTIONS = {"max_digits": 14, "decimal_places": 2, "read_only": True}
@@ -35,11 +37,16 @@ class OrderListQuerySerializer(serializers.Serializer):
     status = serializers.ChoiceField(choices=OrderStatus.choices, required=False)
 
 
+class SellerOrderListQuerySerializer(OrderListQuerySerializer):
+    ordering = ordering_field(DATE_ORDERINGS)
+
+
 class AdminOrderListQuerySerializer(OrderListQuerySerializer):
     search = serializers.CharField(max_length=32, required=False, allow_blank=True)
     customer = serializers.IntegerField(min_value=1, required=False)
     shop = serializers.IntegerField(min_value=1, required=False)
     payment_status = serializers.ChoiceField(choices=OrderPaymentStatus.choices, required=False)
+    ordering = ordering_field(ADMIN_ORDERINGS)
 
 
 class OrderItemSerializer(serializers.ModelSerializer):

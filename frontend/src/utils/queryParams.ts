@@ -22,6 +22,18 @@ export function parseOption<T extends string>(value: string | null, options: rea
   return value !== null && (options as readonly string[]).includes(value) ? (value as T) : undefined
 }
 
+export interface SortOption<T extends string = string> {
+  value: T
+  label: string
+}
+
+export function parseOrdering<T extends string>(
+  value: string | null,
+  options: readonly SortOption<T>[],
+): T | undefined {
+  return options.find((option) => option.value === value)?.value
+}
+
 export function parseText(value: string | null): string | undefined {
   const text = value?.trim()
   return text ? text : undefined

@@ -2,8 +2,10 @@ from decimal import Decimal
 
 from rest_framework import serializers
 
+from src.common.ordering import ordering_field
 from src.common.serializers import RejectUnknownFieldsMixin
 from src.payments_app.models import GATEWAY_ID_LENGTH, REASON_LENGTH, Payment, PaymentStatus, PaymentTransaction, Refund
+from src.payments_app.repositories.payment_repository import ORDERINGS
 from src.payments_app.services.payment_policy import refundable_amount, to_paise
 
 MONEY_FIELD_OPTIONS = {"max_digits": 14, "decimal_places": 2, "read_only": True}
@@ -44,6 +46,7 @@ class AdminPaymentListQuerySerializer(PaymentListQuerySerializer):
     order_number = serializers.CharField(max_length=32, required=False, allow_blank=True)
     date_from = serializers.DateField(required=False)
     date_to = serializers.DateField(required=False)
+    ordering = ordering_field(ORDERINGS)
 
     def validate(self, attrs):
         date_from, date_to = attrs.get("date_from"), attrs.get("date_to")

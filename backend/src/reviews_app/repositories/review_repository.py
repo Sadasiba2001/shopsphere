@@ -1,7 +1,14 @@
 from django.db.models import Q
 from django.utils import timezone
 
+from src.common.ordering import DATE_ORDERINGS, apply_ordering
 from src.reviews_app.models import ProductReview, ReviewModeration
+
+ORDERINGS = {
+    **DATE_ORDERINGS,
+    "rating": ("rating", "-created_at", "-id"),
+    "-rating": ("-rating", "-created_at", "-id"),
+}
 
 
 class ReviewRepository:
@@ -100,4 +107,4 @@ class ReviewRepository:
             reviews = reviews.filter(rating=filters["rating"])
         if filters.get("is_active") is not None:
             reviews = reviews.filter(is_active=filters["is_active"])
-        return reviews
+        return apply_ordering(reviews, ORDERINGS, filters.get("ordering"))

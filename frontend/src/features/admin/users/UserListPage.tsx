@@ -5,6 +5,7 @@ import { FilterMenu } from '../../../components/common/FilterMenu'
 import { LoadError } from '../../../components/common/LoadError'
 import { PageHeader } from '../../../components/common/PageHeader'
 import { PageLoader } from '../../../components/common/PageLoader'
+import { SortMenu } from '../../../components/common/SortMenu'
 import { Input, Select } from '../../../components/ui/Input'
 import { Pagination } from '../../../components/ui/Pagination'
 import { Table, type TableColumn } from '../../../components/ui/Table'
@@ -14,7 +15,8 @@ import { listUsers } from '../../../services/adminUserService'
 import type { AdminUser } from '../../../types'
 import { formatDate } from '../../../utils/formatDate'
 import { formatName } from '../../../utils/formatName'
-import { parseOption, parsePage, parseText } from '../../../utils/queryParams'
+import { parseOption, parseOrdering, parsePage, parseText } from '../../../utils/queryParams'
+import { NAME_SORT_OPTIONS } from '../../common/sortOptions'
 import { ACCOUNT_STATUS_LABELS, ACCOUNT_STATUSES, ROLE_LABELS, ROLES } from './accountStatus'
 import { AccountStatusBadge } from './AccountStatusBadge'
 
@@ -54,13 +56,14 @@ const columns: TableColumn<AdminUser>[] = [
 export function UserListPage() {
   const { searchParams, updateParams } = useFilterParams()
   const page = parsePage(searchParams.get('page'))
+  const ordering = parseOrdering(searchParams.get('ordering'), NAME_SORT_OPTIONS)
   const search = parseText(searchParams.get('search'))
   const role = parseOption(searchParams.get('role'), ROLES)
   const status = parseOption(searchParams.get('status'), ACCOUNT_STATUSES)
 
   const loadUsers = useCallback(
-    () => listUsers({ search, role, status, page, pageSize: PAGE_SIZE }),
-    [search, role, status, page],
+    () => listUsers({ search, role, status, ordering, page, pageSize: PAGE_SIZE }),
+    [search, role, status, ordering, page],
   )
   const { data, error, errorStatus, loading, reload } = useAsync(loadUsers)
   const hasFilters = FILTER_KEYS.some((key) => searchParams.has(key))
@@ -70,25 +73,28 @@ export function UserListPage() {
       <PageHeader
         title="User management"
         actions={
-          <FilterMenu label="Filter users" filterKeys={FILTER_KEYS}>
-            <Input label="Search" name="search" defaultValue={search ?? ''} maxLength={100} placeholder="Name, email or phone" />
-            <Select label="Role" name="role" defaultValue={role ?? ''}>
-              <option value="">All roles</option>
-              {ROLES.map((option) => (
-                <option key={option} value={option}>
-                  {ROLE_LABELS[option]}
-                </option>
-              ))}
-            </Select>
-            <Select label="Status" name="status" defaultValue={status ?? ''}>
-              <option value="">All statuses</option>
-              {ACCOUNT_STATUSES.map((option) => (
-                <option key={option} value={option}>
-                  {ACCOUNT_STATUS_LABELS[option]}
-                </option>
-              ))}
-            </Select>
-          </FilterMenu>
+          <>
+            <FilterMenu label="Filter users" filterKeys={FILTER_KEYS}>
+              <Input label="Search" name="search" defaultValue={search ?? ''} maxLength={100} placeholder="Name, email or phone" />
+              <Select label="Role" name="role" defaultValue={role ?? ''}>
+                <option value="">All roles</option>
+                {ROLES.map((option) => (
+                  <option key={option} value={option}>
+                    {ROLE_LABELS[option]}
+                  </option>
+                ))}
+              </Select>
+              <Select label="Status" name="status" defaultValue={status ?? ''}>
+                <option value="">All statuses</option>
+                {ACCOUNT_STATUSES.map((option) => (
+                  <option key={option} value={option}>
+                    {ACCOUNT_STATUS_LABELS[option]}
+                  </option>
+                ))}
+              </Select>
+            </FilterMenu>
+            <SortMenu label="Sort users" options={NAME_SORT_OPTIONS} />
+          </>
         }
       />
 

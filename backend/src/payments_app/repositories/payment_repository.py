@@ -1,5 +1,6 @@
 from django.db.models import F, Prefetch, Q, Sum
 
+from src.common.ordering import DATE_ORDERINGS, apply_ordering
 from src.payments_app.models import (
     CAPTURED_PAYMENT_STATUSES,
     Payment,
@@ -11,6 +12,11 @@ from src.payments_app.models import (
 )
 
 RESERVED_REFUND_STATUSES = (RefundStatus.PENDING, RefundStatus.PROCESSED)
+ORDERINGS = {
+    **DATE_ORDERINGS,
+    "amount": ("amount", "id"),
+    "-amount": ("-amount", "-id"),
+}
 
 
 class PaymentRepository:
@@ -119,7 +125,7 @@ class PaymentRepository:
             payments = payments.filter(created_at__date__lte=filters["date_to"])
         if filters.get("search"):
             payments = payments.filter(cls._search_filter(filters["search"]))
-        return cls._with_details(payments)
+        return cls._with_details(apply_ordering(payments, ORDERINGS, filters.get("ordering")))
 
     @staticmethod
     def _captured():

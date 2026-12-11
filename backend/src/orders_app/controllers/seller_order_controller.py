@@ -2,8 +2,8 @@ from rest_framework.views import APIView
 
 from src.common.controller_responses import item_response, paginated_response, validated_body, validated_query
 from src.orders_app.serializers.order_serializer import (
-    OrderListQuerySerializer,
     SellerCancelItemsSerializer,
+    SellerOrderListQuerySerializer,
     SellerOrderSerializer,
 )
 from src.orders_app.services.seller_order_service import SellerOrderService
@@ -14,8 +14,8 @@ class SellerOrderListController(APIView):
     permission_classes = [IsSeller]
 
     def get(self, request):
-        query = validated_query(OrderListQuerySerializer, request)
-        orders = SellerOrderService().list_my_orders(request.user, query.get("status"))
+        query = validated_query(SellerOrderListQuerySerializer, request)
+        orders = SellerOrderService().list_my_orders(request.user, query.get("status"), query.get("ordering"))
         return paginated_response(request, self, orders, SellerOrderSerializer, "Orders retrieved successfully.")
 
 

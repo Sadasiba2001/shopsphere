@@ -1,4 +1,4 @@
-import type { AdminPayment, AdminRefund, Paginated, PaymentStatus } from '../types'
+import type { AdminPayment, AdminRefund, AmountOrdering, Paginated, PaymentStatus } from '../types'
 import { apiRequest } from './api'
 
 export interface AdminPaymentListParams {
@@ -7,6 +7,7 @@ export interface AdminPaymentListParams {
   orderNumber?: string
   dateFrom?: string
   dateTo?: string
+  ordering?: AmountOrdering
   page?: number
   pageSize?: number
 }
@@ -28,6 +29,7 @@ export async function listAdminPayments({
   orderNumber,
   dateFrom,
   dateTo,
+  ordering,
   page,
   pageSize,
 }: AdminPaymentListParams = {}): Promise<Paginated<AdminPayment>> {
@@ -38,6 +40,7 @@ export async function listAdminPayments({
       order_number: orderNumber,
       date_from: dateFrom,
       date_to: dateTo,
+      ordering,
       page,
       page_size: pageSize,
     },

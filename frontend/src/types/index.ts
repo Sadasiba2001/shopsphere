@@ -203,7 +203,13 @@ export interface ManagedProduct extends CatalogProduct {
 
 export type AdminProduct = ManagedProduct
 
-export type ProductOrdering = 'newest' | 'oldest' | 'price' | '-price' | 'name' | '-name'
+export type DateOrdering = 'newest' | 'oldest'
+export type NameOrdering = DateOrdering | 'name' | '-name'
+export type AmountOrdering = DateOrdering | 'amount' | '-amount'
+export type RatingOrdering = DateOrdering | 'rating' | '-rating'
+export type CodeOrdering = DateOrdering | 'code' | '-code'
+export type ProductOrdering = NameOrdering | 'price' | '-price'
+export type InventoryOrdering = NameOrdering | 'quantity' | '-quantity'
 
 export interface InventoryProduct {
   id: number

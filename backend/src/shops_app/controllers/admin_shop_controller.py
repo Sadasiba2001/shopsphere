@@ -24,6 +24,7 @@ class AdminShopListController(APIView):
         shops = ShopApprovalService().list_shops(
             query.validated_data.get("status"),
             query.validated_data.get("search"),
+            query.validated_data.get("ordering"),
         )
         paginator = StandardPagination()
         page = paginator.paginate_queryset(shops, request, view=self)

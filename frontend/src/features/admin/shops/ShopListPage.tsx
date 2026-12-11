@@ -3,6 +3,7 @@ import { Link, Navigate, useSearchParams } from 'react-router-dom'
 
 import { PageHeader } from '../../../components/common/PageHeader'
 import { PageLoader } from '../../../components/common/PageLoader'
+import { SortMenu } from '../../../components/common/SortMenu'
 import { Alert } from '../../../components/ui/Alert'
 import { Button } from '../../../components/ui/Button'
 import { Pagination } from '../../../components/ui/Pagination'
@@ -12,8 +13,10 @@ import { listShops } from '../../../services/adminShopService'
 import type { AdminShop, ShopStatus } from '../../../types'
 import { formatDate } from '../../../utils/formatDate'
 import { formatName } from '../../../utils/formatName'
+import { parseOrdering } from '../../../utils/queryParams'
 import { ShopStatusBadge } from '../../common/ShopStatusBadge'
 import { isShopStatus, SHOP_STATUS_LABELS, SHOP_STATUSES } from '../../common/shopStatus'
+import { NAME_SORT_OPTIONS } from '../../common/sortOptions'
 
 const PAGE_SIZE = 20
 const PENDING_APPROVALS_PATH = '/admin/shops/pending'
@@ -94,10 +97,14 @@ function emptyMessage(mode: ShopListPageProps['mode'], status: ShopStatus | unde
 export function ShopListPage({ mode }: ShopListPageProps) {
   const [searchParams, setSearchParams] = useSearchParams()
   const page = parsePage(searchParams.get('page'))
+  const ordering = parseOrdering(searchParams.get('ordering'), NAME_SORT_OPTIONS)
   const statusParam = searchParams.get('status')
   const status: ShopStatus | undefined = mode === 'pending' ? 'PENDING' : isShopStatus(statusParam) ? statusParam : undefined
 
-  const loadShops = useCallback(() => listShops({ status, page, pageSize: PAGE_SIZE }), [status, page])
+  const loadShops = useCallback(
+    () => listShops({ status, ordering, page, pageSize: PAGE_SIZE }),
+    [status, ordering, page],
+  )
   const { data, error, errorStatus, loading, reload } = useAsync(loadShops)
 
   const updateParams = (changes: { status?: ShopStatus | null; page?: number }) => {
@@ -126,7 +133,10 @@ export function ShopListPage({ mode }: ShopListPageProps) {
 
   return (
     <div>
-      <PageHeader title={mode === 'pending' ? 'Pending approvals' : 'All shops'} />
+      <PageHeader
+        title={mode === 'pending' ? 'Pending approvals' : 'All shops'}
+        actions={<SortMenu label="Sort shops" options={NAME_SORT_OPTIONS} />}
+      />
 
       {mode === 'all' && (
         <div className="tabs page-tabs" role="tablist" aria-label="Filter shops by status">

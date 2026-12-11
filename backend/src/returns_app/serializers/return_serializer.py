@@ -1,9 +1,11 @@
 from rest_framework import serializers
 
 from src.cart_app.services.cart_pricing import money
+from src.common.ordering import ordering_field
 from src.common.serializers import RejectUnknownFieldsMixin
 from src.orders_app.serializers.order_serializer import MONEY_FIELD_OPTIONS, OrderItemSerializer
 from src.returns_app.models import NOTE_LENGTH, ReturnReason, ReturnRequest, ReturnStatus, ReturnStatusHistory
+from src.returns_app.repositories.return_repository import ORDERINGS
 from src.returns_app.services.return_policy import (
     ADMIN_TRANSITIONS,
     CUSTOMER_TRANSITIONS,
@@ -41,7 +43,11 @@ class ReturnListQuerySerializer(serializers.Serializer):
     status = serializers.ChoiceField(choices=ReturnStatus.choices, required=False)
 
 
-class AdminReturnListQuerySerializer(ReturnListQuerySerializer):
+class SellerReturnListQuerySerializer(ReturnListQuerySerializer):
+    ordering = ordering_field(ORDERINGS)
+
+
+class AdminReturnListQuerySerializer(SellerReturnListQuerySerializer):
     search = serializers.CharField(max_length=40, required=False, allow_blank=True)
     shop = serializers.IntegerField(min_value=1, required=False)
 

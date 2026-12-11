@@ -1,9 +1,10 @@
-import type { Coupon, CouponInput, Paginated } from '../types'
+import type { CodeOrdering, Coupon, CouponInput, Paginated } from '../types'
 import { apiRequest } from './api'
 
 export interface CouponListParams {
   search?: string
   isActive?: boolean
+  ordering?: CodeOrdering
   page: number
   pageSize: number
 }
@@ -18,9 +19,15 @@ async function couponRequest(path: string, method: 'GET' | 'POST' | 'PATCH', bod
   return { coupon: response.data.coupon, message: response.message }
 }
 
-export async function listCoupons({ search, isActive, page, pageSize }: CouponListParams): Promise<Paginated<Coupon>> {
+export async function listCoupons({
+  search,
+  isActive,
+  ordering,
+  page,
+  pageSize,
+}: CouponListParams): Promise<Paginated<Coupon>> {
   const response = await apiRequest<Paginated<Coupon>>('/coupons/admin/', {
-    query: { search, is_active: isActive, page, page_size: pageSize },
+    query: { search, is_active: isActive, ordering, page, page_size: pageSize },
   })
   return response.data
 }

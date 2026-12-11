@@ -1,10 +1,11 @@
-import type { OrderStatus, Paginated, SellerOrder } from '../types'
+import type { DateOrdering, OrderStatus, Paginated, SellerOrder } from '../types'
 import { apiRequest } from './api'
 
 export type SellerOrderAction = 'confirm' | 'process' | 'ship' | 'deliver'
 
 export interface SellerOrderListParams {
   status?: OrderStatus
+  ordering?: DateOrdering
   page?: number
   pageSize?: number
 }
@@ -14,11 +15,11 @@ export interface SellerOrderResult {
   message: string
 }
 
-export async function listSellerOrders({ status, page, pageSize }: SellerOrderListParams = {}): Promise<
+export async function listSellerOrders({ status, ordering, page, pageSize }: SellerOrderListParams = {}): Promise<
   Paginated<SellerOrder>
 > {
   const response = await apiRequest<Paginated<SellerOrder>>('/orders/seller/', {
-    query: { status, page, page_size: pageSize },
+    query: { status, ordering, page, page_size: pageSize },
   })
   return response.data
 }

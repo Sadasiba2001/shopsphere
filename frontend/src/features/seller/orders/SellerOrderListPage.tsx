@@ -3,6 +3,7 @@ import { Link } from 'react-router-dom'
 
 import { PageHeader } from '../../../components/common/PageHeader'
 import { PageLoader } from '../../../components/common/PageLoader'
+import { SortMenu } from '../../../components/common/SortMenu'
 import { Alert } from '../../../components/ui/Alert'
 import { Button } from '../../../components/ui/Button'
 import { Pagination } from '../../../components/ui/Pagination'
@@ -13,9 +14,10 @@ import { listSellerOrders } from '../../../services/sellerOrderService'
 import type { SellerOrder } from '../../../types'
 import { formatCurrency } from '../../../utils/formatCurrency'
 import { formatDate } from '../../../utils/formatDate'
-import { parseOption, parsePage } from '../../../utils/queryParams'
+import { parseOption, parseOrdering, parsePage } from '../../../utils/queryParams'
 import { OrderStatusBadge } from '../../common/OrderStatusBadge'
 import { ORDER_STATUS_LABELS, ORDER_STATUSES } from '../../common/orderStatus'
+import { DATE_SORT_OPTIONS } from '../../common/sortOptions'
 
 const PAGE_SIZE = 20
 
@@ -56,14 +58,18 @@ const columns: TableColumn<SellerOrder>[] = [
 export function SellerOrderListPage() {
   const { searchParams, updateParams } = useFilterParams()
   const page = parsePage(searchParams.get('page'))
+  const ordering = parseOrdering(searchParams.get('ordering'), DATE_SORT_OPTIONS)
   const status = parseOption(searchParams.get('status'), ORDER_STATUSES)
 
-  const loadOrders = useCallback(() => listSellerOrders({ status, page, pageSize: PAGE_SIZE }), [status, page])
+  const loadOrders = useCallback(
+    () => listSellerOrders({ status, ordering, page, pageSize: PAGE_SIZE }),
+    [status, ordering, page],
+  )
   const { data, error, errorStatus, loading, reload } = useAsync(loadOrders)
 
   return (
     <div>
-      <PageHeader title="Orders" />
+      <PageHeader title="Orders" actions={<SortMenu label="Sort orders" options={DATE_SORT_OPTIONS} />} />
 
       <div className="tabs page-tabs" role="tablist" aria-label="Filter orders by item status">
         {[undefined, ...ORDER_STATUSES].map((tabStatus) => (

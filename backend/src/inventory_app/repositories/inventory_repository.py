@@ -1,8 +1,19 @@
 from django.db.models import F, Q
 from django.utils import timezone
 
+from src.common.ordering import apply_ordering
 from src.inventory_app.models import Inventory
 from src.products_app.repositories.category_repository import CategoryRepository
+
+ORDERINGS = {
+    "newest": ("-product__created_at", "-product_id"),
+    "oldest": ("product__created_at", "product_id"),
+    "name": ("product__name", "product_id"),
+    "-name": ("-product__name", "-product_id"),
+    "quantity": ("available_quantity", "product_id"),
+    "-quantity": ("-available_quantity", "-product_id"),
+}
+LOW_STOCK_ORDERING = "quantity"
 
 
 class InventoryRepository:
@@ -75,7 +86,8 @@ class InventoryRepository:
             )
         if filters.get("shop") is not None:
             inventories = inventories.filter(product__shop_id=filters["shop"])
+        ordering = filters.get("ordering")
         if filters.get("low_stock"):
             inventories = inventories.filter(available_quantity__lte=F("low_stock_threshold"))
-            return inventories.order_by("available_quantity", "product_id")
-        return inventories.order_by("-product__created_at", "-product_id")
+            ordering = ordering or LOW_STOCK_ORDERING
+        return apply_ordering(inventories, ORDERINGS, ordering)

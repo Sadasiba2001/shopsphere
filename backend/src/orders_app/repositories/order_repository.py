@@ -1,7 +1,14 @@
 from django.db.models import Prefetch
 from django.utils import timezone
 
+from src.common.ordering import DATE_ORDERINGS, apply_ordering
 from src.orders_app.models import Order, OrderItem, OrderStatus, OrderStatusHistory
+
+ADMIN_ORDERINGS = {
+    **DATE_ORDERINGS,
+    "amount": ("total_amount", "id"),
+    "-amount": ("-total_amount", "-id"),
+}
 
 
 class OrderRepository:
@@ -54,11 +61,12 @@ class OrderRepository:
         return cls._with_items(orders, shop_id).first()
 
     @classmethod
-    def list_for_shop(cls, shop_id, status=None):
+    def list_for_shop(cls, shop_id, status=None, ordering=None):
         item_filter = {"items__shop_id": shop_id}
         if status:
             item_filter["items__status"] = status
-        return cls._with_items(Order.objects.filter(**item_filter).distinct(), shop_id)
+        orders = apply_ordering(Order.objects.filter(**item_filter).distinct(), DATE_ORDERINGS, ordering)
+        return cls._with_items(orders, shop_id)
 
     @classmethod
     def get_by_id(cls, order_id):
@@ -77,7 +85,7 @@ class OrderRepository:
             orders = orders.filter(customer_id=filters["customer"])
         if filters.get("shop") is not None:
             orders = orders.filter(items__shop_id=filters["shop"]).distinct()
-        return cls._with_items(orders)
+        return cls._with_items(apply_ordering(orders, ADMIN_ORDERINGS, filters.get("ordering")))
 
     @staticmethod
     def lock(order_id):

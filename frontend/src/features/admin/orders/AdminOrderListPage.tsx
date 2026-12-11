@@ -4,6 +4,7 @@ import { Link } from 'react-router-dom'
 import { FilterMenu } from '../../../components/common/FilterMenu'
 import { PageHeader } from '../../../components/common/PageHeader'
 import { PageLoader } from '../../../components/common/PageLoader'
+import { SortMenu } from '../../../components/common/SortMenu'
 import { Alert } from '../../../components/ui/Alert'
 import { Button } from '../../../components/ui/Button'
 import { Input, Select } from '../../../components/ui/Input'
@@ -16,11 +17,12 @@ import type { AdminOrder } from '../../../types'
 import { formatCurrency } from '../../../utils/formatCurrency'
 import { formatDate } from '../../../utils/formatDate'
 import { formatName } from '../../../utils/formatName'
-import { parseId, parseOption, parsePage, parseText } from '../../../utils/queryParams'
+import { parseId, parseOption, parseOrdering, parsePage, parseText } from '../../../utils/queryParams'
 import { OrderPaymentBadge } from '../../common/PaymentBadges'
 import { ORDER_PAYMENT_STATUS_LABELS, ORDER_PAYMENT_STATUSES } from '../../common/paymentStatus'
 import { OrderStatusBadge } from '../../common/OrderStatusBadge'
 import { ORDER_STATUS_LABELS, ORDER_STATUSES } from '../../common/orderStatus'
+import { AMOUNT_SORT_OPTIONS } from '../../common/sortOptions'
 import { ShopFilterChip } from '../shared/ShopFilterChip'
 
 const PAGE_SIZE = 20
@@ -79,6 +81,7 @@ const columns: TableColumn<AdminOrder>[] = [
 export function AdminOrderListPage() {
   const { searchParams, updateParams } = useFilterParams()
   const page = parsePage(searchParams.get('page'))
+  const ordering = parseOrdering(searchParams.get('ordering'), AMOUNT_SORT_OPTIONS)
   const status = parseOption(searchParams.get('status'), ORDER_STATUSES)
   const paymentStatus = parseOption(searchParams.get('payment_status'), ORDER_PAYMENT_STATUSES)
   const search = parseText(searchParams.get('search'))
@@ -86,8 +89,8 @@ export function AdminOrderListPage() {
   const shop = parseId(searchParams.get('shop'))
 
   const loadOrders = useCallback(
-    () => listAdminOrders({ status, paymentStatus, search, customer, shop, page, pageSize: PAGE_SIZE }),
-    [status, paymentStatus, search, customer, shop, page],
+    () => listAdminOrders({ status, paymentStatus, search, customer, shop, ordering, page, pageSize: PAGE_SIZE }),
+    [status, paymentStatus, search, customer, shop, ordering, page],
   )
   const { data, error, errorStatus, loading, reload } = useAsync(loadOrders)
   const hasFilters = FILTER_KEYS.some((key) => searchParams.has(key))
@@ -97,26 +100,29 @@ export function AdminOrderListPage() {
       <PageHeader
         title="Orders"
         actions={
-          <FilterMenu label="Filter orders" filterKeys={FILTER_KEYS}>
-            <Input label="Order number" name="search" defaultValue={search ?? ''} maxLength={32} placeholder="ORD-…" />
-            <Select label="Status" name="status" defaultValue={status ?? ''}>
-              <option value="">All statuses</option>
-              {ORDER_STATUSES.map((option) => (
-                <option key={option} value={option}>
-                  {ORDER_STATUS_LABELS[option]}
-                </option>
-              ))}
-            </Select>
-            <Select label="Payment" name="payment_status" defaultValue={paymentStatus ?? ''}>
-              <option value="">Any payment status</option>
-              {ORDER_PAYMENT_STATUSES.map((option) => (
-                <option key={option} value={option}>
-                  {ORDER_PAYMENT_STATUS_LABELS[option]}
-                </option>
-              ))}
-            </Select>
-            <Input label="Customer ID" name="customer" type="number" min={1} defaultValue={customer ?? ''} />
-          </FilterMenu>
+          <>
+            <FilterMenu label="Filter orders" filterKeys={FILTER_KEYS}>
+              <Input label="Order number" name="search" defaultValue={search ?? ''} maxLength={32} placeholder="ORD-…" />
+              <Select label="Status" name="status" defaultValue={status ?? ''}>
+                <option value="">All statuses</option>
+                {ORDER_STATUSES.map((option) => (
+                  <option key={option} value={option}>
+                    {ORDER_STATUS_LABELS[option]}
+                  </option>
+                ))}
+              </Select>
+              <Select label="Payment" name="payment_status" defaultValue={paymentStatus ?? ''}>
+                <option value="">Any payment status</option>
+                {ORDER_PAYMENT_STATUSES.map((option) => (
+                  <option key={option} value={option}>
+                    {ORDER_PAYMENT_STATUS_LABELS[option]}
+                  </option>
+                ))}
+              </Select>
+              <Input label="Customer ID" name="customer" type="number" min={1} defaultValue={customer ?? ''} />
+            </FilterMenu>
+            <SortMenu label="Sort orders" options={AMOUNT_SORT_OPTIONS} />
+          </>
         }
       />
 

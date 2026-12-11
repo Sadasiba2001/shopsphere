@@ -2,9 +2,9 @@ from rest_framework.views import APIView
 
 from src.common.controller_responses import item_response, paginated_response, validated_body, validated_query
 from src.returns_app.serializers.return_serializer import (
-    ReturnListQuerySerializer,
     ReturnNoteSerializer,
     ReturnRejectSerializer,
+    SellerReturnListQuerySerializer,
     SellerReturnSerializer,
 )
 from src.returns_app.services.return_policy import SELLER_ACCEPT, SELLER_REJECT
@@ -16,8 +16,8 @@ class SellerReturnListController(APIView):
     permission_classes = [IsSeller]
 
     def get(self, request):
-        filters = validated_query(ReturnListQuerySerializer, request)
-        returns = SellerReturnService().list_shop_returns(request.user, filters.get("status"))
+        filters = validated_query(SellerReturnListQuerySerializer, request)
+        returns = SellerReturnService().list_shop_returns(request.user, filters.get("status"), filters.get("ordering"))
         return paginated_response(request, self, returns, SellerReturnSerializer, "Returns retrieved successfully.")
 
 

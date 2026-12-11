@@ -1,7 +1,9 @@
 from rest_framework import serializers
 
+from src.common.ordering import ordering_field
 from src.common.serializers import RejectUnknownFieldsMixin
 from src.shops_app.models import Shop, ShopApprovalStatus
+from src.shops_app.repositories.shop_repository import ORDERINGS
 from src.shops_app.services import shop_status_policy
 from src.shops_app.validators import (
     country_code_validator,
@@ -61,6 +63,7 @@ class AdminActionReasonSerializer(RejectUnknownFieldsMixin, serializers.Serializ
 class ShopListQuerySerializer(serializers.Serializer):
     status = serializers.ChoiceField(choices=ShopApprovalStatus.choices, required=False)
     search = serializers.CharField(max_length=150, required=False, allow_blank=True)
+    ordering = ordering_field(ORDERINGS)
 
 
 class UserSummarySerializer(serializers.ModelSerializer):

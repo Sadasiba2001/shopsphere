@@ -1,3 +1,4 @@
+from src.common.ordering import DATE_ORDERINGS, apply_ordering
 from src.inventory_app.models import StockMovement
 
 
@@ -46,4 +47,4 @@ class StockMovementRepository:
             movements = movements.filter(inventory__product__shop_id=filters["shop"])
         if filters.get("reference"):
             movements = movements.filter(reference=filters["reference"])
-        return movements.order_by("-created_at", "-id")
+        return apply_ordering(movements, DATE_ORDERINGS, filters.get("ordering"))

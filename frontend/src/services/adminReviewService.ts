@@ -1,10 +1,11 @@
-import type { AdminReview, Paginated } from '../types'
+import type { AdminReview, Paginated, RatingOrdering } from '../types'
 import { apiRequest } from './api'
 
 export interface AdminReviewParams {
   search?: string
   rating?: number
   isActive?: boolean
+  ordering?: RatingOrdering
   page: number
   pageSize: number
 }
@@ -20,6 +21,7 @@ export async function listAdminReviews(params: AdminReviewParams): Promise<Pagin
       search: params.search,
       rating: params.rating,
       is_active: params.isActive,
+      ordering: params.ordering,
       page: params.page,
       page_size: params.pageSize,
     },

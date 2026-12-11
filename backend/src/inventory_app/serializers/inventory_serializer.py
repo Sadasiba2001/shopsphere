@@ -1,7 +1,9 @@
 from rest_framework import serializers
 
+from src.common.ordering import DATE_ORDERINGS, ordering_field
 from src.common.serializers import RejectUnknownFieldsMixin
 from src.inventory_app.models import MAX_STOCK_QUANTITY, Inventory, MovementType, StockMovement
+from src.inventory_app.repositories.inventory_repository import ORDERINGS
 from src.products_app.models import Product
 from src.products_app.serializers.product_serializer import ShopSummarySerializer
 from src.shops_app.serializers.shop_serializer import UserSummarySerializer
@@ -31,6 +33,7 @@ class LowStockThresholdSerializer(RejectUnknownFieldsMixin, serializers.Serializ
 class InventoryListQuerySerializer(serializers.Serializer):
     search = serializers.CharField(required=False, max_length=100)
     category = serializers.IntegerField(required=False, min_value=1)
+    ordering = ordering_field(ORDERINGS)
 
 
 class AdminInventoryListQuerySerializer(InventoryListQuerySerializer):
@@ -41,6 +44,7 @@ class MovementListQuerySerializer(serializers.Serializer):
     movement_type = serializers.ChoiceField(choices=MovementType.choices, required=False)
     date_from = serializers.DateField(required=False)
     date_to = serializers.DateField(required=False)
+    ordering = ordering_field(DATE_ORDERINGS)
 
     def validate(self, attrs):
         date_from, date_to = attrs.get("date_from"), attrs.get("date_to")

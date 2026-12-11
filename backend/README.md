@@ -121,6 +121,10 @@ python manage.py migrate          # apply them
 - Switching does not copy data: SQLite and Supabase are separate databases.
 - Run the test suite with `APP_ENV=DEV`.
 
+## List ordering
+
+Inventory, stock movement, order, payment, return, review, coupon, shop and user lists for sellers and admins accept `ordering`. `newest` (the default) and `oldest` always work, and the sections below name the extra values. Other values return `400`.
+
 ## User management API
 
 Base path: `/api/users/`. Authenticated endpoints need `Authorization: Bearer <access token>`.
@@ -160,7 +164,7 @@ Superusers get `role=ADMIN` and `is_staff=True`. The `IsAdmin` permission requir
 
 | Method | Endpoint | Role | Purpose |
 |---|---|---|---|
-| GET | `admin/?search=&role=&status=` | Admin | Paginated users. `search` matches email, name and phone; `status` is `ACTIVE`, `SUSPENDED`, `DEACTIVATED` or `DELETED`; deleted accounts are only listed with `status=DELETED` |
+| GET | `admin/?search=&role=&status=` | Admin | Paginated users. `search` matches email, name and phone; `status` is `ACTIVE`, `SUSPENDED`, `DEACTIVATED` or `DELETED`; deleted accounts are only listed with `status=DELETED`. `ordering` also accepts `name`, `-name` |
 | GET | `admin/{id}/` | Admin | User plus the history of admin actions |
 | POST | `admin/{id}/suspend/` | Admin | `reason` required |
 | POST | `admin/{id}/deactivate/` | Admin | `reason` required |
@@ -206,7 +210,7 @@ Base path: `/api/shops/`. One shop per seller (MVP). The owner is always the aut
 | PATCH | `me/` | Seller | Update business details (see editing rules) |
 | POST | `me/submit/` | Seller | `DRAFT → PENDING` when required details are complete |
 | POST | `me/resubmit/` | Seller | `REJECTED → PENDING`; changes are optional, rejection reason is cleared |
-| GET | `admin/?status=PENDING&page=1&page_size=20` | Admin | Paginated list, optional status filter |
+| GET | `admin/?status=PENDING&page=1&page_size=20` | Admin | Paginated list, optional status filter. `ordering` also accepts `name`, `-name` |
 | GET | `admin/{id}/` | Admin | Shop with owner and reviewer |
 | POST | `admin/{id}/approve/` | Admin | `PENDING → APPROVED` |
 | POST | `admin/{id}/reject/` | Admin | `PENDING → REJECTED`, body `{"reason": "..."}` required |
@@ -313,7 +317,7 @@ Base path: `/api/inventory/`. Every product has exactly one inventory row, creat
 | Method | Endpoint | Role | Purpose |
 |---|---|---|---|
 | GET | `my/?search=&category=` | Seller | Own inventory, paginated |
-| GET | `my/low-stock/` | Seller | Own products with `available_quantity <= low_stock_threshold`, lowest first |
+| GET | `my/low-stock/` | Seller | Own products with `available_quantity <= low_stock_threshold`, lowest first unless `ordering` is set |
 | GET, PATCH | `my/{product_id}/` | Seller | View stock / set `low_stock_threshold` |
 | POST | `my/{product_id}/stock-in/` | Seller (approved shop) | `quantity` (> 0), optional `reason`, `reference` |
 | POST | `my/{product_id}/stock-out/` | Seller (approved shop) | `quantity` (> 0), `reason` required |
@@ -325,6 +329,8 @@ Base path: `/api/inventory/`. Every product has exactly one inventory row, creat
 | POST | `admin/{product_id}/adjust/` | Admin | Correction with `new_quantity` and required `reason` |
 | GET | `admin/movements/?shop=&product=&movement_type=&reference=&date_from=&date_to=` | Admin | All movements |
 | GET | `admin/{product_id}/movements/` | Admin | One product's movements |
+
+Inventory lists accept `ordering`: `newest`, `oldest`, `name`, `-name`, `quantity`, `-quantity`. Movement lists accept `newest` and `oldest`.
 
 Rules:
 
@@ -377,7 +383,7 @@ SQLite ignores `select_for_update()` and locks the whole database for writes. Th
 
 | Method | Path | Purpose |
 |---|---|---|
-| GET, POST | `/api/coupons/admin/` | List (filters `search`, `is_active`) or create |
+| GET, POST | `/api/coupons/admin/` | List (filters `search`, `is_active`; `ordering` also accepts `code`, `-code`) or create |
 | GET, PATCH | `/api/coupons/admin/<id>/` | View or edit. The code cannot be changed |
 | POST | `/api/coupons/admin/<id>/activate/`, `/deactivate/` | Switch a coupon on or off |
 
@@ -399,8 +405,8 @@ Customers send `coupon_code` to `POST /api/customer/checkout/preview/` and `POST
 | GET, POST | `/api/customer/reviews/` | Customer | Own reviews, or add one (`product_id`, `rating` 1-5, optional `title`, `comment`) |
 | PATCH, DELETE | `/api/customer/reviews/<id>/` | Customer | Edit or delete an own review |
 | GET | `/api/customer/reviews/product/<product_id>/` | Customer | `can_review` and the customer's review of the product |
-| GET | `/api/reviews/seller/` | Seller | Active reviews of the seller's products. Filters `product`, `rating` |
-| GET | `/api/reviews/admin/`, `/api/reviews/admin/<id>/` | Admin | All reviews. Filters `search`, `product`, `rating`, `is_active` |
+| GET | `/api/reviews/seller/` | Seller | Active reviews of the seller's products. Filters `product`, `rating`. `ordering` also accepts `rating`, `-rating` |
+| GET | `/api/reviews/admin/`, `/api/reviews/admin/<id>/` | Admin | All reviews. Filters `search`, `product`, `rating`, `is_active`. `ordering` also accepts `rating`, `-rating` |
 | POST | `/api/reviews/admin/<id>/deactivate/` | Admin | Hide a review. `reason` is required |
 | POST | `/api/reviews/admin/<id>/activate/` | Admin | Show it again. `reason` is optional |
 
@@ -440,11 +446,11 @@ Sellers see and change only the items of their own shop.
 
 | Method | Path | Purpose |
 |---|---|---|
-| GET | `/`, `/<id>/` | Orders with own items, filter `status` |
+| GET | `/`, `/<id>/` | Orders with own items, filter `status`, `ordering` |
 | POST | `/<id>/confirm/`, `/process/`, `/ship/`, `/deliver/` | Move own items forward |
 | POST | `/<id>/cancel/` | Cancel own items. `reason` is required, `item_ids` limits it to some items |
 
-Admins can read all orders at `/api/orders/admin/` but cannot change them.
+Admins can read all orders at `/api/orders/admin/` but cannot change them. `ordering` also accepts `amount`, `-amount`.
 
 ### Cancellation rules
 
@@ -478,7 +484,7 @@ Payments only work with `APP_ENV=DEV` and `rzp_test_` keys. Without keys the end
 
 | Method | Path | Purpose |
 |---|---|---|
-| GET | `/admin/` | All payments, filters `status`, `search`, `order_number`, `date_from`, `date_to` |
+| GET | `/admin/` | All payments, filters `status`, `search`, `order_number`, `date_from`, `date_to`. `ordering` also accepts `amount`, `-amount` |
 | GET | `/admin/<id>/` | Payment with `refundable_amount`, refunds and transactions |
 | POST | `/admin/<id>/sync/` | Reads the payment status from Razorpay |
 | POST | `/admin/refunds/` | Body `payment_id`, `reason`, optional `amount` (omit for the full balance) |
@@ -524,9 +530,9 @@ Customers return whole order lines. Orders keep their status and totals; returns
 | GET | `/api/customer/returns/<id>/` | Customer | Own return |
 | POST | `/api/customer/returns/<id>/cancel/` | Customer | Cancel an open return |
 | GET | `/api/customer/returns/order/<order_id>/` | Customer | Which items of an order can be returned, and why not |
-| GET | `/api/returns/seller/`, `/api/returns/seller/<id>/` | Seller | Returns of the seller's shop |
+| GET | `/api/returns/seller/`, `/api/returns/seller/<id>/` | Seller | Returns of the seller's shop. `ordering` also accepts `amount`, `-amount` |
 | POST | `/api/returns/seller/<id>/accept/`, `/reject/` | Seller | Body `note` (required to reject) |
-| GET | `/api/returns/admin/`, `/api/returns/admin/<id>/` | Admin | All returns, filters `status`, `shop`, `search` |
+| GET | `/api/returns/admin/`, `/api/returns/admin/<id>/` | Admin | All returns, filters `status`, `shop`, `search`. `ordering` also accepts `amount`, `-amount` |
 | POST | `/api/returns/admin/<id>/approve/`, `/reject/` | Admin | Body `note` (required to reject) |
 | POST | `/api/returns/admin/<id>/complete/` | Admin | Body `restock`, optional `note`. Starts the refund |
 | POST | `/api/returns/admin/<id>/refund/` | Admin | Repeats a failed or missing refund |

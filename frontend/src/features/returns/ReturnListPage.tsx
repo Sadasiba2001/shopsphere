@@ -5,6 +5,7 @@ import { FilterMenu } from '../../components/common/FilterMenu'
 import { LoadError } from '../../components/common/LoadError'
 import { PageHeader } from '../../components/common/PageHeader'
 import { PageLoader } from '../../components/common/PageLoader'
+import { SortMenu } from '../../components/common/SortMenu'
 import { Alert } from '../../components/ui/Alert'
 import { Input, Select } from '../../components/ui/Input'
 import { Pagination } from '../../components/ui/Pagination'
@@ -15,7 +16,8 @@ import { listReturns, type ReturnScope } from '../../services/returnService'
 import type { ReturnRequest } from '../../types'
 import { formatCurrency } from '../../utils/formatCurrency'
 import { formatDate } from '../../utils/formatDate'
-import { parseOption, parsePage, parseText } from '../../utils/queryParams'
+import { parseOption, parseOrdering, parsePage, parseText } from '../../utils/queryParams'
+import { AMOUNT_SORT_OPTIONS } from '../common/sortOptions'
 import { RETURN_SCOPES } from './returnScopes'
 import { RETURN_REASON_LABELS, RETURN_STATUS_LABELS, RETURN_STATUSES } from './returnStatus'
 import { ReturnStatusBadge } from './ReturnStatusBadge'
@@ -51,11 +53,12 @@ export function ReturnListPage({ scope }: { scope: ReturnScope }) {
   const config = RETURN_SCOPES[scope]
   const { searchParams, updateParams } = useFilterParams()
   const page = parsePage(searchParams.get('page'))
+  const ordering = parseOrdering(searchParams.get('ordering'), AMOUNT_SORT_OPTIONS)
   const status = parseOption(searchParams.get('status'), RETURN_STATUSES)
   const search = scope === 'admin' ? parseText(searchParams.get('search')) : undefined
   const loadReturns = useCallback(
-    () => listReturns(scope, { status, search, page, pageSize: PAGE_SIZE }),
-    [scope, status, search, page],
+    () => listReturns(scope, { status, search, ordering, page, pageSize: PAGE_SIZE }),
+    [scope, status, search, ordering, page],
   )
   const { data, error, errorStatus, loading, reload } = useAsync(loadReturns)
   const hasFilters = Boolean(status || search)
@@ -66,25 +69,28 @@ export function ReturnListPage({ scope }: { scope: ReturnScope }) {
       <PageHeader
         title={config.title}
         actions={
-          <FilterMenu label="Filter returns" filterKeys={FILTER_KEYS}>
-            {scope === 'admin' && (
-              <Input
-                label="Search"
-                name="search"
-                defaultValue={search ?? ''}
-                maxLength={40}
-                placeholder="Return or order number"
-              />
-            )}
-            <Select label="Status" name="status" defaultValue={status ?? ''}>
-              <option value="">All statuses</option>
-              {RETURN_STATUSES.map((option) => (
-                <option key={option} value={option}>
-                  {RETURN_STATUS_LABELS[option]}
-                </option>
-              ))}
-            </Select>
-          </FilterMenu>
+          <>
+            <FilterMenu label="Filter returns" filterKeys={FILTER_KEYS}>
+              {scope === 'admin' && (
+                <Input
+                  label="Search"
+                  name="search"
+                  defaultValue={search ?? ''}
+                  maxLength={40}
+                  placeholder="Return or order number"
+                />
+              )}
+              <Select label="Status" name="status" defaultValue={status ?? ''}>
+                <option value="">All statuses</option>
+                {RETURN_STATUSES.map((option) => (
+                  <option key={option} value={option}>
+                    {RETURN_STATUS_LABELS[option]}
+                  </option>
+                ))}
+              </Select>
+            </FilterMenu>
+            <SortMenu label="Sort returns" options={AMOUNT_SORT_OPTIONS} />
+          </>
         }
       />
       {loading && <PageLoader label="Loading returns" />}

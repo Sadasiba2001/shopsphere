@@ -1,9 +1,20 @@
-import type { Inventory, MovementType, Paginated, StockAdjustment, StockIn, StockMovement, StockOut } from '../types'
+import type {
+  DateOrdering,
+  Inventory,
+  InventoryOrdering,
+  MovementType,
+  Paginated,
+  StockAdjustment,
+  StockIn,
+  StockMovement,
+  StockOut,
+} from '../types'
 import { apiRequest } from './api'
 
 export interface SellerInventoryListParams {
   search?: string
   category?: number
+  ordering?: InventoryOrdering
   page?: number
   pageSize?: number
 }
@@ -12,6 +23,7 @@ export interface SellerMovementListParams {
   movementType?: MovementType
   dateFrom?: string
   dateTo?: string
+  ordering?: DateOrdering
   page?: number
   pageSize?: number
 }
@@ -23,7 +35,13 @@ export interface StockChangeResult {
 }
 
 function listQuery(params: SellerInventoryListParams) {
-  return { search: params.search, category: params.category, page: params.page, page_size: params.pageSize }
+  return {
+    search: params.search,
+    category: params.category,
+    ordering: params.ordering,
+    page: params.page,
+    page_size: params.pageSize,
+  }
 }
 
 export async function listMyInventory(params: SellerInventoryListParams = {}): Promise<Paginated<Inventory>> {
@@ -81,6 +99,7 @@ export async function listMyMovements(
       movement_type: params.movementType,
       date_from: params.dateFrom,
       date_to: params.dateTo,
+      ordering: params.ordering,
       page: params.page,
       page_size: params.pageSize,
     },

@@ -1,4 +1,12 @@
-import type { ItemReturnState, Paginated, ReturnAction, ReturnReason, ReturnRequest, ReturnStatus } from '../types'
+import type {
+  AmountOrdering,
+  ItemReturnState,
+  Paginated,
+  ReturnAction,
+  ReturnReason,
+  ReturnRequest,
+  ReturnStatus,
+} from '../types'
 import { apiRequest } from './api'
 
 export type ReturnScope = 'customer' | 'seller' | 'admin'
@@ -12,6 +20,7 @@ const SCOPE_PATHS: Record<ReturnScope, string> = {
 export interface ReturnListParams {
   status?: ReturnStatus
   search?: string
+  ordering?: AmountOrdering
   page: number
   pageSize: number
 }
@@ -32,10 +41,10 @@ interface ReturnPayload {
 
 export async function listReturns(
   scope: ReturnScope,
-  { status, search, page, pageSize }: ReturnListParams,
+  { status, search, ordering, page, pageSize }: ReturnListParams,
 ): Promise<Paginated<ReturnRequest>> {
   const response = await apiRequest<Paginated<ReturnRequest>>(SCOPE_PATHS[scope], {
-    query: { status, search, page, page_size: pageSize },
+    query: { status, search, ordering, page, page_size: pageSize },
   })
   return response.data
 }

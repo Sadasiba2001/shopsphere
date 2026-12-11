@@ -1,5 +1,4 @@
 import type { FilterErrors, FilterValues } from '../../components/common/FilterMenu'
-import type { ProductOrdering } from '../../types'
 
 export const PRICE_PATTERN = /^\d+(\.\d{1,2})?$/
 
@@ -19,12 +18,3 @@ export function priceErrors({ min_price: min = '', max_price: max = '' }: Filter
           : undefined,
   }
 }
-
-export const ORDERING_OPTIONS: { value: ProductOrdering; label: string }[] = [
-  { value: 'newest', label: 'Newest first' },
-  { value: 'oldest', label: 'Oldest first' },
-  { value: 'name', label: 'Name A–Z' },
-  { value: '-name', label: 'Name Z–A' },
-  { value: 'price', label: 'Price: low to high' },
-  { value: '-price', label: 'Price: high to low' },
-]

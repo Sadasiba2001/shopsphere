@@ -1,10 +1,17 @@
 from django.db.models import Count, Q
 from django.utils import timezone
 
+from src.common.ordering import DATE_ORDERINGS, apply_ordering
 from src.coupons_app.models import Coupon, CouponRedemption
 from src.products_app.repositories.category_repository import CategoryRepository
 
 SCOPE_FIELDS = ("products", "categories", "shops")
+
+ORDERINGS = {
+    **DATE_ORDERINGS,
+    "code": ("code", "id"),
+    "-code": ("-code", "-id"),
+}
 
 
 class CouponRepository:
@@ -48,7 +55,7 @@ class CouponRepository:
             coupons = coupons.filter(Q(code__icontains=filters["search"]) | Q(description__icontains=filters["search"]))
         if filters.get("is_active") is not None:
             coupons = coupons.filter(is_active=filters["is_active"])
-        return coupons
+        return apply_ordering(coupons, ORDERINGS, filters.get("ordering"))
 
     @staticmethod
     def scope_ids(coupon):

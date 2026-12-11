@@ -5,6 +5,7 @@ import { FilterMenu } from '../../../components/common/FilterMenu'
 import { NotFound } from '../../../components/common/NotFound'
 import { PageHeader } from '../../../components/common/PageHeader'
 import { PageLoader } from '../../../components/common/PageLoader'
+import { SortMenu } from '../../../components/common/SortMenu'
 import { Alert } from '../../../components/ui/Alert'
 import { Button } from '../../../components/ui/Button'
 import { Pagination } from '../../../components/ui/Pagination'
@@ -14,10 +15,11 @@ import { useFilterParams } from '../../../hooks/useFilterParams'
 import { getMyInventory, listMyMovements, type StockChangeResult } from '../../../services/sellerInventoryService'
 import type { Inventory, Shop } from '../../../types'
 import { formatDateTime } from '../../../utils/formatDate'
-import { parseId, parseOption, parsePage } from '../../../utils/queryParams'
+import { parseId, parseOption, parseOrdering, parsePage } from '../../../utils/queryParams'
 import { MovementFilterFields } from '../../common/MovementFilterFields'
 import { DATE_PATTERN, MOVEMENT_TYPES, movementDateErrors, movementDateRange } from '../../common/movementTypes'
 import { ActiveBadge, StockBadge } from '../../common/StatusBadges'
+import { DATE_SORT_OPTIONS } from '../../common/sortOptions'
 import { SellingLockedNotice } from '../shop/SellingLockedNotice'
 import { ShopRequired } from '../shop/ShopRequired'
 import { sellerMovementColumns } from './sellerMovementColumns'
@@ -30,6 +32,7 @@ const FILTER_KEYS = ['movement_type', 'date_from', 'date_to']
 function StockHistory({ productId }: { productId: number }) {
   const { searchParams, updateParams } = useFilterParams()
   const page = parsePage(searchParams.get('page'))
+  const ordering = parseOrdering(searchParams.get('ordering'), DATE_SORT_OPTIONS)
   const movementType = parseOption(searchParams.get('movement_type'), MOVEMENT_TYPES)
   const rawFrom = searchParams.get('date_from')
   const rawTo = searchParams.get('date_to')
@@ -38,8 +41,8 @@ function StockHistory({ productId }: { productId: number }) {
     rawTo && DATE_PATTERN.test(rawTo) ? rawTo : undefined,
   )
   const loadMovements = useCallback(
-    () => listMyMovements(productId, { movementType, dateFrom, dateTo, page, pageSize: PAGE_SIZE }),
-    [productId, movementType, dateFrom, dateTo, page],
+    () => listMyMovements(productId, { movementType, dateFrom, dateTo, ordering, page, pageSize: PAGE_SIZE }),
+    [productId, movementType, dateFrom, dateTo, ordering, page],
   )
   const { data, error, errorStatus, loading, reload } = useAsync(loadMovements)
   const hasFilters = FILTER_KEYS.some((key) => searchParams.has(key))
@@ -48,16 +51,19 @@ function StockHistory({ productId }: { productId: number }) {
     <section className="card">
       <div className="card-header">
         <h2 className="card-title">Stock history</h2>
-        <FilterMenu label="Filter stock history" filterKeys={FILTER_KEYS} validate={movementDateErrors}>
-          {(errors) => (
-            <MovementFilterFields
-              movementType={movementType}
-              dateFrom={rawFrom ?? undefined}
-              dateTo={rawTo ?? undefined}
-              dateError={errors.date_to}
-            />
-          )}
-        </FilterMenu>
+        <div className="page-actions">
+          <FilterMenu label="Filter stock history" filterKeys={FILTER_KEYS} validate={movementDateErrors}>
+            {(errors) => (
+              <MovementFilterFields
+                movementType={movementType}
+                dateFrom={rawFrom ?? undefined}
+                dateTo={rawTo ?? undefined}
+                dateError={errors.date_to}
+              />
+            )}
+          </FilterMenu>
+          <SortMenu label="Sort stock history" options={DATE_SORT_OPTIONS} />
+        </div>
       </div>
       {loading && <PageLoader label="Loading stock history" />}
       {error && (

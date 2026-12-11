@@ -1,4 +1,4 @@
-import type { AdminCategory, Category, CategoryPathStep } from '../types'
+import type { AdminCategory, Category, CategoryPathStep, NameOrdering } from '../types'
 
 export const MAX_CATEGORY_LEVEL = 3
 
@@ -70,6 +70,24 @@ export function holdsProducts(category: AdminCategory): boolean {
 export function withAncestors<T extends Category>(categories: T[], matches: (category: T) => boolean): T[] {
   const ids = new Set(categories.filter(matches).flatMap((category) => category.path.map((step) => step.id)))
   return categories.filter((category) => ids.has(category.id))
+}
+
+const CATEGORY_COMPARATORS: Record<NameOrdering, (first: AdminCategory, second: AdminCategory) => number> = {
+  name: (first, second) => first.name.localeCompare(second.name),
+  '-name': (first, second) => second.name.localeCompare(first.name),
+  newest: (first, second) => Date.parse(second.created_at) - Date.parse(first.created_at),
+  oldest: (first, second) => Date.parse(first.created_at) - Date.parse(second.created_at),
+}
+
+export function sortCategoryTree(categories: AdminCategory[], ordering: NameOrdering): AdminCategory[] {
+  const compare = CATEGORY_COMPARATORS[ordering]
+  const children = new Map<number | null, AdminCategory[]>()
+  categories.forEach((category) => {
+    children.set(category.parent, [...(children.get(category.parent) ?? []), category])
+  })
+  const branch = (parentId: number | null): AdminCategory[] =>
+    (children.get(parentId) ?? []).sort(compare).flatMap((category) => [category, ...branch(category.id)])
+  return branch(null)
 }
 
 export function slugPreview(name: string): string {
