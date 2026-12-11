@@ -1,6 +1,7 @@
 from django.db.models import Exists, OuterRef
 
 from src.products_app.repositories.product_repository import ProductRepository
+from src.products_app.repositories.product_variant_repository import ProductVariantRepository
 from src.wishlist_app.models import WishlistItem
 
 
@@ -32,7 +33,7 @@ class WishlistRepository:
         visible_products = ProductRepository.list_visible({}).filter(pk=OuterRef("product_id"))
         return (
             WishlistItem.objects.filter(customer_id=customer_id)
-            .select_related("product__shop", "product__inventory")
-            .prefetch_related("product__images")
+            .select_related("product__shop")
+            .prefetch_related("product__images", ProductVariantRepository.prefetch("product__variants"))
             .annotate(is_available=Exists(visible_products))
         )

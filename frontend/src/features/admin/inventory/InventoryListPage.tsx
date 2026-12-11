@@ -17,9 +17,11 @@ import { listInventory, listLowStock, type StockAdjustmentResult } from '../../.
 import type { AdminInventory } from '../../../types'
 import { adminCategoryLabel } from '../../../utils/categoryTree'
 import { formatDate } from '../../../utils/formatDate'
+import { inventoryPath, withOption } from '../../../utils/productOptions'
 import { parseId, parseOrdering, parsePage, parseText } from '../../../utils/queryParams'
 import { INVENTORY_SORT_OPTIONS, LOW_STOCK_SORT_OPTIONS } from '../../common/sortOptions'
 import { ShopFilterChip } from '../shared/ShopFilterChip'
+import { InventoryOptionLine } from '../../common/InventoryOptionLine'
 import { ActiveBadge, StockBadge } from '../../common/StatusBadges'
 import { useCategoryOptions } from '../shared/useCategoryOptions'
 import { AdjustStockDialog } from './AdjustStockDialog'
@@ -59,7 +61,7 @@ export function InventoryListPage({ mode }: InventoryListPageProps) {
   const handleAdjusted = (result: StockAdjustmentResult) => {
     setAdjusting(null)
     setFeedback(
-      `${result.message} ${result.inventory.product.name} now has ${result.inventory.available_quantity} in stock.`,
+      `${result.message} ${withOption(result.inventory.product.name, result.inventory.variant)} now has ${result.inventory.available_quantity} in stock.`,
     )
     reload()
   }
@@ -70,10 +72,10 @@ export function InventoryListPage({ mode }: InventoryListPageProps) {
       header: 'Product',
       render: (inventory) => (
         <>
-          <Link to={`/admin/inventory/${inventory.product.id}`} className="cell-primary">
+          <Link to={inventoryPath('/admin', inventory)} className="cell-primary">
             {inventory.product.name}
           </Link>
-          <div className="cell-secondary">SKU {inventory.product.sku}</div>
+          <InventoryOptionLine inventory={inventory} />
         </>
       ),
     },
@@ -122,7 +124,7 @@ export function InventoryListPage({ mode }: InventoryListPageProps) {
           <Button variant="secondary" onClick={() => setAdjusting(inventory)}>
             Adjust
           </Button>
-          <Link to={`/admin/inventory/${inventory.product.id}`} className="btn btn-secondary hide-mobile">
+          <Link to={inventoryPath('/admin', inventory)} className="btn btn-secondary hide-mobile">
             History
           </Link>
         </div>
@@ -215,7 +217,7 @@ export function InventoryListPage({ mode }: InventoryListPageProps) {
             caption={mode === 'low' ? 'Low-stock products' : 'Inventory'}
             columns={columns}
             rows={data.results}
-            rowKey={(inventory) => inventory.product.id}
+            rowKey={(inventory) => inventory.variant.id}
             emptyMessage={
               hasFilters || shop
                 ? 'No inventory matches these filters.'

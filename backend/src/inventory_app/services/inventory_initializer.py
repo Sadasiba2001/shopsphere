@@ -11,8 +11,8 @@ class InventoryInitializer:
         self._inventory_repository = inventory_repository
         self._ledger = ledger or StockLedger()
 
-    def initialize(self, product_id, initial_quantity, performed_by):
-        inventory = self._inventory_repository.create(product_id)
+    def initialize(self, variant, initial_quantity, performed_by):
+        inventory = self._inventory_repository.create(variant)
         if initial_quantity:
             self._ledger.record(inventory, MovementType.STOCK_IN, initial_quantity, performed_by, INITIAL_STOCK_REASON)
         return inventory

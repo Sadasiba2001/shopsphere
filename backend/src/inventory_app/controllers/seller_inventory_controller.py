@@ -51,16 +51,17 @@ class SellerLowStockController(SellerInventoryListController):
 class SellerInventoryDetailController(APIView):
     permission_classes = [IsSeller]
 
-    def get(self, request, product_id):
-        inventory = InventoryService().get_my_inventory(request.user, product_id)
+    def get(self, request, product_id, variant_id=None):
+        inventory = InventoryService().get_my_inventory(request.user, product_id, variant_id)
         return item_response(request, "inventory", inventory, InventorySerializer, INVENTORY_RETRIEVED_MESSAGE)
 
-    def patch(self, request, product_id):
+    def patch(self, request, product_id, variant_id=None):
         data = validated_body(LowStockThresholdSerializer, request)
         inventory = InventoryService().update_low_stock_threshold(
             request.user,
             product_id,
             data["low_stock_threshold"],
+            variant_id,
         )
         return item_response(request, "inventory", inventory, InventorySerializer, "Low-stock threshold updated.")
 
@@ -68,36 +69,36 @@ class SellerInventoryDetailController(APIView):
 class SellerStockInController(APIView):
     permission_classes = [IsSeller]
 
-    def post(self, request, product_id):
+    def post(self, request, product_id, variant_id=None):
         data = validated_body(StockInSerializer, request)
-        inventory, movement = InventoryService().stock_in(request.user, product_id, **data)
+        inventory, movement = InventoryService().stock_in(request.user, product_id, variant_id=variant_id, **data)
         return stock_change_response("Stock added.", inventory, movement)
 
 
 class SellerStockOutController(APIView):
     permission_classes = [IsSeller]
 
-    def post(self, request, product_id):
+    def post(self, request, product_id, variant_id=None):
         data = validated_body(StockOutSerializer, request)
-        inventory, movement = InventoryService().stock_out(request.user, product_id, **data)
+        inventory, movement = InventoryService().stock_out(request.user, product_id, variant_id=variant_id, **data)
         return stock_change_response("Stock removed.", inventory, movement)
 
 
 class SellerStockAdjustController(APIView):
     permission_classes = [IsSeller]
 
-    def post(self, request, product_id):
+    def post(self, request, product_id, variant_id=None):
         data = validated_body(StockAdjustmentSerializer, request)
-        inventory, movement = InventoryService().adjust(request.user, product_id, **data)
+        inventory, movement = InventoryService().adjust(request.user, product_id, variant_id=variant_id, **data)
         return stock_change_response("Stock adjusted.", inventory, movement)
 
 
 class SellerMovementListController(APIView):
     permission_classes = [IsSeller]
 
-    def get(self, request, product_id):
+    def get(self, request, product_id, variant_id=None):
         filters = validated_query(MovementListQuerySerializer, request)
-        movements = InventoryService().list_my_movements(request.user, product_id, filters)
+        movements = InventoryService().list_my_movements(request.user, product_id, filters, variant_id)
         return paginated_response(
             request,
             self,

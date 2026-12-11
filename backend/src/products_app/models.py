@@ -2,6 +2,7 @@ from django.db import models
 from django.db.models import F, Q
 from django.db.models.functions import Lower
 
+from src.products_app.option_choices import option_label
 from src.shops_app.models import Shop
 
 MAX_CATEGORY_LEVEL = 3
@@ -113,6 +114,37 @@ class Product(models.Model):
     def is_archived(self):
         return self.archived_at is not None
 
+    def image_for(self, color=""):
+        images = list(self.images.all())
+        color_image = next((image for image in images if color and image.color == color), None)
+        return color_image or next((image for image in images if image.is_primary), None)
+
+
+class ProductVariant(models.Model):
+    product = models.ForeignKey(Product, on_delete=models.CASCADE, related_name="variants")
+    size = models.CharField(max_length=20, blank=True)
+    color = models.CharField(max_length=30, blank=True)
+    is_active = models.BooleanField(default=True)
+    created_at = models.DateTimeField(auto_now_add=True)
+    updated_at = models.DateTimeField(auto_now=True)
+
+    class Meta:
+        ordering = ["id"]
+        constraints = [
+            models.UniqueConstraint(fields=["product", "size", "color"], name="product_variant_option_unique"),
+        ]
+
+    def __str__(self):
+        return f"Product {self.product_id} ({self.label or 'default'})"
+
+    @property
+    def is_default(self):
+        return not self.size and not self.color
+
+    @property
+    def label(self):
+        return option_label(self.color, self.size)
+
 
 class ProductImage(models.Model):
     product = models.ForeignKey(Product, on_delete=models.CASCADE, related_name="images")
@@ -122,6 +154,7 @@ class ProductImage(models.Model):
     width = models.PositiveIntegerField(null=True, blank=True)
     height = models.PositiveIntegerField(null=True, blank=True)
     alt_text = models.CharField(max_length=200, blank=True)
+    color = models.CharField(max_length=30, blank=True)
     is_primary = models.BooleanField(default=False)
     created_at = models.DateTimeField(auto_now_add=True)
 

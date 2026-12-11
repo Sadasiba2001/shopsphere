@@ -3,10 +3,19 @@ import { useState } from 'react'
 import { Icon } from '../../../components/common/Icon'
 import type { ProductImage } from '../../../types'
 
-export function ProductGallery({ images, productName }: { images: ProductImage[]; productName: string }) {
+interface ProductGalleryProps {
+  images: ProductImage[]
+  productName: string
+  color?: string
+}
+
+export function ProductGallery({ images, productName, color = '' }: ProductGalleryProps) {
   const ordered = [...images].sort((first, second) => Number(second.is_primary) - Number(first.is_primary))
   const [selectedId, setSelectedId] = useState<number | null>(null)
-  const selected = ordered.find((image) => image.id === selectedId) ?? ordered[0]
+  const selected =
+    ordered.find((image) => image.id === selectedId) ??
+    ordered.find((image) => color !== '' && image.color === color) ??
+    ordered[0]
 
   if (!selected) {
     return (

@@ -37,17 +37,17 @@ class AdminLowStockController(AdminInventoryListController):
 class AdminInventoryDetailController(APIView):
     permission_classes = [IsAdmin]
 
-    def get(self, request, product_id):
-        inventory = InventoryService().get_inventory(product_id)
+    def get(self, request, product_id, variant_id=None):
+        inventory = InventoryService().get_inventory(product_id, variant_id)
         return item_response(request, "inventory", inventory, AdminInventorySerializer, INVENTORY_RETRIEVED_MESSAGE)
 
 
 class AdminStockAdjustController(APIView):
     permission_classes = [IsAdmin]
 
-    def post(self, request, product_id):
+    def post(self, request, product_id, variant_id=None):
         data = validated_body(StockAdjustmentSerializer, request)
-        inventory, movement = InventoryService().admin_adjust(request.user, product_id, **data)
+        inventory, movement = InventoryService().admin_adjust(request.user, product_id, variant_id=variant_id, **data)
         return success_response(
             "Stock adjusted.",
             {
@@ -69,9 +69,7 @@ class AdminMovementListController(APIView):
 class AdminProductMovementListController(APIView):
     permission_classes = [IsAdmin]
 
-    def get(self, request, product_id):
-        service = InventoryService()
-        service.get_inventory(product_id)
-        filters = {**validated_query(MovementListQuerySerializer, request), "product": product_id}
-        movements = service.list_movements(filters)
+    def get(self, request, product_id, variant_id=None):
+        filters = validated_query(MovementListQuerySerializer, request)
+        movements = InventoryService().list_product_movements(product_id, filters, variant_id)
         return paginated_response(request, self, movements, AdminStockMovementSerializer, MOVEMENTS_RETRIEVED_MESSAGE)

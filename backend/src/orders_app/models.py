@@ -2,7 +2,8 @@ from django.conf import settings
 from django.db import models
 from django.db.models import F, Q
 
-from src.products_app.models import Product
+from src.products_app.models import Product, ProductVariant
+from src.products_app.option_choices import option_label
 from src.shops_app.models import Shop
 
 MONEY_OPTIONS = {"max_digits": 14, "decimal_places": 2}
@@ -85,11 +86,14 @@ class OrderItem(models.Model):
 
     order = models.ForeignKey(Order, on_delete=models.CASCADE, related_name="items")
     product = models.ForeignKey(Product, on_delete=models.PROTECT, related_name="order_items")
+    variant = models.ForeignKey(ProductVariant, on_delete=models.PROTECT, related_name="order_items")
     shop = models.ForeignKey(Shop, on_delete=models.PROTECT, related_name="order_items")
     shop_name = models.CharField(max_length=150)
     product_name = models.CharField(max_length=200)
     product_sku = models.CharField(max_length=64)
     product_image = models.CharField(max_length=255, blank=True)
+    size = models.CharField(max_length=20, blank=True)
+    color = models.CharField(max_length=30, blank=True)
     unit_price = models.DecimalField(**MONEY_OPTIONS)
     quantity = models.PositiveIntegerField()
     discount_amount = models.DecimalField(default=0, **MONEY_OPTIONS)
@@ -112,7 +116,7 @@ class OrderItem(models.Model):
                 condition=Q(coupon_discount__gte=0) & Q(coupon_discount__lte=F("item_total")),
                 name="order_item_coupon_discount_valid",
             ),
-            models.UniqueConstraint(fields=["order", "product"], name="order_item_product_unique_per_order"),
+            models.UniqueConstraint(fields=["order", "variant"], name="order_item_variant_unique_per_order"),
         ]
         indexes = [
             models.Index(fields=["shop", "status"], name="order_item_shop_status_idx"),
@@ -120,6 +124,11 @@ class OrderItem(models.Model):
 
     def __str__(self):
         return f"{self.quantity} of product {self.product_id} in order {self.order_id}"
+
+    @property
+    def display_name(self):
+        label = option_label(self.color, self.size)
+        return f"{self.product_name} ({label})" if label else self.product_name
 
     @property
     def stock_reference(self):

@@ -14,6 +14,7 @@ from src.products_app.tests.helpers import (
     TemporaryMediaMixin,
     admin_product_url,
     create_product,
+    default_variant,
     my_image_url,
     my_images_url,
     my_product_url,
@@ -29,7 +30,7 @@ class ProductRemovalTests(TemporaryMediaMixin, OrderApiTestCase):
     def setUp(self):
         super().setUp()
         self.unused = create_product(self.shop, self.category, sku="UNUSED")
-        Inventory.objects.create(product=self.unused)
+        Inventory.objects.create(product=self.unused, variant=default_variant(self.unused))
 
     def remove(self, product, user=None):
         self.authenticate(user or self.seller)

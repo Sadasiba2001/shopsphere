@@ -59,7 +59,12 @@ function WishlistLine({ item, busy, onAddToCart, onRemove }: WishlistLineProps) 
         </span>
       </div>
       <div className="table-actions">
-        {item.is_available && product.in_stock && (
+        {item.is_available && product.in_stock && product.has_options && (
+          <Link to={`/products/${product.slug}`} className="btn btn-primary" aria-label={`Choose options for ${product.name}`}>
+            Choose options
+          </Link>
+        )}
+        {item.is_available && product.in_stock && !product.has_options && (
           <Button disabled={busy} onClick={() => onAddToCart(product)} aria-label={`Add ${product.name} to cart`}>
             Add to cart
           </Button>

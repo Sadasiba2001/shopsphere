@@ -13,12 +13,8 @@ class StockMovementRepository:
         return list(
             StockMovement.objects.filter(reference=reference, movement_type=movement_type)
             .select_related("inventory")
-            .order_by("inventory__product_id")
+            .order_by("inventory__variant_id")
         )
-
-    @classmethod
-    def list_for_inventory(cls, inventory_id, filters):
-        return cls._filtered(cls._base_queryset().filter(inventory_id=inventory_id), filters)
 
     @classmethod
     def list_all(cls, filters):
@@ -28,6 +24,7 @@ class StockMovementRepository:
     def _base_queryset():
         return StockMovement.objects.select_related(
             "inventory",
+            "inventory__variant",
             "inventory__product",
             "inventory__product__shop",
             "performed_by",
@@ -43,6 +40,8 @@ class StockMovementRepository:
             movements = movements.filter(created_at__date__lte=filters["date_to"])
         if filters.get("product") is not None:
             movements = movements.filter(inventory__product_id=filters["product"])
+        if filters.get("variant") is not None:
+            movements = movements.filter(inventory__variant_id=filters["variant"])
         if filters.get("shop") is not None:
             movements = movements.filter(inventory__product__shop_id=filters["shop"])
         if filters.get("reference"):

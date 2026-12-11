@@ -6,7 +6,9 @@ from src.cart_app.services.cart_pricing import LineStatus, price_line, summarize
 from src.delivery_app.services.delivery_pricing_service import DeliveryPricingService
 from src.inventory_app.exceptions import InsufficientStock
 from src.inventory_app.services.order_stock_service import OrderStockService
+from src.products_app.exceptions import VariantUnavailable
 from src.products_app.repositories.product_repository import ProductRepository
+from src.products_app.services.product_variant_service import ProductVariantService
 
 
 class CartService:
@@ -30,18 +32,19 @@ class CartService:
         lines = [price_line(item, self._status_of(item, visible_ids)) for item in items]
         return summarize(lines, self._delivery_service.charge_for)
 
-    def add_item(self, customer, product_id, quantity):
+    def add_item(self, customer, product_id, quantity, variant_id=None):
         product = self._product_repository.get_visible_by_id(product_id)
         if product is None:
             raise ProductUnavailable()
+        variant = ProductVariantService.choose(product, variant_id)
         try:
             with transaction.atomic():
                 cart = self._cart_repository.get_or_create(customer.id)
-                item = self._cart_repository.get_item_for_product(cart.id, product.id)
+                item = self._cart_repository.get_item_for_variant(cart.id, variant.id)
                 new_quantity = quantity + (item.quantity if item else 0)
-                self._ensure_stock(product.id, new_quantity)
+                self._ensure_stock(variant.id, new_quantity)
                 if item is None:
-                    self._cart_repository.create_item(cart.id, product.id, new_quantity)
+                    self._cart_repository.create_item(cart.id, variant, new_quantity)
                 else:
                     self._cart_repository.set_quantity(item, new_quantity)
                 self._cart_repository.touch(cart.id)
@@ -53,7 +56,9 @@ class CartService:
         item = self._get_my_item(customer, item_id)
         if self._product_repository.get_visible_by_id(item.product_id) is None:
             raise ProductUnavailable()
-        self._ensure_stock(item.product_id, quantity)
+        if not item.variant.is_active:
+            raise VariantUnavailable()
+        self._ensure_stock(item.variant_id, quantity)
         with transaction.atomic():
             self._cart_repository.set_quantity(item, quantity)
             self._cart_repository.touch(item.cart_id)
@@ -79,13 +84,15 @@ class CartService:
             raise CartItemNotFound()
         return item
 
-    def _ensure_stock(self, product_id, quantity):
-        if not self._stock_service.has_sufficient_stock({product_id: quantity}):
+    def _ensure_stock(self, variant_id, quantity):
+        if not self._stock_service.has_sufficient_stock({variant_id: quantity}):
             raise InsufficientStock()
 
     def _status_of(self, item, visible_ids):
         if item.product_id not in visible_ids:
             return LineStatus.UNAVAILABLE
-        if not self._stock_service.has_sufficient_stock({item.product_id: item.quantity}):
+        if not item.variant.is_active:
+            return LineStatus.OPTION_UNAVAILABLE
+        if not self._stock_service.has_sufficient_stock({item.variant_id: item.quantity}):
             return LineStatus.INSUFFICIENT_STOCK
         return LineStatus.AVAILABLE

@@ -1,15 +1,21 @@
 from decimal import Decimal
 
-from django.core.exceptions import ObjectDoesNotExist
 from rest_framework import serializers
 
 from src.common.ordering import ordering_field
 from src.common.serializers import RejectUnknownFieldsMixin
 from src.inventory_app.models import MAX_STOCK_QUANTITY
 from src.products_app.models import Product
+from src.products_app.option_choices import size_rank
 from src.products_app.repositories.product_repository import ORDERINGS
 from src.products_app.serializers.category_serializer import CategorySerializer
 from src.products_app.serializers.product_image_serializer import ProductImageSerializer
+from src.products_app.serializers.product_variant_serializer import (
+    ManagedProductVariantSerializer,
+    ProductVariantSerializer,
+    VariantOptionSerializer,
+)
+from src.products_app.services.product_stock import options_of, product_quantity
 from src.products_app.validators import sku_validator
 from src.shops_app.models import Shop
 
@@ -50,6 +56,12 @@ class ProductCreateSerializer(ProductInputSerializer):
         min_value=0,
         max_value=MAX_STOCK_QUANTITY,
     )
+    options = VariantOptionSerializer(many=True, required=False, default=list)
+
+    def validate(self, attrs):
+        if attrs["options"] and attrs["initial_quantity"]:
+            raise serializers.ValidationError({"initial_quantity": ["Enter the stock for each size or colour instead."]})
+        return super().validate(attrs)
 
 
 class ProductListQuerySerializer(serializers.Serializer):
@@ -97,6 +109,8 @@ class ProductSerializer(serializers.ModelSerializer):
     main_thumbnail = serializers.SerializerMethodField()
     images = ProductImageSerializer(many=True, read_only=True)
     in_stock = serializers.SerializerMethodField()
+    has_options = serializers.SerializerMethodField()
+    variants = serializers.SerializerMethodField()
     average_rating = serializers.DecimalField(max_digits=2, decimal_places=1, read_only=True)
     review_count = serializers.IntegerField(read_only=True)
 
@@ -113,6 +127,8 @@ class ProductSerializer(serializers.ModelSerializer):
             "discount_price",
             "effective_price",
             "in_stock",
+            "has_options",
+            "variants",
             "average_rating",
             "review_count",
             "brand",
@@ -139,7 +155,15 @@ class ProductSerializer(serializers.ModelSerializer):
         return ProductImageSerializer(primary_image, context=self.context).data[field_name]
 
     def get_in_stock(self, product):
-        return available_quantity_of(product) > 0
+        return product_quantity(product) > 0
+
+    def get_has_options(self, product):
+        return any(variant.is_active for variant in options_of(product))
+
+    def get_variants(self, product):
+        active_options = [variant for variant in options_of(product) if variant.is_active]
+        active_options.sort(key=lambda variant: size_rank(variant.size))
+        return ProductVariantSerializer(active_options, many=True).data
 
 
 class ProductSummarySerializer(ProductSerializer):
@@ -153,6 +177,7 @@ class ProductSummarySerializer(ProductSerializer):
             "price",
             "discount_price",
             "in_stock",
+            "has_options",
             "main_image",
             "main_thumbnail",
             "shop",
@@ -168,11 +193,7 @@ class ManagedProductSerializer(ProductSerializer):
         read_only_fields = fields
 
     def get_available_quantity(self, product):
-        return available_quantity_of(product)
+        return product_quantity(product)
 
-
-def available_quantity_of(product):
-    try:
-        return product.inventory.available_quantity
-    except ObjectDoesNotExist:
-        return 0
+    def get_variants(self, product):
+        return ManagedProductVariantSerializer(options_of(product), many=True).data

@@ -35,7 +35,7 @@ class OrderStockService:
     def has_sufficient_stock(self, items):
         requested = self._normalize_items(items)
         available = self._inventory_repository.available_quantities(list(requested))
-        return all(available.get(product_id, 0) >= quantity for product_id, quantity in requested.items())
+        return all(available.get(variant_id, 0) >= quantity for variant_id, quantity in requested.items())
 
     def deduct_for_order(self, reference, items, performed_by=None):
         reference = self._normalize_reference(reference)
@@ -51,7 +51,7 @@ class OrderStockService:
                     self._ledger.record(
                         inventory,
                         MovementType.ORDER_DEDUCTION,
-                        inventory.available_quantity - requested[inventory.product_id],
+                        inventory.available_quantity - requested[inventory.variant_id],
                         performed_by,
                         ORDER_DEDUCTION_REASON,
                         reference,
@@ -68,8 +68,8 @@ class OrderStockService:
                 deductions = self._movement_repository.list_for_reference(reference, MovementType.ORDER_DEDUCTION)
                 if not deductions:
                     raise OrderDeductionNotFound()
-                product_ids = [deduction.inventory.product_id for deduction in deductions]
-                inventories = {inventory.id: inventory for inventory in self._inventory_repository.lock_many(product_ids)}
+                variant_ids = [deduction.inventory.variant_id for deduction in deductions]
+                inventories = {inventory.id: inventory for inventory in self._inventory_repository.lock_many(variant_ids)}
                 existing = self._movement_repository.list_for_reference(reference, MovementType.ORDER_RESTORATION)
                 if existing:
                     return existing
@@ -95,14 +95,14 @@ class OrderStockService:
 
     @staticmethod
     def _ensure_sufficient(inventories, requested):
-        short_products = [
-            inventory.product_id
+        short_variants = [
+            inventory.variant_id
             for inventory in inventories
-            if inventory.available_quantity < requested[inventory.product_id]
+            if inventory.available_quantity < requested[inventory.variant_id]
         ]
-        if short_products:
+        if short_variants:
             raise InsufficientStock(
-                errors={"items": {str(product_id): ["Not enough stock available."] for product_id in short_products}}
+                errors={"items": {str(variant_id): ["Not enough stock available."] for variant_id in short_variants}}
             )
 
     def _existing_or_raise(self, reference, movement_type, error):
@@ -122,14 +122,14 @@ class OrderStockService:
     def _normalize_items(items):
         pairs = items.items() if isinstance(items, Mapping) else (items or [])
         requested = {}
-        for product_id, quantity in pairs:
+        for variant_id, quantity in pairs:
             if not isinstance(quantity, int) or isinstance(quantity, bool) or quantity <= 0:
                 raise InvalidOrderItems()
             try:
-                product_id = int(product_id)
+                variant_id = int(variant_id)
             except (TypeError, ValueError) as error:
                 raise InvalidOrderItems() from error
-            requested[product_id] = requested.get(product_id, 0) + quantity
+            requested[variant_id] = requested.get(variant_id, 0) + quantity
         if not requested:
             raise InvalidOrderItems()
         return requested

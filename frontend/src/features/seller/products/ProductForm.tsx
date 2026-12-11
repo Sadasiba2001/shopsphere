@@ -17,6 +17,8 @@ import { categoryPathLabel } from '../../../utils/categoryTree'
 import { EMPTY_IMAGE_SELECTION, type ImageSelection } from '../../../utils/imageFile'
 import { useActiveCategories } from '../../common/useActiveCategories'
 import { ImageFileField } from './ImageFileField'
+import { draftProblem, draftRows, EMPTY_OPTION_DRAFT, optionInputs } from './optionDraft'
+import { OptionEditor } from './OptionEditor'
 
 type ProductField =
   | 'category'
@@ -67,7 +69,7 @@ function sameAmount(a: string | null | undefined, b: string | null | undefined):
   return Number(a) === Number(b)
 }
 
-function validate(values: ProductValues, creating: boolean, categoryRequired: boolean): ProductErrors {
+function validate(values: ProductValues, needsStock: boolean, categoryRequired: boolean): ProductErrors {
   const errors: ProductErrors = {}
   const sku = values.sku.trim().toUpperCase()
   if (categoryRequired && !values.category) {
@@ -106,7 +108,7 @@ function validate(values: ProductValues, creating: boolean, categoryRequired: bo
   if (values.description.trim().length > MAX_LENGTHS.description) {
     errors.description = `Keep this under ${MAX_LENGTHS.description} characters.`
   }
-  if (creating) {
+  if (needsStock) {
     const quantity = values.initial_quantity.trim()
     if (!/^\d+$/.test(quantity) || Number(quantity) > MAX_STOCK_QUANTITY) {
       errors.initial_quantity = `Enter a whole number from 0 to ${MAX_STOCK_QUANTITY.toLocaleString('en-IN')}.`
@@ -171,6 +173,9 @@ export function ProductForm({ product, onSaved, onCancel }: ProductFormProps) {
   const [imageError, setImageError] = useState<string | undefined>()
   const [formError, setFormError] = useState<string | null>(null)
   const [saving, setSaving] = useState(false)
+  const [usesOptions, setUsesOptions] = useState(false)
+  const [optionDraft, setOptionDraft] = useState(EMPTY_OPTION_DRAFT)
+  const [optionError, setOptionError] = useState<string | null>(null)
 
   const creating = product === null
   const changes = product ? changesFrom(values, product) : null
@@ -193,11 +198,14 @@ export function ProductForm({ product, onSaved, onCancel }: ProductFormProps) {
 
   const handleSubmit = async (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault()
-    const validationErrors = validate(values, creating, categoryRequired)
+    const validationErrors = validate(values, creating && !usesOptions, categoryRequired)
+    const optionRows = draftRows(optionDraft)
+    const optionProblem = usesOptions ? draftProblem(optionRows) : null
     setErrors(validationErrors)
+    setOptionError(optionProblem)
     setImageError(selection.problem)
     setFormError(null)
-    if (Object.keys(validationErrors).length > 0 || selection.problem || !hasChanges) {
+    if (Object.keys(validationErrors).length > 0 || optionProblem || selection.problem || !hasChanges) {
       return
     }
     setSaving(true)
@@ -213,7 +221,9 @@ export function ProductForm({ product, onSaved, onCancel }: ProductFormProps) {
             brand: values.brand.trim(),
             short_description: values.short_description.trim(),
             description: values.description.trim(),
-            initial_quantity: Number(values.initial_quantity.trim()),
+            ...(usesOptions
+              ? { options: optionInputs(optionRows) }
+              : { initial_quantity: Number(values.initial_quantity.trim()) }),
           })
       onSaved(result, selection.file ? await uploadFirstImage(result.product.id, selection.file) : undefined)
     } catch (error) {
@@ -298,7 +308,7 @@ export function ProductForm({ product, onSaved, onCancel }: ProductFormProps) {
               placeholder="Optional"
               helperText="Leave empty for no discount. Must be lower than the price."
             />
-            {creating && (
+            {creating && !usesOptions && (
               <Input
                 {...input('initial_quantity')}
                 label="Starting stock"
@@ -311,6 +321,23 @@ export function ProductForm({ product, onSaved, onCancel }: ProductFormProps) {
               />
             )}
           </div>
+          {creating && (
+            <label className="checkbox-field">
+              <input type="checkbox" checked={usesOptions} onChange={(event) => setUsesOptions(event.target.checked)} />
+              <span>This product comes in different sizes or colours</span>
+            </label>
+          )}
+          {usesOptions && (
+            <OptionEditor
+              draft={optionDraft}
+              onChange={(draft) => {
+                setOptionDraft(draft)
+                setOptionError(null)
+              }}
+              error={optionError}
+              disabled={saving}
+            />
+          )}
           <h3 className="form-section-title">Description</h3>
           <Input
             {...input('short_description')}

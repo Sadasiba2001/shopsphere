@@ -12,6 +12,7 @@ import {
   type StockChangeResult,
 } from '../../../services/sellerInventoryService'
 import type { Inventory } from '../../../types'
+import { withOption } from '../../../utils/productOptions'
 
 export type StockChangeMode = 'in' | 'out' | 'adjust'
 
@@ -92,14 +93,13 @@ export function StockChangeDialog({ inventory, initialMode = 'in', onChanged, on
       return
     }
     setSaving(true)
-    const productId = inventory.product.id
     try {
       const result =
         mode === 'in'
-          ? await stockIn(productId, { quantity: parsed, reason: reason.trim(), reference: reference.trim() })
+          ? await stockIn(inventory, { quantity: parsed, reason: reason.trim(), reference: reference.trim() })
           : mode === 'out'
-            ? await stockOut(productId, { quantity: parsed, reason: reason.trim(), reference: reference.trim() })
-            : await adjustMyStock(productId, { new_quantity: parsed, reason: reason.trim() })
+            ? await stockOut(inventory, { quantity: parsed, reason: reason.trim(), reference: reference.trim() })
+            : await adjustMyStock(inventory, { new_quantity: parsed, reason: reason.trim() })
       onChanged(result)
     } catch (error) {
       const fieldErrors = fieldErrorsOf(error)
@@ -131,7 +131,7 @@ export function StockChangeDialog({ inventory, initialMode = 'in', onChanged, on
     >
       <form id={FORM_ID} onSubmit={handleSubmit} noValidate>
         <p className="form-field">
-          <strong>{inventory.product.name}</strong> has <strong>{current}</strong> in stock.
+          <strong>{withOption(inventory.product.name, inventory.variant)}</strong> has <strong>{current}</strong> in stock.
         </p>
         <div className="tabs page-tabs" role="tablist" aria-label="Type of stock change">
           {MODES.map((option) => (

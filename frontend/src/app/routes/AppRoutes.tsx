@@ -138,6 +138,7 @@ export function AppRoutes() {
         <Route path="inventory" element={<SellerInventoryListPage key="all" mode="all" />} />
         <Route path="inventory/low-stock" element={<SellerInventoryListPage key="low" mode="low" />} />
         <Route path="inventory/:productId" element={<SellerInventoryDetailPage />} />
+        <Route path="inventory/:productId/options/:variantId" element={<SellerInventoryDetailPage />} />
         <Route path="reviews" element={<SellerReviewListPage />} />
         <Route path="returns" element={<ReturnListPage scope="seller" />} />
         <Route path="returns/:returnId" element={<ReturnDetailPage scope="seller" />} />
@@ -169,6 +170,7 @@ export function AppRoutes() {
         <Route path="inventory/low-stock" element={<InventoryListPage key="low" mode="low" />} />
         <Route path="inventory/movements" element={<MovementListPage />} />
         <Route path="inventory/:productId" element={<InventoryDetailPage />} />
+        <Route path="inventory/:productId/options/:variantId" element={<InventoryDetailPage />} />
         <Route path="returns" element={<ReturnListPage scope="admin" />} />
         <Route path="returns/:returnId" element={<ReturnDetailPage scope="admin" />} />
         <Route path="orders" element={<AdminOrderListPage />} />

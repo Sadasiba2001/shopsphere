@@ -171,9 +171,10 @@ function CheckoutSummary({ address, load, onCouponChange, onAddressMissing }: Ch
         <ul className="checkout-lines">
           {preview.items.map((line) => (
             <li key={line.id} className="checkout-line">
-              <ProductThumb src={line.product.main_thumbnail} alt="" />
+              <ProductThumb src={line.thumbnail} alt="" />
               <div className="checkout-line-info">
                 <span className="cell-primary">{line.product.name}</span>
+                {line.variant.label && <span className="cell-secondary">{line.variant.label}</span>}
                 <span className="cell-secondary">
                   {line.quantity} × {formatCurrency(line.unit_price)}
                   {line.original_unit_price !== line.unit_price && (

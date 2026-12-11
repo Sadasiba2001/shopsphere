@@ -2,6 +2,7 @@ import type { ReactNode } from 'react'
 
 import type { OrderHistoryEntry, OrderItem } from '../../types'
 import { formatCurrency } from '../../utils/formatCurrency'
+import { orderItemName } from '../../utils/productOptions'
 import { OrderStatusBadge } from './OrderStatusBadge'
 import { cancellationNote } from './orderStatus'
 import { ProductThumb } from './ProductThumb'
@@ -20,7 +21,7 @@ export function OrderItemLines({ items, history = [], showShop = false, renderAc
         <li key={item.id} className="checkout-line">
           <ProductThumb src={item.product_image} alt="" />
           <div className="checkout-line-info">
-            <span className="cell-primary">{item.product_name}</span>
+            <span className="cell-primary">{orderItemName(item)}</span>
             <span className="cell-secondary">
               {item.quantity} × {formatCurrency(item.unit_price)} · SKU {item.product_sku}
             </span>

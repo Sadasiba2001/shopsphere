@@ -73,14 +73,21 @@ export async function listLowStock(params: InventoryListParams = {}): Promise<Pa
   return response.data
 }
 
-export async function getInventory(productId: number): Promise<AdminInventory> {
-  const response = await apiRequest<{ inventory: AdminInventory }>(`/inventory/admin/${productId}/`)
+function stockPath(productId: number, variantId?: number): string {
+  return variantId ? `/inventory/admin/${productId}/variants/${variantId}/` : `/inventory/admin/${productId}/`
+}
+
+export async function getInventory(productId: number, variantId?: number): Promise<AdminInventory> {
+  const response = await apiRequest<{ inventory: AdminInventory }>(stockPath(productId, variantId))
   return response.data.inventory
 }
 
-export async function adjustStock(productId: number, adjustment: StockAdjustment): Promise<StockAdjustmentResult> {
+export async function adjustStock(
+  { product, variant }: AdminInventory,
+  adjustment: StockAdjustment,
+): Promise<StockAdjustmentResult> {
   const response = await apiRequest<{ inventory: AdminInventory; movement: AdminStockMovement }>(
-    `/inventory/admin/${productId}/adjust/`,
+    `${stockPath(product.id, variant.id)}adjust/`,
     { method: 'POST', body: adjustment },
   )
   return { ...response.data, message: response.message }
@@ -96,8 +103,9 @@ export async function listMovements(params: MovementListParams = {}): Promise<Pa
 export async function listProductMovements(
   productId: number,
   params: Omit<MovementListParams, 'shop' | 'product' | 'reference'> = {},
+  variantId?: number,
 ): Promise<Paginated<AdminStockMovement>> {
-  const response = await apiRequest<Paginated<AdminStockMovement>>(`/inventory/admin/${productId}/movements/`, {
+  const response = await apiRequest<Paginated<AdminStockMovement>>(`${stockPath(productId, variantId)}movements/`, {
     query: movementQuery(params),
   })
   return response.data

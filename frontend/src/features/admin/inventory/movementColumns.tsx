@@ -39,9 +39,10 @@ export function movementColumns({ showProduct }: { showProduct: boolean }): Tabl
       header: 'Product',
       render: (movement) => (
         <>
-          <Link to={`/admin/inventory/${movement.product_id}`} className="cell-primary">
+          <Link to={`/admin/inventory/${movement.product_id}/options/${movement.variant.id}`} className="cell-primary">
             Product #{movement.product_id}
           </Link>
+          {movement.variant.label && <div className="cell-secondary">{movement.variant.label}</div>}
           <div className="cell-secondary">{movement.shop.name}</div>
         </>
       ),

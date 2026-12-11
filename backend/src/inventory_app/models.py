@@ -2,7 +2,7 @@ from django.conf import settings
 from django.db import models
 from django.db.models import F, Q
 
-from src.products_app.models import Product
+from src.products_app.models import Product, ProductVariant
 
 DEFAULT_LOW_STOCK_THRESHOLD = 5
 MAX_STOCK_QUANTITY = 1_000_000
@@ -20,7 +20,8 @@ ORDER_MOVEMENT_TYPES = (MovementType.ORDER_DEDUCTION, MovementType.ORDER_RESTORA
 
 
 class Inventory(models.Model):
-    product = models.OneToOneField(Product, on_delete=models.PROTECT, related_name="inventory")
+    product = models.ForeignKey(Product, on_delete=models.PROTECT, related_name="inventories")
+    variant = models.OneToOneField(ProductVariant, on_delete=models.PROTECT, related_name="inventory")
     available_quantity = models.PositiveIntegerField(default=0)
     low_stock_threshold = models.PositiveIntegerField(default=DEFAULT_LOW_STOCK_THRESHOLD)
     created_at = models.DateTimeField(auto_now_add=True)
@@ -36,7 +37,7 @@ class Inventory(models.Model):
         ]
 
     def __str__(self):
-        return f"Inventory of product {self.product_id}"
+        return f"Inventory of variant {self.variant_id}"
 
 
 class StockMovement(models.Model):

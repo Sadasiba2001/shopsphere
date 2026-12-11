@@ -12,6 +12,7 @@ import { errorMessage, fieldErrorsOf } from '../../../services/api'
 import { clearCart, getCart, removeCartItem, updateCartItem, type CartResult } from '../../../services/cartService'
 import type { Cart, CartLine } from '../../../types'
 import { formatCurrency } from '../../../utils/formatCurrency'
+import { withOption } from '../../../utils/productOptions'
 import { ProductThumb } from '../../common/ProductThumb'
 import { CartSummary } from './CartSummary'
 import { useCart } from './cartState'
@@ -183,12 +184,13 @@ export function CartPage() {
               return (
                 <li key={line.id} className={`cart-line${line.is_available ? '' : ' has-problem'}`}>
                   <Link to={`/products/${line.product.slug}`} className="cart-line-media" tabIndex={-1} aria-hidden="true">
-                    <ProductThumb src={line.product.main_thumbnail} alt="" />
+                    <ProductThumb src={line.thumbnail} alt="" />
                   </Link>
                   <div className="cart-line-info">
                     <Link to={`/products/${line.product.slug}`} className="cell-primary">
                       {line.product.name}
                     </Link>
+                    {line.variant.label && <p className="cell-secondary">{line.variant.label}</p>}
                     <p className="cell-secondary">
                       Sold by <Link to={`/shops/${line.product.shop.slug}`}>{line.product.shop.name}</Link>
                     </p>
@@ -212,10 +214,10 @@ export function CartPage() {
                   </div>
                   <div className="cart-line-controls">
                     <QuantityStepper
-                      label={`Quantity of ${line.product.name}`}
+                      label={`Quantity of ${withOption(line.product.name, line.variant)}`}
                       hideLabel
                       value={line.quantity}
-                      disabled={busy || line.status === 'UNAVAILABLE'}
+                      disabled={busy || line.status === 'UNAVAILABLE' || line.status === 'OPTION_UNAVAILABLE'}
                       onChange={(quantity) => runLineChange(line, () => updateCartItem(line.id, quantity))}
                     />
                     <button
@@ -223,7 +225,7 @@ export function CartPage() {
                       className="link-button"
                       disabled={busy}
                       onClick={() =>
-                        runLineChange(line, () => removeCartItem(line.id), `${line.product.name} was removed from your cart.`)
+                        runLineChange(line, () => removeCartItem(line.id), `${withOption(line.product.name, line.variant)} was removed from your cart.`)
                       }
                     >
                       {linePending ? 'Updating…' : 'Remove'}

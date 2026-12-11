@@ -67,6 +67,8 @@ class OrderItemSerializer(serializers.ModelSerializer):
             "shop",
             "product_name",
             "product_sku",
+            "size",
+            "color",
             "product_image",
             "unit_price",
             "quantity",
@@ -108,7 +110,7 @@ class OrderStatusHistorySerializer(serializers.ModelSerializer):
         read_only_fields = fields
 
     def get_product_name(self, entry):
-        return entry.order_item.product_name if entry.order_item else None
+        return entry.order_item.display_name if entry.order_item else None
 
     def get_changed_by_role(self, entry):
         return entry.changed_by.role if entry.changed_by else None

@@ -16,9 +16,9 @@ class StockLedger:
         self._inventory_repository = inventory_repository
         self._movement_repository = movement_repository
 
-    def change_stock(self, product_id, movement_type, compute_new_quantity, performed_by, reason="", reference=""):
+    def change_stock(self, variant_id, movement_type, compute_new_quantity, performed_by, reason="", reference=""):
         with transaction.atomic():
-            inventory = self._inventory_repository.get_for_update(product_id)
+            inventory = self._inventory_repository.get_for_update(variant_id)
             if inventory is None:
                 raise InventoryNotFound()
             new_quantity = compute_new_quantity(inventory.available_quantity)

@@ -13,6 +13,38 @@ class ProductNotArchived(ConflictError):
     default_message = "This product is not archived."
 
 
+class VariantNotFound(NotFoundError):
+    default_message = "Size or colour not found."
+
+
+class VariantRequired(InvalidInputError):
+    default_message = "Choose a size or colour."
+    field = "variant_id"
+
+
+class VariantUnavailable(InvalidInputError):
+    default_message = "This size or colour is not available."
+    field = "variant_id"
+
+
+class DuplicateVariant(ConflictError):
+    default_message = "Each size and colour can be added only once."
+    field = "options"
+
+
+class InconsistentVariants(ConflictError):
+    default_message = (
+        "Every active option needs the same details: only sizes, only colours, or both. "
+        "Turn off the options that don't match first."
+    )
+    field = "options"
+
+
+class VariantLimitReached(ConflictError):
+    default_message = "This product already has the maximum number of sizes and colours."
+    field = "options"
+
+
 class CategoryNotFound(NotFoundError):
     default_message = "Category not found."
 

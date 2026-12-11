@@ -1,7 +1,5 @@
-import importlib
 from unittest import mock
 
-from django.apps import apps
 from django.db import IntegrityError, transaction
 from rest_framework import status
 
@@ -12,13 +10,9 @@ from src.products_app.services.product_service import ProductService
 from src.products_app.tests.helpers import (
     PRODUCTS_URL,
     ProductApiTestCase,
-    create_product,
+    default_variant,
     my_product_url,
     product_payload,
-)
-
-backfill_migration = importlib.import_module(
-    "src.inventory_app.migrations.0002_backfill_inventory_for_existing_products"
 )
 
 
@@ -33,7 +27,7 @@ class InventoryInitializationTests(ProductApiTestCase):
 
         self.assertEqual(response.status_code, status.HTTP_201_CREATED)
         product = Product.objects.get()
-        self.assertEqual(product.inventory.available_quantity, 0)
+        self.assertEqual(default_variant(product).inventory.available_quantity, 0)
         self.assertFalse(StockMovement.objects.exists())
         self.assertFalse(response.data["data"]["product"]["in_stock"])
         self.assertEqual(response.data["data"]["product"]["available_quantity"], 0)
@@ -72,7 +66,7 @@ class InventoryInitializationTests(ProductApiTestCase):
         product = Product.objects.get()
 
         with self.assertRaises(IntegrityError), transaction.atomic():
-            Inventory.objects.create(product=product)
+            Inventory.objects.create(product=product, variant=default_variant(product))
 
         self.assertEqual(Inventory.objects.count(), 1)
 
@@ -85,13 +79,3 @@ class InventoryInitializationTests(ProductApiTestCase):
                 )
 
         self.assertFalse(Product.objects.exists())
-
-    def test_backfill_creates_missing_inventory_only(self):
-        legacy_product = create_product(self.shop, self.category, sku="L-1")
-        stocked_product = create_product(self.shop, self.category, sku="L-2")
-        Inventory.objects.create(product=stocked_product, available_quantity=4)
-
-        backfill_migration.create_missing_inventories(apps, None)
-
-        self.assertEqual(Inventory.objects.get(product=legacy_product).available_quantity, 0)
-        self.assertEqual(Inventory.objects.get(product=stocked_product).available_quantity, 4)

@@ -14,6 +14,7 @@ import type { Order, OrderItem } from '../../../types'
 import { formatCurrency } from '../../../utils/formatCurrency'
 import { formatDateTime } from '../../../utils/formatDate'
 import { parseId } from '../../../utils/queryParams'
+import { orderItemName } from '../../../utils/productOptions'
 import { DeliveryAddressSummary } from '../../common/DeliveryAddressSummary'
 import { OrderHistoryList } from '../../common/OrderHistoryList'
 import { OrderShopGroups } from '../../common/OrderShopGroups'
@@ -51,7 +52,7 @@ function CancelDialog({ order, cancellation, submitting, error, onConfirm, onClo
         <>
           <p>
             {forItem
-              ? `Cancel ${cancellation.item.quantity} × ${cancellation.item.product_name} (${formatCurrency(cancellation.item.item_total)})? The rest of your order isn't affected.`
+              ? `Cancel ${cancellation.item.quantity} × ${orderItemName(cancellation.item)} (${formatCurrency(cancellation.item.item_total)})? The rest of your order isn't affected.`
               : "Items that haven't shipped yet will be cancelled. Items already shipped or delivered can't be cancelled."}
           </p>
           {refundable && <p>We'll refund what you paid for the cancelled items to your original payment method.</p>}
@@ -189,7 +190,7 @@ function OrderDetail({ orderId }: { orderId: number }) {
                 <button
                   type="button"
                   className="link-button link-button-danger"
-                  aria-label={`Cancel ${item.product_name}`}
+                  aria-label={`Cancel ${orderItemName(item)}`}
                   onClick={() => openCancellation({ scope: 'item', item })}
                 >
                   Cancel item

@@ -6,12 +6,12 @@ from src.inventory_app.models import Inventory
 from src.products_app.repositories.category_repository import CategoryRepository
 
 ORDERINGS = {
-    "newest": ("-product__created_at", "-product_id"),
-    "oldest": ("product__created_at", "product_id"),
-    "name": ("product__name", "product_id"),
-    "-name": ("-product__name", "-product_id"),
-    "quantity": ("available_quantity", "product_id"),
-    "-quantity": ("-available_quantity", "-product_id"),
+    "newest": ("-product__created_at", "-product_id", "variant_id"),
+    "oldest": ("product__created_at", "product_id", "variant_id"),
+    "name": ("product__name", "product_id", "variant_id"),
+    "-name": ("-product__name", "-product_id", "variant_id"),
+    "quantity": ("available_quantity", "product_id", "variant_id"),
+    "-quantity": ("-available_quantity", "-product_id", "variant_id"),
 }
 LOW_STOCK_ORDERING = "quantity"
 
@@ -19,23 +19,31 @@ LOW_STOCK_ORDERING = "quantity"
 class InventoryRepository:
 
     @staticmethod
-    def create(product_id, available_quantity=0):
-        return Inventory.objects.create(product_id=product_id, available_quantity=available_quantity)
+    def create(variant):
+        return Inventory.objects.create(product_id=variant.product_id, variant=variant)
 
     @classmethod
-    def get_by_product(cls, product_id):
-        return cls._base_queryset().filter(product_id=product_id).first()
+    def get_by_variant(cls, product_id, variant_id):
+        return cls._base_queryset().filter(product_id=product_id, variant_id=variant_id).first()
+
+    @classmethod
+    def list_active_for_product(cls, product_id):
+        return list(cls._base_queryset().filter(product_id=product_id, variant__is_active=True))
 
     @staticmethod
-    def get_for_update(product_id):
-        return Inventory.objects.select_for_update().filter(product_id=product_id).first()
+    def exists_for_product(product_id):
+        return Inventory.objects.filter(product_id=product_id).exists()
 
     @staticmethod
-    def lock_many(product_ids):
+    def get_for_update(variant_id):
+        return Inventory.objects.select_for_update().filter(variant_id=variant_id).first()
+
+    @staticmethod
+    def lock_many(variant_ids):
         return list(
             Inventory.objects.select_for_update()
-            .filter(product_id__in=product_ids)
-            .order_by("product_id")
+            .filter(variant_id__in=variant_ids)
+            .order_by("variant_id")
         )
 
     @staticmethod
@@ -57,9 +65,13 @@ class InventoryRepository:
         Inventory.objects.filter(product_id=product_id).delete()
 
     @staticmethod
-    def available_quantities(product_ids):
+    def delete_for_variant(variant_id):
+        Inventory.objects.filter(variant_id=variant_id).delete()
+
+    @staticmethod
+    def available_quantities(variant_ids):
         return dict(
-            Inventory.objects.filter(product_id__in=product_ids).values_list("product_id", "available_quantity")
+            Inventory.objects.filter(variant_id__in=variant_ids).values_list("variant_id", "available_quantity")
         )
 
     @classmethod
@@ -72,11 +84,14 @@ class InventoryRepository:
 
     @staticmethod
     def _base_queryset():
-        return Inventory.objects.select_related("product", "product__shop", "product__category")
+        return Inventory.objects.select_related("variant", "product", "product__shop", "product__category")
 
     @staticmethod
     def _filtered(inventories, filters):
-        inventories = inventories.filter(product__archived_at__isnull=True)
+        inventories = inventories.filter(
+            Q(variant__is_active=True) | Q(available_quantity__gt=0),
+            product__archived_at__isnull=True,
+        )
         search = filters.get("search")
         if search:
             inventories = inventories.filter(Q(product__name__icontains=search) | Q(product__sku__icontains=search))
@@ -88,6 +103,6 @@ class InventoryRepository:
             inventories = inventories.filter(product__shop_id=filters["shop"])
         ordering = filters.get("ordering")
         if filters.get("low_stock"):
-            inventories = inventories.filter(available_quantity__lte=F("low_stock_threshold"))
+            inventories = inventories.filter(variant__is_active=True, available_quantity__lte=F("low_stock_threshold"))
             ordering = ordering or LOW_STOCK_ORDERING
         return apply_ordering(inventories, ORDERINGS, ordering)

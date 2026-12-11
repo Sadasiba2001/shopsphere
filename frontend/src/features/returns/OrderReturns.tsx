@@ -7,6 +7,7 @@ import { Button } from '../../components/ui/Button'
 import { useAsync } from '../../hooks/useAsync'
 import { listOrderReturnStates } from '../../services/returnService'
 import type { ItemReturnState, OrderItem } from '../../types'
+import { orderItemName } from '../../utils/productOptions'
 import { ReturnRequestDialog } from './ReturnRequestDialog'
 import { ReturnStatusBadge } from './ReturnStatusBadge'
 
@@ -20,7 +21,7 @@ function ItemReturn({ item, state, onReturn }: ItemReturnProps) {
   return (
     <li className="checkout-line">
       <div className="checkout-line-info">
-        <span className="cell-primary">{item.product_name}</span>
+        <span className="cell-primary">{orderItemName(item)}</span>
         {state.return_request && (
           <span>
             <ReturnStatusBadge status={state.return_request.status} />
@@ -32,7 +33,7 @@ function ItemReturn({ item, state, onReturn }: ItemReturnProps) {
       </div>
       {state.return_request && <Link to={`/my-returns/${state.return_request.id}`}>View return</Link>}
       {state.can_return && (
-        <Button variant="secondary" aria-label={`Return ${item.product_name}`} onClick={onReturn}>
+        <Button variant="secondary" aria-label={`Return ${orderItemName(item)}`} onClick={onReturn}>
           Return item
         </Button>
       )}

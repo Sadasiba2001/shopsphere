@@ -110,7 +110,7 @@ class OrderRepository:
         items = OrderItem.objects.filter(order_id=order_id)
         if shop_id is not None:
             items = items.filter(shop_id=shop_id)
-        return list(items.order_by("product_id"))
+        return list(items.order_by("variant_id"))
 
     @staticmethod
     def update_item_status_if(item_id, expected_statuses, target_status):

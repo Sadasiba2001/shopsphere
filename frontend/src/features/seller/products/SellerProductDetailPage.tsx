@@ -29,6 +29,7 @@ import { SellingLockedNotice } from '../shop/SellingLockedNotice'
 import { ShopRequired } from '../shop/ShopRequired'
 import { ProductForm } from './ProductForm'
 import { ProductImageManager } from './ProductImageManager'
+import { ProductOptionsCard } from './ProductOptionsCard'
 
 interface Feedback {
   tone: 'success' | 'error'
@@ -268,11 +269,14 @@ function ProductDetail({ productId, shop }: { productId: number; shop: Shop }) {
                 <p>
                   Available <strong>{product.available_quantity}</strong>
                 </p>
-                <Link to={`/seller/inventory/${product.id}`} className="btn btn-secondary">
-                  Manage stock
-                </Link>
+                {!product.has_options && (
+                  <Link to={`/seller/inventory/${product.id}`} className="btn btn-secondary">
+                    Manage stock
+                  </Link>
+                )}
               </div>
             </section>
+            <ProductOptionsCard product={product} canManage={canManage} onChanged={handleSaved} />
             <section className="card">
               <div className="card-header">
                 <h2 className="card-title">Product details</h2>
