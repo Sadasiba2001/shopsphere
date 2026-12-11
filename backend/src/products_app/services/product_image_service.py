@@ -31,14 +31,14 @@ class ProductImageService:
         self._image_storage = image_storage or get_image_storage()
         self._image_processor = image_processor or ImageProcessor()
 
-    def add_image(self, owner, product_id, image, alt_text="", is_primary=False):
+    def add_image(self, owner, product_id, image, alt_text="", is_primary=False, color=""):
         product = self._product_service.get_my_manageable_product(owner, product_id)
         self._ensure_capacity(product.id)
         processed_image = self._image_processor.process(image)
         return self._image_storage.store(
             processed_image,
             ImageFolder.PRODUCTS,
-            lambda stored: self._create(product.id, stored, processed_image, alt_text, is_primary),
+            lambda stored: self._create(product.id, stored, processed_image, alt_text, is_primary, color),
         )
 
     def update_image(self, owner, product_id, image_id, changes):
@@ -70,7 +70,7 @@ class ProductImageService:
             if image.is_primary:
                 self._image_repository.promote_oldest(product.id)
 
-    def _create(self, product_id, stored_image, processed_image, alt_text, is_primary):
+    def _create(self, product_id, stored_image, processed_image, alt_text, is_primary, color):
         with transaction.atomic():
             self._product_repository.lock(product_id)
             make_primary = self._ensure_capacity(product_id) == 0 or is_primary
@@ -82,6 +82,7 @@ class ProductImageService:
                 (processed_image.width, processed_image.height),
                 alt_text,
                 make_primary,
+                color,
             )
 
     def _replace(self, product_id, image_id, stored_image, processed_image):

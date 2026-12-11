@@ -3,8 +3,9 @@ import { useState } from 'react'
 import { ConfirmDialog } from '../../../components/common/ConfirmDialog'
 import { Alert } from '../../../components/ui/Alert'
 import { Button } from '../../../components/ui/Button'
+import { Select } from '../../../components/ui/Input'
 import { errorMessage } from '../../../services/api'
-import { deleteProductImage, setMainProductImage } from '../../../services/sellerProductService'
+import { deleteProductImage, setMainProductImage, setProductImageColor } from '../../../services/sellerProductService'
 import type { ManagedProduct, ProductImage } from '../../../types'
 import { formatDimensions } from '../../../utils/imageFile'
 import { AddImageForm } from './AddImageForm'
@@ -23,9 +24,10 @@ export function ProductImageManager({ product, canManage, onChanged }: ProductIm
   const [removeError, setRemoveError] = useState<string | null>(null)
   const [removeBusy, setRemoveBusy] = useState(false)
   const [replacing, setReplacing] = useState<ProductImage | null>(null)
-  const [promotingId, setPromotingId] = useState<number | null>(null)
-  const [promoteError, setPromoteError] = useState<string | null>(null)
+  const [updatingId, setUpdatingId] = useState<number | null>(null)
+  const [updateError, setUpdateError] = useState<string | null>(null)
 
+  const colors = [...new Set(product.variants.map((option) => option.color))].filter(Boolean)
   const atLimit = product.images.length >= MAX_IMAGES
 
   const handleRemove = async () => {
@@ -45,18 +47,24 @@ export function ProductImageManager({ product, canManage, onChanged }: ProductIm
     }
   }
 
-  const handleSetMain = async (image: ProductImage) => {
-    setPromotingId(image.id)
-    setPromoteError(null)
+  const updateImage = async (image: ProductImage, update: () => Promise<void>, message: string) => {
+    setUpdatingId(image.id)
+    setUpdateError(null)
     try {
-      await setMainProductImage(product.id, image.id)
-      await onChanged('Main image changed.')
+      await update()
+      await onChanged(message)
     } catch (failure) {
-      setPromoteError(errorMessage(failure))
+      setUpdateError(errorMessage(failure))
     } finally {
-      setPromotingId(null)
+      setUpdatingId(null)
     }
   }
+
+  const handleSetMain = (image: ProductImage) =>
+    updateImage(image, () => setMainProductImage(product.id, image.id), 'Main image changed.')
+
+  const handleSetColor = (image: ProductImage, color: string) =>
+    updateImage(image, () => setProductImageColor(product.id, image.id, color), 'Image colour saved.')
 
   return (
     <section className="card" aria-label="Product images">
@@ -67,10 +75,10 @@ export function ProductImageManager({ product, canManage, onChanged }: ProductIm
         </span>
       </div>
 
-      {promoteError && (
+      {updateError && (
         <div className="form-field">
-          <Alert tone="error" onDismiss={() => setPromoteError(null)}>
-            {promoteError}
+          <Alert tone="error" onDismiss={() => setUpdateError(null)}>
+            {updateError}
           </Alert>
         </div>
       )}
@@ -90,11 +98,26 @@ export function ProductImageManager({ product, canManage, onChanged }: ProductIm
               </figcaption>
               {canManage && (
                 <>
+                  {colors.length > 0 && (
+                    <Select
+                      label="Shows colour"
+                      value={colors.includes(image.color) ? image.color : ''}
+                      disabled={updatingId !== null}
+                      onChange={(event) => handleSetColor(image, event.target.value)}
+                    >
+                      <option value="">Any colour</option>
+                      {colors.map((color) => (
+                        <option key={color} value={color}>
+                          {color}
+                        </option>
+                      ))}
+                    </Select>
+                  )}
                   {!image.is_primary && (
                     <Button
                       variant="secondary"
-                      loading={promotingId === image.id}
-                      disabled={promotingId !== null}
+                      loading={updatingId === image.id}
+                      disabled={updatingId !== null}
                       onClick={() => handleSetMain(image)}
                     >
                       Set as main

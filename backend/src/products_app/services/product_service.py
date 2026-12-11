@@ -1,15 +1,15 @@
 from django.db import IntegrityError, transaction
 
 from src.common.slugs import generate_unique_slug
-from src.inventory_app.services.inventory_initializer import InventoryInitializer
 from src.products_app.exceptions import InvalidDiscountPrice, ProductArchived, ProductNotFound, SkuInUse
 from src.products_app.repositories.product_repository import ProductRepository
 from src.products_app.services.category_service import CategoryService
+from src.products_app.services.product_variant_service import ProductVariantService
 from src.shops_app.services.shop_service import ShopService
 
 SLUG_BASE_MAX_LENGTH = 200
 DEFAULT_SLUG_BASE = "product"
-RESERVED_SLUGS = frozenset({"my", "search", "admin"})
+RESERVED_SLUGS = frozenset({"my", "search", "admin", "option-choices"})
 
 
 def ensure_valid_pricing(price, discount_price):
@@ -24,17 +24,18 @@ class ProductService:
         product_repository=ProductRepository,
         shop_service=None,
         category_service=None,
-        inventory_initializer=None,
+        variant_service=None,
     ):
         self._product_repository = product_repository
         self._shop_service = shop_service or ShopService()
         self._category_service = category_service or CategoryService()
-        self._inventory_initializer = inventory_initializer or InventoryInitializer()
+        self._variant_service = variant_service or ProductVariantService()
 
     def create_product(self, owner, data):
         shop = self._shop_service.get_sellable_shop(owner)
         fields = dict(data)
         initial_quantity = fields.pop("initial_quantity", 0)
+        options = fields.pop("options", [])
         ensure_valid_pricing(fields["price"], fields.get("discount_price"))
         self._ensure_sku_available(shop.id, fields["sku"])
         slug = generate_unique_slug(
@@ -48,7 +49,9 @@ class ProductService:
             with transaction.atomic():
                 fields["category"] = self._category_service.lock_selectable_category(fields["category"])
                 product = self._product_repository.create(shop=shop, slug=slug, **fields)
-                self._inventory_initializer.initialize(product.id, initial_quantity, owner)
+                self._variant_service.create_default(product.id, 0 if options else initial_quantity, owner)
+                if options:
+                    self._variant_service.add(product.id, options, owner)
         except IntegrityError:
             self._ensure_sku_available(shop.id, fields["sku"])
             raise

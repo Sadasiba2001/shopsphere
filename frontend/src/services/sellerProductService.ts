@@ -4,6 +4,7 @@ import type {
   ProductCreateInput,
   ProductImage,
   ProductInput,
+  ProductOptionInput,
   ProductOrdering,
 } from '../types'
 import { apiRequest } from './api'
@@ -103,6 +104,10 @@ export async function deleteProductImage(productId: number, imageId: number): Pr
   return response.message
 }
 
+export async function setProductImageColor(productId: number, imageId: number, color: string): Promise<void> {
+  await apiRequest(`/products/my/${productId}/images/${imageId}/`, { method: 'PATCH', body: { color } })
+}
+
 export async function setMainProductImage(productId: number, imageId: number): Promise<void> {
   await apiRequest(`/products/my/${productId}/images/${imageId}/`, { method: 'PATCH', body: { is_primary: true } })
 }
@@ -133,4 +138,24 @@ export async function removeMyProduct(
 export async function restoreMyProduct(productId: number): Promise<ProductResult> {
   const response = await apiRequest<{ product: ManagedProduct }>(`/products/my/${productId}/restore/`, { method: 'POST' })
   return { product: response.data.product, message: response.message }
+}
+
+async function optionRequest(productId: number, path: string, method: 'POST' | 'DELETE', body?: unknown): Promise<ProductResult> {
+  const response = await apiRequest<{ product: ManagedProduct }>(`/products/my/${productId}/variants/${path}`, {
+    method,
+    body,
+  })
+  return { product: response.data.product, message: response.message }
+}
+
+export function addProductOptions(productId: number, options: ProductOptionInput[]): Promise<ProductResult> {
+  return optionRequest(productId, '', 'POST', { options })
+}
+
+export function setProductOptionActive(productId: number, optionId: number, active: boolean): Promise<ProductResult> {
+  return optionRequest(productId, `${optionId}/${active ? 'activate' : 'deactivate'}/`, 'POST')
+}
+
+export function removeProductOption(productId: number, optionId: number): Promise<ProductResult> {
+  return optionRequest(productId, `${optionId}/`, 'DELETE')
 }

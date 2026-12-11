@@ -15,6 +15,7 @@ import { useFilterParams } from '../../../hooks/useFilterParams'
 import { getMyInventory, listMyMovements, type StockChangeResult } from '../../../services/sellerInventoryService'
 import type { Inventory, Shop } from '../../../types'
 import { formatDateTime } from '../../../utils/formatDate'
+import { inventoryOptionLabel } from '../../../utils/productOptions'
 import { parseId, parseOption, parseOrdering, parsePage } from '../../../utils/queryParams'
 import { MovementFilterFields } from '../../common/MovementFilterFields'
 import { DATE_PATTERN, MOVEMENT_TYPES, movementDateErrors, movementDateRange } from '../../common/movementTypes'
@@ -29,7 +30,7 @@ import { ThresholdDialog } from './ThresholdDialog'
 const PAGE_SIZE = 20
 const FILTER_KEYS = ['movement_type', 'date_from', 'date_to']
 
-function StockHistory({ productId }: { productId: number }) {
+function StockHistory({ productId, variantId }: { productId: number; variantId: number }) {
   const { searchParams, updateParams } = useFilterParams()
   const page = parsePage(searchParams.get('page'))
   const ordering = parseOrdering(searchParams.get('ordering'), DATE_SORT_OPTIONS)
@@ -41,8 +42,8 @@ function StockHistory({ productId }: { productId: number }) {
     rawTo && DATE_PATTERN.test(rawTo) ? rawTo : undefined,
   )
   const loadMovements = useCallback(
-    () => listMyMovements(productId, { movementType, dateFrom, dateTo, ordering, page, pageSize: PAGE_SIZE }),
-    [productId, movementType, dateFrom, dateTo, ordering, page],
+    () => listMyMovements(productId, { movementType, dateFrom, dateTo, ordering, page, pageSize: PAGE_SIZE }, variantId),
+    [productId, variantId, movementType, dateFrom, dateTo, ordering, page],
   )
   const { data, error, errorStatus, loading, reload } = useAsync(loadMovements)
   const hasFilters = FILTER_KEYS.some((key) => searchParams.has(key))
@@ -105,8 +106,8 @@ function StockHistory({ productId }: { productId: number }) {
   )
 }
 
-function InventoryDetail({ productId, shop }: { productId: number; shop: Shop }) {
-  const loadInventory = useCallback(() => getMyInventory(productId), [productId])
+function InventoryDetail({ productId, variantId, shop }: { productId: number; variantId?: number; shop: Shop }) {
+  const loadInventory = useCallback(() => getMyInventory(productId, variantId), [productId, variantId])
   const { data: inventory, error, errorStatus, loading, reload, setData } = useAsync(loadInventory)
   const [updating, setUpdating] = useState(false)
   const [editingThreshold, setEditingThreshold] = useState(false)
@@ -134,9 +135,15 @@ function InventoryDetail({ productId, shop }: { productId: number; shop: Shop })
         tone="error"
         title="We couldn't load this product's stock."
         action={
-          <Button variant="secondary" onClick={reload}>
-            Try again
-          </Button>
+          errorStatus === 400 ? (
+            <Link to={`/seller/products/${productId}`} className="btn btn-secondary">
+              View product
+            </Link>
+          ) : (
+            <Button variant="secondary" onClick={reload}>
+              Try again
+            </Button>
+          )
         }
       >
         {error}
@@ -157,6 +164,8 @@ function InventoryDetail({ productId, shop }: { productId: number; shop: Shop })
     setFeedback(result.message)
   }
 
+  const label = inventoryOptionLabel(inventory)
+
   return (
     <div className="stack">
       <PageHeader
@@ -169,7 +178,7 @@ function InventoryDetail({ productId, shop }: { productId: number; shop: Shop })
         }
         title={inventory.product.name}
         badge={<StockBadge quantity={inventory.available_quantity} isLow={inventory.is_low_stock} />}
-        description={`SKU ${inventory.product.sku}`}
+        description={[`SKU ${inventory.product.sku}`, label].filter(Boolean).join(' · ')}
         actions={
           <>
             <Link to={`/seller/products/${inventory.product.id}`} className="btn btn-secondary">
@@ -222,7 +231,7 @@ function InventoryDetail({ productId, shop }: { productId: number; shop: Shop })
         </div>
       </section>
 
-      <StockHistory key={historyKey} productId={inventory.product.id} />
+      <StockHistory key={historyKey} productId={inventory.product.id} variantId={inventory.variant.id} />
 
       {updating && (
         <StockChangeDialog inventory={inventory} onChanged={handleStockChanged} onClose={() => setUpdating(false)} />
@@ -239,10 +248,11 @@ function InventoryDetail({ productId, shop }: { productId: number; shop: Shop })
 }
 
 export function SellerInventoryDetailPage() {
-  const { productId } = useParams()
+  const { productId, variantId } = useParams()
   const id = parseId(productId)
+  const optionId = parseId(variantId)
   if (!id) {
     return <NotFound title="Product not found" backTo="/seller/inventory" backLabel="Back to stock levels" />
   }
-  return <ShopRequired>{(shop) => <InventoryDetail key={id} productId={id} shop={shop} />}</ShopRequired>
+  return <ShopRequired>{(shop) => <InventoryDetail key={`${id}-${optionId}`} productId={id} variantId={optionId} shop={shop} />}</ShopRequired>
 }

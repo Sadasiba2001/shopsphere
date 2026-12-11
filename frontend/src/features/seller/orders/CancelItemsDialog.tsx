@@ -2,6 +2,7 @@ import { useState } from 'react'
 
 import { ConfirmDialog } from '../../../components/common/ConfirmDialog'
 import type { OrderItem } from '../../../types'
+import { orderItemName } from '../../../utils/productOptions'
 import { CANCEL_REASON_MAX_LENGTH } from '../../common/orderStatus'
 
 interface CancelItemsDialogProps {
@@ -42,7 +43,7 @@ export function CancelItemsDialog({ items, submitting, error, onConfirm, onClose
             {items.map((item) => (
               <label key={item.id} className="checkbox-field">
                 <input type="checkbox" checked={selectedIds.includes(item.id)} onChange={() => toggle(item.id)} />
-                {item.quantity} × {item.product_name}
+                {item.quantity} × {orderItemName(item)}
               </label>
             ))}
           </fieldset>

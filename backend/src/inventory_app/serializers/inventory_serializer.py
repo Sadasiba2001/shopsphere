@@ -6,6 +6,7 @@ from src.inventory_app.models import MAX_STOCK_QUANTITY, Inventory, MovementType
 from src.inventory_app.repositories.inventory_repository import ORDERINGS
 from src.products_app.models import Product
 from src.products_app.serializers.product_serializer import ShopSummarySerializer
+from src.products_app.serializers.product_variant_serializer import VariantSummarySerializer
 from src.shops_app.serializers.shop_serializer import UserSummarySerializer
 
 
@@ -69,6 +70,7 @@ class InventoryProductSerializer(serializers.ModelSerializer):
 
 class InventorySerializer(serializers.ModelSerializer):
     product = InventoryProductSerializer(read_only=True)
+    variant = VariantSummarySerializer(read_only=True)
     in_stock = serializers.SerializerMethodField()
     is_low_stock = serializers.SerializerMethodField()
 
@@ -76,6 +78,7 @@ class InventorySerializer(serializers.ModelSerializer):
         model = Inventory
         fields = (
             "product",
+            "variant",
             "available_quantity",
             "low_stock_threshold",
             "in_stock",
@@ -101,6 +104,7 @@ class AdminInventorySerializer(InventorySerializer):
 
 class StockMovementSerializer(serializers.ModelSerializer):
     product_id = serializers.IntegerField(source="inventory.product_id", read_only=True)
+    variant = VariantSummarySerializer(source="inventory.variant", read_only=True)
     change = serializers.SerializerMethodField()
     performed_by_role = serializers.CharField(source="performed_by.role", read_only=True, default=None)
 
@@ -109,6 +113,7 @@ class StockMovementSerializer(serializers.ModelSerializer):
         fields = (
             "id",
             "product_id",
+            "variant",
             "movement_type",
             "quantity",
             "change",

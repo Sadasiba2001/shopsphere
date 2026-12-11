@@ -11,7 +11,9 @@ import { useAsync } from '../../../hooks/useAsync'
 import { listMyLowStock } from '../../../services/sellerInventoryService'
 import { countMyProducts } from '../../../services/sellerProductService'
 import type { Inventory, Paginated, Shop } from '../../../types'
+import { inventoryPath } from '../../../utils/productOptions'
 import { ShopStatusBadge } from '../../common/ShopStatusBadge'
+import { InventoryOptionLine } from '../../common/InventoryOptionLine'
 import { StockBadge } from '../../common/StatusBadges'
 import { useSellerShop } from '../shop/sellerShopState'
 
@@ -66,10 +68,10 @@ const lowStockColumns: TableColumn<Inventory>[] = [
     header: 'Product',
     render: (inventory) => (
       <>
-        <Link to={`/seller/inventory/${inventory.product.id}`} className="cell-primary">
+        <Link to={inventoryPath('/seller', inventory)} className="cell-primary">
           {inventory.product.name}
         </Link>
-        <div className="cell-secondary">SKU {inventory.product.sku}</div>
+        <InventoryOptionLine inventory={inventory} />
       </>
     ),
   },
@@ -193,7 +195,7 @@ function ShopStats() {
             caption="Products running low on stock"
             columns={lowStockColumns}
             rows={data.lowStock.results}
-            rowKey={(inventory) => inventory.product.id}
+            rowKey={(inventory) => inventory.variant.id}
             emptyMessage="Nothing is running low."
           />
         ) : (

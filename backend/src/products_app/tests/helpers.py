@@ -8,7 +8,7 @@ from django.test import override_settings
 from django.urls import reverse
 from PIL import Image
 
-from src.products_app.models import Category, Product
+from src.products_app.models import Category, Product, ProductVariant
 from src.shops_app.models import Shop
 from src.shops_app.tests.helpers import ShopApiTestCase, create_seller, create_shop
 
@@ -20,6 +20,7 @@ CATEGORIES_URL = reverse("categories:list")
 ADMIN_CATEGORIES_URL = reverse("categories:admin-collection")
 ADMIN_CATEGORY_TREE_URL = reverse("categories:admin-tree")
 
+VARIANT_ID_OFFSET = 1000
 
 IMAGE_DIMENSION_SETTINGS = {
     "PRODUCT_IMAGE_MIN_DIMENSION": 600,
@@ -96,7 +97,13 @@ def create_product(shop, category, sku="SKU-1", **overrides):
         "price": Decimal("1000.00"),
         **overrides,
     }
-    return Product.objects.create(shop=shop, category=category, sku=sku, **fields)
+    product = Product.objects.create(shop=shop, category=category, sku=sku, **fields)
+    ProductVariant.objects.create(id=product.id + VARIANT_ID_OFFSET, product=product)
+    return product
+
+
+def default_variant(product):
+    return product.variants.get(size="", color="")
 
 
 def product_payload(category, **overrides):

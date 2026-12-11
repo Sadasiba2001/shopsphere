@@ -8,6 +8,7 @@ import { errorMessage, fieldErrorsOf } from '../../services/api'
 import { requestReturn, type ReturnResult } from '../../services/returnService'
 import type { FieldErrors, OrderItem, ReturnReason } from '../../types'
 import { formatCurrency } from '../../utils/formatCurrency'
+import { orderItemName } from '../../utils/productOptions'
 import { RETURN_DETAILS_MAX_LENGTH, RETURN_REASON_LABELS, RETURN_REASONS } from './returnStatus'
 
 interface ReturnRequestDialogProps {
@@ -64,7 +65,7 @@ export function ReturnRequestDialog({ item, onRequested, onClose }: ReturnReques
     >
       <form id={formId} className="stack stack-sm" onSubmit={handleSubmit} noValidate>
         <p>
-          Return {item.quantity} × {item.product_name}. If it's approved and received, we refund{' '}
+          Return {item.quantity} × {orderItemName(item)}. If it's approved and received, we refund{' '}
           {formatCurrency(Number(item.item_total) - Number(item.coupon_discount))}. Delivery charges aren't refunded.
         </p>
         <Select

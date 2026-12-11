@@ -192,12 +192,20 @@ function ProductDetail({ productId }: { productId: number }) {
             </div>
             <dl className="detail-list">
               <DetailRow label="Available">{product.available_quantity}</DetailRow>
+              {product.variants.map((option) => (
+                <DetailRow key={option.id} label={option.label}>
+                  <Link to={`/admin/inventory/${product.id}/options/${option.id}`}>{option.available_quantity}</Link>
+                  {!option.is_active && ' (turned off)'}
+                </DetailRow>
+              ))}
             </dl>
-            <div className="form-actions">
-              <Link to={`/admin/inventory/${product.id}`} className="btn btn-secondary">
-                Manage stock
-              </Link>
-            </div>
+            {!product.has_options && (
+              <div className="form-actions">
+                <Link to={`/admin/inventory/${product.id}`} className="btn btn-secondary">
+                  Manage stock
+                </Link>
+              </div>
+            )}
           </section>
 
           <section className="card">

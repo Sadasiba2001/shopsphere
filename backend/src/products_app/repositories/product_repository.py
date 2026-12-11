@@ -1,10 +1,11 @@
-from django.db.models import Avg, Count, OuterRef, Q, Subquery
+from django.db.models import Avg, Count, Exists, OuterRef, Q, Subquery
 from django.db.models.functions import Coalesce
 from django.utils import timezone
 
 from src.common.ordering import DATE_ORDERINGS, apply_ordering
-from src.products_app.models import Product
+from src.products_app.models import Product, ProductVariant
 from src.products_app.repositories.category_repository import CategoryRepository
+from src.products_app.repositories.product_variant_repository import ProductVariantRepository
 from src.reviews_app.models import ProductReview
 from src.shops_app.services.shop_status_policy import SELLABLE_STATUSES
 
@@ -128,8 +129,8 @@ class ProductRepository:
     @staticmethod
     def _base_queryset():
         return (
-            Product.objects.select_related("shop", "category__parent__parent", "inventory")
-            .prefetch_related("images")
+            Product.objects.select_related("shop", "category__parent__parent")
+            .prefetch_related("images", ProductVariantRepository.prefetch())
             .annotate(
                 effective_price=Coalesce("discount_price", "price"),
                 average_rating=_review_summary(Avg("rating")),
@@ -169,10 +170,13 @@ class ProductRepository:
             products = products.filter(is_active=filters["is_active"])
         if filters.get("archived") is not None:
             products = products.filter(archived_at__isnull=not filters["archived"])
-        if filters.get("in_stock") is True:
-            products = products.filter(inventory__available_quantity__gt=0)
-        if filters.get("in_stock") is False:
-            products = products.filter(Q(inventory__isnull=True) | Q(inventory__available_quantity=0))
+        if filters.get("in_stock") is not None:
+            stocked_variants = ProductVariant.objects.filter(
+                product_id=OuterRef("pk"),
+                is_active=True,
+                inventory__available_quantity__gt=0,
+            )
+            products = products.filter(Exists(stocked_variants) if filters["in_stock"] else ~Exists(stocked_variants))
         if filters.get("min_price") is not None:
             products = products.filter(effective_price__gte=filters["min_price"])
         if filters.get("max_price") is not None:

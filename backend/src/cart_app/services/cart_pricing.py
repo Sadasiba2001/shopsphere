@@ -8,11 +8,13 @@ ZERO = Decimal("0")
 class LineStatus:
     AVAILABLE = "AVAILABLE"
     UNAVAILABLE = "UNAVAILABLE"
+    OPTION_UNAVAILABLE = "OPTION_UNAVAILABLE"
     INSUFFICIENT_STOCK = "INSUFFICIENT_STOCK"
 
 
 LINE_PROBLEMS = {
     LineStatus.UNAVAILABLE: "This product is no longer available.",
+    LineStatus.OPTION_UNAVAILABLE: "Choose an available size or colour on the product page.",
     LineStatus.INSUFFICIENT_STOCK: "Not enough stock available.",
 }
 
@@ -37,6 +39,10 @@ class CartLine:
     @property
     def product(self):
         return self.item.product
+
+    @property
+    def variant(self):
+        return self.item.variant
 
     @property
     def quantity(self):

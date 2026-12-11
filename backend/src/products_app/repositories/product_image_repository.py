@@ -4,7 +4,7 @@ from src.products_app.models import ProductImage
 class ProductImageRepository:
 
     @staticmethod
-    def create(product_id, stored_image, dimensions, alt_text, is_primary):
+    def create(product_id, stored_image, dimensions, alt_text, is_primary, color=""):
         return ProductImage.objects.create(
             product_id=product_id,
             image=stored_image.image,
@@ -14,6 +14,7 @@ class ProductImageRepository:
             height=dimensions[1],
             alt_text=alt_text,
             is_primary=is_primary,
+            color=color,
         )
 
     @classmethod

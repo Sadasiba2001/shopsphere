@@ -7,6 +7,7 @@ import type {
   CategoryNode,
   Coupon,
   ManagedProduct,
+  ManagedProductOption,
   Order,
   OrderItem,
   Payment,
@@ -90,9 +91,23 @@ export function productImage(overrides: Partial<ProductImage> = {}): ProductImag
     width: 1200,
     height: 800,
     alt_text: '',
+    color: '',
     is_primary: false,
     created_at: CREATED_AT,
     ...overrides,
+  }
+}
+
+export function productOption(overrides: Partial<ManagedProductOption> = {}): ManagedProductOption {
+  const option = { size: 'M', color: '', ...overrides }
+  return {
+    id: 1,
+    label: [option.color, option.size].filter(Boolean).join(', '),
+    swatch: null,
+    in_stock: true,
+    is_active: true,
+    available_quantity: 10,
+    ...option,
   }
 }
 
@@ -108,6 +123,8 @@ export function managedProduct(overrides: Partial<ManagedProduct> = {}): Managed
     discount_price: '1200.00',
     effective_price: '1200.00',
     in_stock: true,
+    has_options: false,
+    variants: [],
     average_rating: null,
     review_count: 0,
     brand: 'Asha',
@@ -132,6 +149,8 @@ export function orderItem(overrides: Partial<OrderItem> = {}): OrderItem {
     shop: { id: 3, name: 'Asha Textiles' },
     product_name: 'Cotton Saree',
     product_sku: 'CS-001',
+    size: '',
+    color: '',
     product_image: null,
     unit_price: '1500.00',
     quantity: 2,

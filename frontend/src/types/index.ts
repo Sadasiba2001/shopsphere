@@ -185,8 +185,34 @@ export interface ProductImage {
   width: number | null
   height: number | null
   alt_text: string
+  color: string
   is_primary: boolean
   created_at: string
+}
+
+export interface ProductOption {
+  id: number
+  size: string
+  color: string
+  label: string
+  swatch: string | null
+  in_stock: boolean
+}
+
+export interface ManagedProductOption extends ProductOption {
+  is_active: boolean
+  available_quantity: number
+}
+
+export interface OptionChoices {
+  size_groups: { name: string; sizes: string[] }[]
+  colors: { name: string; swatch: string | null }[]
+}
+
+export interface ProductOptionInput {
+  size: string
+  color: string
+  initial_quantity: number
 }
 
 export interface CatalogProduct {
@@ -200,6 +226,8 @@ export interface CatalogProduct {
   discount_price: string | null
   effective_price: string
   in_stock: boolean
+  has_options: boolean
+  variants: ProductOption[]
   average_rating: string | null
   review_count: number
   brand: string
@@ -213,6 +241,7 @@ export interface CatalogProduct {
 }
 
 export interface ManagedProduct extends CatalogProduct {
+  variants: ManagedProductOption[]
   is_active: boolean
   archived_at: string | null
   available_quantity: number
@@ -236,8 +265,17 @@ export interface InventoryProduct {
   is_active: boolean
 }
 
+export interface InventoryVariant {
+  id: number
+  size: string
+  color: string
+  label: string
+  is_active: boolean
+}
+
 export interface Inventory {
   product: InventoryProduct
+  variant: InventoryVariant
   available_quantity: number
   low_stock_threshold: number
   in_stock: boolean
@@ -254,6 +292,7 @@ export type MovementType = 'STOCK_IN' | 'STOCK_OUT' | 'ADJUSTMENT' | 'ORDER_DEDU
 export interface StockMovement {
   id: number
   product_id: number
+  variant: InventoryVariant
   movement_type: MovementType
   quantity: number
   change: number
@@ -317,6 +356,7 @@ export interface ProductCreateInput extends ProductInput {
   sku: string
   price: string
   initial_quantity?: number
+  options?: ProductOptionInput[]
 }
 
 export interface CustomerRegistration {
@@ -339,14 +379,16 @@ export interface PasswordReset {
 
 export type CartProduct = Pick<
   CatalogProduct,
-  'id' | 'name' | 'slug' | 'brand' | 'price' | 'discount_price' | 'in_stock' | 'main_image' | 'main_thumbnail' | 'shop'
+  'id' | 'name' | 'slug' | 'brand' | 'price' | 'discount_price' | 'in_stock' | 'has_options' | 'main_image' | 'main_thumbnail' | 'shop'
 >
 
-export type CartLineStatus = 'AVAILABLE' | 'UNAVAILABLE' | 'INSUFFICIENT_STOCK'
+export type CartLineStatus = 'AVAILABLE' | 'UNAVAILABLE' | 'OPTION_UNAVAILABLE' | 'INSUFFICIENT_STOCK'
 
 export interface CartLine {
   id: number
   product: CartProduct
+  variant: InventoryVariant
+  thumbnail: string | null
   quantity: number
   original_unit_price: string
   unit_price: string
@@ -437,6 +479,8 @@ export interface OrderItem {
   shop: { id: number; name: string }
   product_name: string
   product_sku: string
+  size: string
+  color: string
   product_image: string | null
   unit_price: string
   quantity: number

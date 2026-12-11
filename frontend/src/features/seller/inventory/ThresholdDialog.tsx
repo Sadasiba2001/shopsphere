@@ -38,7 +38,7 @@ export function ThresholdDialog({ inventory, onSaved, onClose }: ThresholdDialog
     setFormError(null)
     setSaving(true)
     try {
-      onSaved(await updateLowStockThreshold(inventory.product.id, Number(trimmed)))
+      onSaved(await updateLowStockThreshold(inventory, Number(trimmed)))
     } catch (saveError) {
       setError(fieldErrorsOf(saveError).low_stock_threshold?.[0])
       setFormError(errorMessage(saveError))

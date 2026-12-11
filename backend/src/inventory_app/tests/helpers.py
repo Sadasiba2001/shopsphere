@@ -1,7 +1,7 @@
 from django.urls import reverse
 
 from src.inventory_app.models import Inventory
-from src.products_app.tests.helpers import ProductApiTestCase, create_product
+from src.products_app.tests.helpers import ProductApiTestCase, create_product, default_variant
 
 MY_INVENTORY_URL = reverse("inventory:my-list")
 MY_LOW_STOCK_URL = reverse("inventory:my-low-stock")
@@ -24,6 +24,7 @@ def create_stocked_product(shop, category, sku="SKU-1", quantity=0, low_stock_th
     product = create_product(shop, category, sku=sku, **overrides)
     Inventory.objects.create(
         product=product,
+        variant=default_variant(product),
         available_quantity=quantity,
         low_stock_threshold=low_stock_threshold,
     )

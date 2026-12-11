@@ -54,47 +54,52 @@ export async function listMyLowStock(params: SellerInventoryListParams = {}): Pr
   return response.data
 }
 
-export async function getMyInventory(productId: number): Promise<Inventory> {
-  const response = await apiRequest<{ inventory: Inventory }>(`/inventory/my/${productId}/`)
+function stockPath(productId: number, variantId?: number): string {
+  return variantId ? `/inventory/my/${productId}/variants/${variantId}/` : `/inventory/my/${productId}/`
+}
+
+export async function getMyInventory(productId: number, variantId?: number): Promise<Inventory> {
+  const response = await apiRequest<{ inventory: Inventory }>(stockPath(productId, variantId))
   return response.data.inventory
 }
 
 export async function updateLowStockThreshold(
-  productId: number,
+  { product, variant }: Inventory,
   lowStockThreshold: number,
 ): Promise<{ inventory: Inventory; message: string }> {
-  const response = await apiRequest<{ inventory: Inventory }>(`/inventory/my/${productId}/`, {
+  const response = await apiRequest<{ inventory: Inventory }>(stockPath(product.id, variant.id), {
     method: 'PATCH',
     body: { low_stock_threshold: lowStockThreshold },
   })
   return { inventory: response.data.inventory, message: response.message }
 }
 
-async function changeStock(productId: number, action: string, body: object): Promise<StockChangeResult> {
+async function changeStock({ product, variant }: Inventory, action: string, body: object): Promise<StockChangeResult> {
   const response = await apiRequest<{ inventory: Inventory; movement: StockMovement }>(
-    `/inventory/my/${productId}/${action}/`,
+    `${stockPath(product.id, variant.id)}${action}/`,
     { method: 'POST', body },
   )
   return { ...response.data, message: response.message }
 }
 
-export function stockIn(productId: number, change: StockIn): Promise<StockChangeResult> {
-  return changeStock(productId, 'stock-in', change)
+export function stockIn(inventory: Inventory, change: StockIn): Promise<StockChangeResult> {
+  return changeStock(inventory, 'stock-in', change)
 }
 
-export function stockOut(productId: number, change: StockOut): Promise<StockChangeResult> {
-  return changeStock(productId, 'stock-out', change)
+export function stockOut(inventory: Inventory, change: StockOut): Promise<StockChangeResult> {
+  return changeStock(inventory, 'stock-out', change)
 }
 
-export function adjustMyStock(productId: number, adjustment: StockAdjustment): Promise<StockChangeResult> {
-  return changeStock(productId, 'adjust', adjustment)
+export function adjustMyStock(inventory: Inventory, adjustment: StockAdjustment): Promise<StockChangeResult> {
+  return changeStock(inventory, 'adjust', adjustment)
 }
 
 export async function listMyMovements(
   productId: number,
   params: SellerMovementListParams = {},
+  variantId?: number,
 ): Promise<Paginated<StockMovement>> {
-  const response = await apiRequest<Paginated<StockMovement>>(`/inventory/my/${productId}/movements/`, {
+  const response = await apiRequest<Paginated<StockMovement>>(`${stockPath(productId, variantId)}movements/`, {
     query: {
       movement_type: params.movementType,
       date_from: params.dateFrom,

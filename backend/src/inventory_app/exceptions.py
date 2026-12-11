@@ -20,7 +20,7 @@ class StockChangedConcurrently(ConflictError):
 
 
 class InvalidOrderItems(InvalidInputError):
-    default_message = "Order items must contain at least one product with a positive quantity."
+    default_message = "Order items must contain at least one product option with a positive quantity."
     field = "items"
 
 

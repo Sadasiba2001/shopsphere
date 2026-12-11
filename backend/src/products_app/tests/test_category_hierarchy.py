@@ -450,5 +450,5 @@ class CustomerCategoryTests(CategoryHierarchyTestCase):
         self.assertEqual(ordered.data["data"]["results"][0]["id"], self.pants.id)
 
     def test_product_list_does_not_query_per_category(self):
-        with self.assertNumQueries(3):
+        with self.assertNumQueries(4):
             self.client.get(PRODUCTS_URL, {"category": self.men.id})

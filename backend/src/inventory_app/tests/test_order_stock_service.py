@@ -18,7 +18,7 @@ from src.inventory_app.services.inventory_service import InventoryService
 from src.inventory_app.services.order_stock_service import OrderStockService
 from src.inventory_app.services.stock_ledger import StockLedger
 from src.inventory_app.tests.helpers import create_stocked_product, stock_of
-from src.products_app.tests.helpers import create_category, create_product
+from src.products_app.tests.helpers import create_category, create_product, default_variant
 from src.shops_app.models import Shop
 from src.shops_app.tests.helpers import create_seller, create_shop
 from src.users_app.tests.helpers import create_user
@@ -34,15 +34,18 @@ class OrderStockServiceTests(TestCase):
         self.saree = create_stocked_product(self.shop, category, sku="A-1", quantity=10)
         self.kurta = create_stocked_product(self.shop, category, sku="B-1", quantity=1)
         self.unstocked = create_product(self.shop, category, sku="C-1")
+        self.saree_variant_id = default_variant(self.saree).id
+        self.kurta_variant_id = default_variant(self.kurta).id
+        self.unstocked_variant_id = default_variant(self.unstocked).id
         self.service = OrderStockService()
 
     def test_has_sufficient_stock(self):
-        self.assertTrue(self.service.has_sufficient_stock({self.saree.id: 10, self.kurta.id: 1}))
-        self.assertFalse(self.service.has_sufficient_stock({self.saree.id: 11}))
-        self.assertFalse(self.service.has_sufficient_stock({self.unstocked.id: 1}))
+        self.assertTrue(self.service.has_sufficient_stock({self.saree_variant_id: 10, self.kurta_variant_id: 1}))
+        self.assertFalse(self.service.has_sufficient_stock({self.saree_variant_id: 11}))
+        self.assertFalse(self.service.has_sufficient_stock({self.unstocked_variant_id: 1}))
 
     def test_deduction_reduces_stock_and_records_movements(self):
-        movements = self.service.deduct_for_order("ORD-1", {self.saree.id: 3, self.kurta.id: 1}, self.customer)
+        movements = self.service.deduct_for_order("ORD-1", {self.saree_variant_id: 3, self.kurta_variant_id: 1}, self.customer)
 
         self.assertEqual((stock_of(self.saree), stock_of(self.kurta)), (7, 0))
         self.assertEqual(len(movements), 2)
@@ -50,38 +53,38 @@ class OrderStockServiceTests(TestCase):
         self.assertTrue(all(m.reference == "ORD-1" and m.performed_by == self.customer for m in movements))
 
     def test_items_as_pairs_are_merged(self):
-        self.service.deduct_for_order("ORD-1", [(self.saree.id, 2), (self.saree.id, 3)])
+        self.service.deduct_for_order("ORD-1", [(self.saree_variant_id, 2), (self.saree_variant_id, 3)])
 
         self.assertEqual(stock_of(self.saree), 5)
         self.assertEqual(StockMovement.objects.get().quantity, 5)
 
     def test_insufficient_stock_rejects_whole_order(self):
         with self.assertRaises(InsufficientStock) as context:
-            self.service.deduct_for_order("ORD-1", {self.saree.id: 2, self.kurta.id: 2})
+            self.service.deduct_for_order("ORD-1", {self.saree_variant_id: 2, self.kurta_variant_id: 2})
 
-        self.assertIn(str(self.kurta.id), context.exception.errors["items"])
+        self.assertIn(str(self.kurta_variant_id), context.exception.errors["items"])
         self.assertEqual((stock_of(self.saree), stock_of(self.kurta)), (10, 1))
         self.assertFalse(StockMovement.objects.exists())
 
     def test_last_unit_can_only_be_sold_once(self):
-        self.service.deduct_for_order("ORD-1", {self.kurta.id: 1})
+        self.service.deduct_for_order("ORD-1", {self.kurta_variant_id: 1})
 
         with self.assertRaises(InsufficientStock):
-            self.service.deduct_for_order("ORD-2", {self.kurta.id: 1})
+            self.service.deduct_for_order("ORD-2", {self.kurta_variant_id: 1})
 
         self.assertEqual(stock_of(self.kurta), 0)
         self.assertEqual(StockMovement.objects.count(), 1)
 
     def test_duplicate_deduction_is_ignored(self):
-        first = self.service.deduct_for_order("ORD-1", {self.saree.id: 4})
-        second = self.service.deduct_for_order("ORD-1", {self.saree.id: 4})
+        first = self.service.deduct_for_order("ORD-1", {self.saree_variant_id: 4})
+        second = self.service.deduct_for_order("ORD-1", {self.saree_variant_id: 4})
 
         self.assertEqual(stock_of(self.saree), 6)
         self.assertEqual([m.id for m in first], [m.id for m in second])
         self.assertEqual(StockMovement.objects.count(), 1)
 
     def test_concurrent_duplicate_deduction_is_caught_by_unique_constraint(self):
-        self.service.deduct_for_order("ORD-1", {self.saree.id: 2})
+        self.service.deduct_for_order("ORD-1", {self.saree_variant_id: 2})
         real_lookup = StockMovementRepository.list_for_reference
         calls = []
 
@@ -90,14 +93,14 @@ class OrderStockServiceTests(TestCase):
             return [] if len(calls) == 1 else real_lookup(reference, movement_type)
 
         with mock.patch.object(StockMovementRepository, "list_for_reference", side_effect=stale_first_lookup):
-            movements = self.service.deduct_for_order("ORD-1", {self.saree.id: 2})
+            movements = self.service.deduct_for_order("ORD-1", {self.saree_variant_id: 2})
 
         self.assertEqual(stock_of(self.saree), 8)
         self.assertEqual(len(movements), 1)
         self.assertEqual(StockMovement.objects.count(), 1)
 
     def test_restoration_returns_deducted_stock_once(self):
-        self.service.deduct_for_order("ORD-1", {self.saree.id: 3, self.kurta.id: 1})
+        self.service.deduct_for_order("ORD-1", {self.saree_variant_id: 3, self.kurta_variant_id: 1})
 
         first = self.service.restore_for_order("ORD-1")
         second = self.service.restore_for_order("ORD-1")
@@ -112,7 +115,7 @@ class OrderStockServiceTests(TestCase):
             self.service.restore_for_order("ORD-404")
 
     def test_restoration_restores_after_other_stock_changes(self):
-        self.service.deduct_for_order("ORD-1", {self.saree.id: 3})
+        self.service.deduct_for_order("ORD-1", {self.saree_variant_id: 3})
         InventoryService().admin_adjust(self.seller, self.saree.id, 2, "Count")
 
         movement = self.service.restore_for_order("ORD-1")[0]
@@ -120,17 +123,17 @@ class OrderStockServiceTests(TestCase):
         self.assertEqual((movement.previous_quantity, movement.new_quantity), (2, 5))
 
     def test_invalid_items_and_references_are_rejected(self):
-        invalid_items = ({}, None, {self.saree.id: 0}, {self.saree.id: -1}, {self.saree.id: 1.5}, {"abc": 1})
+        invalid_items = ({}, None, {self.saree_variant_id: 0}, {self.saree_variant_id: -1}, {self.saree_variant_id: 1.5}, {"abc": 1})
         for items in invalid_items:
             with self.subTest(items=items), self.assertRaises(InvalidOrderItems):
                 self.service.deduct_for_order("ORD-1", items)
         for reference in ("", "   ", None, "x" * 65):
             with self.subTest(reference=reference), self.assertRaises(InvalidOrderReference):
-                self.service.deduct_for_order(reference, {self.saree.id: 1})
+                self.service.deduct_for_order(reference, {self.saree_variant_id: 1})
 
     def test_unknown_product_is_rejected(self):
         with self.assertRaises(InventoryNotFound):
-            self.service.deduct_for_order("ORD-1", {self.saree.id: 1, self.unstocked.id: 1})
+            self.service.deduct_for_order("ORD-1", {self.saree_variant_id: 1, self.unstocked_variant_id: 1})
 
         self.assertEqual(stock_of(self.saree), 10)
 
@@ -146,7 +149,7 @@ class OrderStockServiceTests(TestCase):
 
         with mock.patch.object(StockLedger, "record", autospec=True, side_effect=fail_on_second_item):
             with self.assertRaises(RuntimeError):
-                self.service.deduct_for_order("ORD-1", {self.saree.id: 2, self.kurta.id: 1})
+                self.service.deduct_for_order("ORD-1", {self.saree_variant_id: 2, self.kurta_variant_id: 1})
 
         self.assertEqual((stock_of(self.saree), stock_of(self.kurta)), (10, 1))
         self.assertFalse(StockMovement.objects.exists())

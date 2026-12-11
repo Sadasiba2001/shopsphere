@@ -21,12 +21,20 @@ from src.products_app.controllers.seller_product_controller import (
     SellerProductListController,
     SellerProductRestoreController,
 )
+from src.products_app.controllers.variant_controller import (
+    OptionChoicesController,
+    SellerVariantActivateController,
+    SellerVariantDeactivateController,
+    SellerVariantDetailController,
+    SellerVariantListController,
+)
 
 app_name = "products"
 
 urlpatterns = [
     path("", ProductCollectionController.as_view(), name="collection"),
     path("search/", ProductSearchController.as_view(), name="search"),
+    path("option-choices/", OptionChoicesController.as_view(), name="option-choices"),
     path("my/", SellerProductListController.as_view(), name="my-list"),
     path("my/<int:product_id>/", SellerProductDetailController.as_view(), name="my-detail"),
     path("my/<int:product_id>/activate/", SellerProductActivateController.as_view(), name="my-activate"),
@@ -42,6 +50,22 @@ urlpatterns = [
         "my/<int:product_id>/images/<int:image_id>/replace/",
         SellerProductImageReplaceController.as_view(),
         name="my-image-replace",
+    ),
+    path("my/<int:product_id>/variants/", SellerVariantListController.as_view(), name="my-variants"),
+    path(
+        "my/<int:product_id>/variants/<int:variant_id>/",
+        SellerVariantDetailController.as_view(),
+        name="my-variant-detail",
+    ),
+    path(
+        "my/<int:product_id>/variants/<int:variant_id>/activate/",
+        SellerVariantActivateController.as_view(),
+        name="my-variant-activate",
+    ),
+    path(
+        "my/<int:product_id>/variants/<int:variant_id>/deactivate/",
+        SellerVariantDeactivateController.as_view(),
+        name="my-variant-deactivate",
     ),
     path("admin/", AdminProductListController.as_view(), name="admin-list"),
     path("admin/<int:product_id>/", AdminProductDetailController.as_view(), name="admin-detail"),

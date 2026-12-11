@@ -69,8 +69,8 @@ class OrderPlacementService:
             if checkout.coupon:
                 self._coupon_service.redeem(checkout.coupon, order)
             self._history_repository.record(order, OrderStatus.PENDING, customer)
-            for item in sorted(items, key=lambda order_item: order_item.product_id):
-                self._stock_service.deduct_for_order(item.stock_reference, {item.product_id: item.quantity}, customer)
+            for item in sorted(items, key=lambda order_item: order_item.variant_id):
+                self._stock_service.deduct_for_order(item.stock_reference, {item.variant_id: item.quantity}, customer)
             self._cart_service.clear(customer)
             self._notifications.order_placed(order.id)
         return self._order_repository.get_for_customer(order.id, customer.id)
@@ -105,14 +105,18 @@ class OrderPlacementService:
     @staticmethod
     def _item_fields(line):
         product = line.product
-        primary_image = next((image for image in product.images.all() if image.is_primary), None)
+        variant = line.variant
+        image = product.image_for(variant.color)
         return {
             "product": product,
+            "variant": variant,
+            "size": variant.size,
+            "color": variant.color,
             "shop": product.shop,
             "shop_name": product.shop.name,
             "product_name": product.name,
             "product_sku": product.sku,
-            "product_image": primary_image.image if primary_image else "",
+            "product_image": image.image if image else "",
             "unit_price": line.original_unit_price,
             "quantity": line.quantity,
             "discount_amount": line.discount,

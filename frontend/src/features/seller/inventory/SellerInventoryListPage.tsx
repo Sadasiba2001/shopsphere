@@ -17,7 +17,9 @@ import { useFilterParams } from '../../../hooks/useFilterParams'
 import { listMyInventory, listMyLowStock, type StockChangeResult } from '../../../services/sellerInventoryService'
 import type { Inventory, Shop } from '../../../types'
 import { formatDate } from '../../../utils/formatDate'
+import { inventoryPath, withOption } from '../../../utils/productOptions'
 import { parseId, parseOrdering, parsePage, parseText } from '../../../utils/queryParams'
+import { InventoryOptionLine } from '../../common/InventoryOptionLine'
 import { ActiveBadge, StockBadge } from '../../common/StatusBadges'
 import { INVENTORY_SORT_OPTIONS, LOW_STOCK_SORT_OPTIONS } from '../../common/sortOptions'
 import { useActiveCategories } from '../../common/useActiveCategories'
@@ -58,7 +60,7 @@ function InventoryList({ mode, shop }: InventoryListProps) {
 
   const handleChanged = (result: StockChangeResult) => {
     setUpdating(null)
-    setFeedback(`${result.message} ${result.inventory.product.name} now has ${result.inventory.available_quantity} in stock.`)
+    setFeedback(`${result.message} ${withOption(result.inventory.product.name, result.inventory.variant)} now has ${result.inventory.available_quantity} in stock.`)
     reload()
   }
 
@@ -66,7 +68,7 @@ function InventoryList({ mode, shop }: InventoryListProps) {
     const history: RowAction = {
       label: 'History',
       icon: 'history',
-      onSelect: () => navigate(`/seller/inventory/${inventory.product.id}`),
+      onSelect: () => navigate(inventoryPath('/seller', inventory)),
     }
     return shop.can_sell
       ? [{ label: 'Update stock', icon: 'edit', onSelect: () => setUpdating(inventory) }, history]
@@ -79,10 +81,10 @@ function InventoryList({ mode, shop }: InventoryListProps) {
       header: 'Product',
       render: (inventory) => (
         <>
-          <Link to={`/seller/inventory/${inventory.product.id}`} className="cell-primary">
+          <Link to={inventoryPath('/seller', inventory)} className="cell-primary">
             {inventory.product.name}
           </Link>
-          <div className="cell-secondary">SKU {inventory.product.sku}</div>
+          <InventoryOptionLine inventory={inventory} />
         </>
       ),
     },
@@ -203,7 +205,7 @@ function InventoryList({ mode, shop }: InventoryListProps) {
               caption={mode === 'low' ? 'Low-stock products' : 'Stock levels'}
               columns={columns}
               rows={data.results}
-              rowKey={(inventory) => inventory.product.id}
+              rowKey={(inventory) => inventory.variant.id}
               emptyMessage={
                 hasFilters
                   ? 'No products match these filters.'

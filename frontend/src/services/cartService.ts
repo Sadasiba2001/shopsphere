@@ -15,8 +15,8 @@ export async function getCart(): Promise<Cart> {
   return (await cartRequest('/customer/cart/', 'GET')).cart
 }
 
-export function addCartItem(productId: number, quantity: number): Promise<CartResult> {
-  return cartRequest('/customer/cart/items/', 'POST', { product_id: productId, quantity })
+export function addCartItem(productId: number, quantity: number, variantId?: number): Promise<CartResult> {
+  return cartRequest('/customer/cart/items/', 'POST', { product_id: productId, variant_id: variantId, quantity })
 }
 
 export function updateCartItem(itemId: number, quantity: number): Promise<CartResult> {

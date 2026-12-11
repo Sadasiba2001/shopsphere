@@ -7,6 +7,7 @@ import { Modal } from '../../../components/ui/Modal'
 import { errorMessage, fieldErrorsOf } from '../../../services/api'
 import { adjustStock, type StockAdjustmentResult } from '../../../services/adminInventoryService'
 import type { AdminInventory } from '../../../types'
+import { withOption } from '../../../utils/productOptions'
 
 const MAX_STOCK_QUANTITY = 1_000_000
 const REASON_MAX_LENGTH = 255
@@ -56,7 +57,7 @@ export function AdjustStockDialog({ inventory, onAdjusted, onClose }: AdjustStoc
     }
     setSaving(true)
     try {
-      const result = await adjustStock(inventory.product.id, { new_quantity: parsedQuantity, reason: reason.trim() })
+      const result = await adjustStock(inventory, { new_quantity: parsedQuantity, reason: reason.trim() })
       onAdjusted(result)
     } catch (error) {
       const fieldErrors = fieldErrorsOf(error)
@@ -84,7 +85,7 @@ export function AdjustStockDialog({ inventory, onAdjusted, onClose }: AdjustStoc
     >
       <form id={FORM_ID} onSubmit={handleSubmit} noValidate>
         <p className="form-field">
-          Set the exact stock count for <strong>{inventory.product.name}</strong>. Current stock is{' '}
+          Set the exact stock count for <strong>{withOption(inventory.product.name, inventory.variant)}</strong>. Current stock is{' '}
           <strong>{inventory.available_quantity}</strong>. The change is recorded in the stock history.
         </p>
         <Input

@@ -17,6 +17,7 @@ import type { ReturnRequest } from '../../types'
 import { formatCurrency } from '../../utils/formatCurrency'
 import { formatDate } from '../../utils/formatDate'
 import { parseOption, parseOrdering, parsePage, parseText } from '../../utils/queryParams'
+import { orderItemName } from '../../utils/productOptions'
 import { AMOUNT_SORT_OPTIONS } from '../common/sortOptions'
 import { RETURN_SCOPES } from './returnScopes'
 import { RETURN_REASON_LABELS, RETURN_STATUS_LABELS, RETURN_STATUSES } from './returnStatus'
@@ -36,7 +37,7 @@ function columnsFor(listPath: string): TableColumn<ReturnRequest>[] {
             {request.reference}
           </Link>
           <div className="cell-secondary">
-            {request.item.quantity} × {request.item.product_name}
+            {request.item.quantity} × {orderItemName(request.item)}
           </div>
         </>
       ),

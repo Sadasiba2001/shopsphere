@@ -18,6 +18,7 @@ import {
   type StockAdjustmentResult,
 } from '../../../services/adminInventoryService'
 import { formatDateTime } from '../../../utils/formatDate'
+import { inventoryOptionLabel } from '../../../utils/productOptions'
 import { parseId, parseOption, parseOrdering, parsePage } from '../../../utils/queryParams'
 import { ActiveBadge, StockBadge } from '../../common/StatusBadges'
 import { DATE_SORT_OPTIONS } from '../../common/sortOptions'
@@ -30,7 +31,7 @@ const PAGE_SIZE = 20
 const FILTER_KEYS = ['movement_type', 'date_from', 'date_to']
 const columns = movementColumns({ showProduct: false })
 
-function ProductMovements({ productId }: { productId: number }) {
+function ProductMovements({ productId, variantId }: { productId: number; variantId: number }) {
   const { searchParams, updateParams } = useFilterParams()
   const page = parsePage(searchParams.get('page'))
   const ordering = parseOrdering(searchParams.get('ordering'), DATE_SORT_OPTIONS)
@@ -43,8 +44,8 @@ function ProductMovements({ productId }: { productId: number }) {
   )
 
   const loadMovements = useCallback(
-    () => listProductMovements(productId, { movementType, dateFrom, dateTo, ordering, page, pageSize: PAGE_SIZE }),
-    [productId, movementType, dateFrom, dateTo, ordering, page],
+    () => listProductMovements(productId, { movementType, dateFrom, dateTo, ordering, page, pageSize: PAGE_SIZE }, variantId),
+    [productId, variantId, movementType, dateFrom, dateTo, ordering, page],
   )
   const { data, error, errorStatus, loading, reload } = useAsync(loadMovements)
   const hasFilters = FILTER_KEYS.some((key) => searchParams.has(key))
@@ -107,8 +108,8 @@ function ProductMovements({ productId }: { productId: number }) {
   )
 }
 
-function InventoryDetail({ productId }: { productId: number }) {
-  const loadInventory = useCallback(() => getInventory(productId), [productId])
+function InventoryDetail({ productId, variantId }: { productId: number; variantId?: number }) {
+  const loadInventory = useCallback(() => getInventory(productId, variantId), [productId, variantId])
   const { data: inventory, error, errorStatus, loading, reload, setData } = useAsync(loadInventory)
   const [adjusting, setAdjusting] = useState(false)
   const [feedback, setFeedback] = useState<string | null>(null)
@@ -135,9 +136,15 @@ function InventoryDetail({ productId }: { productId: number }) {
         tone="error"
         title="We couldn't load this inventory."
         action={
-          <Button variant="secondary" onClick={reload}>
-            Try again
-          </Button>
+          errorStatus === 400 ? (
+            <Link to={`/admin/products/${productId}`} className="btn btn-secondary">
+              View product
+            </Link>
+          ) : (
+            <Button variant="secondary" onClick={reload}>
+              Try again
+            </Button>
+          )
         }
       >
         {error}
@@ -152,6 +159,8 @@ function InventoryDetail({ productId }: { productId: number }) {
     setRefreshKey((current) => current + 1)
   }
 
+  const label = inventoryOptionLabel(inventory)
+
   return (
     <div className="stack">
       <PageHeader
@@ -164,7 +173,7 @@ function InventoryDetail({ productId }: { productId: number }) {
         }
         title={inventory.product.name}
         badge={<StockBadge quantity={inventory.available_quantity} isLow={inventory.is_low_stock} />}
-        description={`SKU ${inventory.product.sku} · ${inventory.shop.name}`}
+        description={[`SKU ${inventory.product.sku}`, label, inventory.shop.name].filter(Boolean).join(' · ')}
         actions={
           <>
             <Link to={`/admin/products/${inventory.product.id}`} className="btn btn-secondary">
@@ -215,7 +224,7 @@ function InventoryDetail({ productId }: { productId: number }) {
         recorded below.
       </p>
 
-      <ProductMovements key={refreshKey} productId={inventory.product.id} />
+      <ProductMovements key={refreshKey} productId={inventory.product.id} variantId={inventory.variant.id} />
 
       {adjusting && (
         <AdjustStockDialog inventory={inventory} onAdjusted={handleAdjusted} onClose={() => setAdjusting(false)} />
@@ -225,10 +234,11 @@ function InventoryDetail({ productId }: { productId: number }) {
 }
 
 export function InventoryDetailPage() {
-  const { productId } = useParams()
+  const { productId, variantId } = useParams()
   const id = parseId(productId)
+  const optionId = parseId(variantId)
   if (!id) {
     return <NotFound title="Inventory not found" backTo="/admin/inventory" backLabel="Back to inventory" />
   }
-  return <InventoryDetail key={id} productId={id} />
+  return <InventoryDetail key={`${id}-${optionId}`} productId={id} variantId={optionId} />
 }

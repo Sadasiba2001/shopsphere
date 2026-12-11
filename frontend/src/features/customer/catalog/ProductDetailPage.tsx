@@ -14,12 +14,16 @@ import { ProductReviews } from '../reviews/ProductReviews'
 import { WishlistButton } from '../wishlist/WishlistButton'
 import { AddToCart } from './AddToCart'
 import { AvailabilityBadge } from './AvailabilityBadge'
+import { OptionPicker } from './OptionPicker'
 import { ProductGallery } from './ProductGallery'
 import { ProductShelf } from './ProductShelf'
+import { missingChoice, useOptionChoice } from './useOptionChoice'
 
 function ProductDetail({ slug }: { slug: string }) {
   const loadProduct = useCallback(() => getCatalogProduct(slug), [slug])
   const { data: product, error, errorStatus, loading, reload } = useAsync(loadProduct)
+
+  const { choice, choose, selected } = useOptionChoice(product?.variants)
 
   if (loading) {
     return <PageLoader label="Loading product" />
@@ -69,7 +73,7 @@ function ProductDetail({ slug }: { slug: string }) {
       </nav>
 
       <section className="card product-detail">
-        <ProductGallery images={product.images} productName={product.name} />
+        <ProductGallery key={choice.color} images={product.images} productName={product.name} color={choice.color} />
         <div className="product-info">
           <div className="stack stack-sm">
             {product.category && (
@@ -93,9 +97,15 @@ function ProductDetail({ slug }: { slug: string }) {
             <ProductPrice product={product} />
             {product.discount_price && <Badge tone="success">On sale</Badge>}
           </div>
-          <AvailabilityBadge inStock={product.in_stock} />
+          <AvailabilityBadge inStock={selected ? selected.in_stock : product.in_stock} />
           {product.short_description && <p className="product-info-summary">{product.short_description}</p>}
-          <AddToCart product={product} />
+          {product.has_options && <OptionPicker options={product.variants} choice={choice} onChoose={choose} />}
+          <AddToCart
+            key={selected?.id}
+            product={product}
+            option={selected}
+            choiceHint={product.has_options && !selected ? missingChoice(product.variants, choice) : null}
+          />
           <WishlistButton product={product} showLabel />
         </div>
       </section>
