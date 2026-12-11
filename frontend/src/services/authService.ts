@@ -1,4 +1,6 @@
 import type {
+  AccountDeletionEligibility,
+  AccountDeletionInput,
   CustomerRegistration,
   LoginResult,
   PasswordChange,
@@ -35,6 +37,16 @@ export async function updateProfile(changes: ProfileChanges): Promise<User> {
 
 export async function changePassword(change: PasswordChange): Promise<string> {
   const response = await apiRequest<null>('/users/change-password/', { method: 'POST', body: change })
+  return response.message
+}
+
+export async function getAccountDeletionEligibility(): Promise<AccountDeletionEligibility> {
+  const response = await apiRequest<{ eligibility: AccountDeletionEligibility }>('/users/me/deletion/')
+  return response.data.eligibility
+}
+
+export async function deleteAccount(input: AccountDeletionInput): Promise<string> {
+  const response = await apiRequest<null>('/users/me/deletion/', { method: 'POST', body: input })
   return response.message
 }
 

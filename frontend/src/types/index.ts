@@ -79,6 +79,23 @@ export interface PasswordChange {
   new_password: string
 }
 
+export interface AccountDeletionBlocker {
+  code: string
+  message: string
+  count: number
+}
+
+export interface AccountDeletionEligibility {
+  can_delete: boolean
+  blockers: AccountDeletionBlocker[]
+}
+
+export interface AccountDeletionInput {
+  password: string
+  confirmation: string
+  reason: string
+}
+
 export type ShopStatus = 'DRAFT' | 'PENDING' | 'APPROVED' | 'REJECTED' | 'SUSPENDED' | 'CLOSED'
 
 export interface Shop {

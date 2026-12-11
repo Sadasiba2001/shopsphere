@@ -1,3 +1,4 @@
+import { flushSync } from 'react-dom'
 import { useNavigate } from 'react-router-dom'
 
 import { Badge } from '../../components/ui/Badge'
@@ -5,6 +6,7 @@ import { useAuth } from '../../hooks/useAuth'
 import type { Role } from '../../types'
 import { formatDate } from '../../utils/formatDate'
 import { ChangePasswordForm } from './ChangePasswordForm'
+import { DeleteAccountSection } from './DeleteAccountSection'
 import { ProfileForm } from './ProfileForm'
 
 const ROLE_LABELS: Record<Role, string> = {
@@ -21,8 +23,9 @@ export function ProfilePage() {
     return null
   }
 
-  const handlePasswordChanged = (message: string) => {
-    logout()
+  const signOutWithNotice = (message: string) => {
+    // Finish RequireRole's own redirect first, otherwise it replaces this one and the notice is lost.
+    flushSync(logout)
     navigate('/login', { replace: true, state: { notice: message } })
   }
 
@@ -65,9 +68,11 @@ export function ProfilePage() {
               <p className="helper-text">You'll be signed out and asked to sign in with your new password.</p>
             </div>
           </div>
-          <ChangePasswordForm onChanged={handlePasswordChanged} />
+          <ChangePasswordForm onChanged={signOutWithNotice} />
         </section>
       </div>
+
+      {user.role !== 'ADMIN' && <DeleteAccountSection role={user.role} onDeleted={signOutWithNotice} />}
     </div>
   )
 }
