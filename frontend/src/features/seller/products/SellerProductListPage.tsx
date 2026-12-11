@@ -1,43 +1,33 @@
 import { useCallback } from 'react'
 import { Link, useLocation } from 'react-router-dom'
 
-import { CategoryFilterSelect } from '../../../components/common/CategoryFilterSelect'
-import { FilterForm } from '../../../components/common/FilterForm'
 import { Icon } from '../../../components/common/Icon'
 import { PageHeader } from '../../../components/common/PageHeader'
 import { PageLoader } from '../../../components/common/PageLoader'
 import { Alert } from '../../../components/ui/Alert'
 import { Button } from '../../../components/ui/Button'
-import { Input, Select } from '../../../components/ui/Input'
 import { Pagination } from '../../../components/ui/Pagination'
 import { Table, type TableColumn } from '../../../components/ui/Table'
 import { useAsync } from '../../../hooks/useAsync'
 import { useFilterParams } from '../../../hooks/useFilterParams'
 import { listMyProducts } from '../../../services/sellerProductService'
-import type { ManagedProduct, ProductOrdering, Shop } from '../../../types'
+import type { ManagedProduct, Shop } from '../../../types'
 import { UNASSIGNED_LABEL } from '../../../utils/categoryTree'
 import { parseBoolean, parseId, parseOption, parsePage, parseText } from '../../../utils/queryParams'
 import { ProductPrice } from '../../common/ProductPrice'
 import { ProductThumb } from '../../common/ProductThumb'
-import { PRODUCT_STATUS_OPTIONS, parseProductStatus } from '../../common/productStatus'
+import { ORDERING_OPTIONS, PRICE_PATTERN } from '../../common/productFilters'
+import { parseProductStatus, productStatusValue } from '../../common/productStatus'
 import { ProductStatusBadge } from '../../common/ProductStatusBadge'
 import { StockBadge } from '../../common/StatusBadges'
 import { SellingLockedNotice } from '../shop/SellingLockedNotice'
 import { ShopRequired } from '../shop/ShopRequired'
 import { useActiveCategories } from '../../common/useActiveCategories'
+import { SellerProductFilters, SellerProductSort } from './SellerProductFilters'
 
 const PAGE_SIZE = 20
-const PRICE_PATTERN = /^\d+(\.\d{1,2})?$/
-const FILTER_KEYS = ['search', 'category', 'brand', 'is_active', 'in_stock', 'min_price', 'max_price', 'ordering']
+const FILTER_KEYS = ['search', 'category', 'brand', 'is_active', 'in_stock', 'min_price', 'max_price']
 
-const ORDERING_OPTIONS: { value: ProductOrdering; label: string }[] = [
-  { value: 'newest', label: 'Newest first' },
-  { value: 'oldest', label: 'Oldest first' },
-  { value: 'name', label: 'Name A–Z' },
-  { value: '-name', label: 'Name Z–A' },
-  { value: 'price', label: 'Price: low to high' },
-  { value: '-price', label: 'Price: high to low' },
-]
 const ORDERINGS = ORDERING_OPTIONS.map((option) => option.value)
 
 const columns: TableColumn<ManagedProduct>[] = [
@@ -132,19 +122,41 @@ function ProductList({ shop }: { shop: Shop }) {
     [search, category, brand, isActive, archived, inStock, validMinPrice, validMaxPrice, priceRangeInvalid, ordering, page],
   )
   const { data, error, errorStatus, loading, reload } = useAsync(loadProducts)
-  const hasFilters = FILTER_KEYS.some((key) => searchParams.has(key))
+  const activeCount = FILTER_KEYS.filter((key) => searchParams.has(key)).length
 
   return (
     <div className="stack">
       <PageHeader
         title="Products"
         actions={
-          shop.can_sell && (
-            <Link to="/seller/products/new" className="btn btn-primary">
-              <Icon name="plus" size={18} />
-              Add product
-            </Link>
-          )
+          <>
+            <SellerProductFilters
+              resetKey={searchParams.toString()}
+              activeCount={activeCount}
+              values={{
+                search,
+                category,
+                brand,
+                status: productStatusValue({ isActive, archived }),
+                inStock,
+                minPrice,
+                maxPrice,
+              }}
+              categories={categories}
+              onApply={updateParams}
+              onClear={() => clearParams(FILTER_KEYS)}
+            />
+            <SellerProductSort
+              value={ordering ?? 'newest'}
+              onChange={(value) => updateParams({ ordering: value === 'newest' ? null : value })}
+            />
+            {shop.can_sell && (
+              <Link to="/seller/products/new" className="btn btn-primary">
+                <Icon name="plus" size={18} />
+                Add product
+              </Link>
+            )}
+          </>
         }
       />
 
@@ -153,82 +165,6 @@ function ProductList({ shop }: { shop: Shop }) {
       <SellingLockedNotice shop={shop} />
 
       <div>
-        <FilterForm
-          resetKey={searchParams.toString()}
-          label="Filter products"
-          hasFilters={hasFilters}
-          onApply={(values) =>
-            updateParams({
-              search: values.search,
-              category: values.category,
-              brand: values.brand,
-              is_active: values.is_active,
-              in_stock: values.in_stock,
-              min_price: values.min_price,
-              max_price: values.max_price,
-              ordering: values.ordering,
-            })
-          }
-          onClear={() => clearParams(FILTER_KEYS)}
-        >
-          <div className="filter-wide">
-            <Input
-              label="Search"
-              name="search"
-              type="search"
-              defaultValue={search ?? ''}
-              placeholder="Name, description or exact SKU"
-              maxLength={100}
-            />
-          </div>
-          <CategoryFilterSelect categories={categories} value={category} />
-          <Input label="Brand" name="brand" defaultValue={brand ?? ''} maxLength={100} placeholder="Exact brand name" />
-          <Select label="Status" name="is_active" defaultValue={searchParams.get('is_active') ?? ''}>
-            <option value="">Active and inactive</option>
-            {PRODUCT_STATUS_OPTIONS.map((option) => (
-              <option key={option.value} value={option.value}>
-                {option.label}
-              </option>
-            ))}
-          </Select>
-          <Select label="Stock" name="in_stock" defaultValue={inStock === undefined ? '' : String(inStock)}>
-            <option value="">Any stock</option>
-            <option value="true">In stock</option>
-            <option value="false">Out of stock</option>
-          </Select>
-          <div className="filter-pair">
-            <Input
-              label="Min price (₹)"
-              name="min_price"
-              inputMode="decimal"
-              defaultValue={minPrice ?? ''}
-              placeholder="0"
-              error={minPrice && !validMinPrice ? 'Enter an amount like 499 or 499.50.' : undefined}
-            />
-            <Input
-              label="Max price (₹)"
-              name="max_price"
-              inputMode="decimal"
-              defaultValue={maxPrice ?? ''}
-              placeholder="Any"
-              error={
-                maxPrice && !validMaxPrice
-                  ? 'Enter an amount like 999 or 999.50.'
-                  : priceRangeInvalid
-                    ? 'Max price must be at least the min price.'
-                    : undefined
-              }
-            />
-          </div>
-          <Select label="Sort by" name="ordering" defaultValue={ordering ?? 'newest'}>
-            {ORDERING_OPTIONS.map((option) => (
-              <option key={option.value} value={option.value}>
-                {option.label}
-              </option>
-            ))}
-          </Select>
-        </FilterForm>
-
         {loading && <PageLoader label="Loading products" />}
 
         {error && (
@@ -259,7 +195,7 @@ function ProductList({ shop }: { shop: Shop }) {
               rows={data.results}
               rowKey={(product) => product.id}
               emptyMessage={
-                hasFilters
+                activeCount > 0
                   ? 'No products match these filters.'
                   : shop.can_sell
                     ? 'You haven’t added any products yet. Use “Add product” to list your first one.'

@@ -1716,6 +1716,23 @@ p {
     max-width: none;
   }
 
+  .page-header {
+    position: relative;
+  }
+
+  .page-actions .dropdown {
+    position: static;
+  }
+
+  .page-actions .dropdown-menu {
+    left: 0;
+    right: 0;
+  }
+
+  .page-actions .filter-popover.is-wide {
+    width: auto;
+  }
+
   .filter-actions {
     flex: 1 1 130px;
     align-self: flex-end;
@@ -2141,6 +2158,10 @@ p {
   padding: var(--space-2);
 }
 
+.filter-popover.is-wide {
+  width: min(420px, calc(100vw - 48px));
+}
+
 .filter-popover .form-field {
   margin-bottom: 0;
 }
@@ -2468,6 +2489,34 @@ p {
 
 .dropdown-toggle[aria-expanded='true'] svg:last-child {
   transform: rotate(180deg);
+}
+
+.dropdown-icon {
+  position: relative;
+}
+
+.dropdown-icon[aria-expanded='true'] {
+  border-color: var(--color-primary);
+  color: var(--color-primary);
+}
+
+.dropdown-icon-count {
+  position: absolute;
+  top: -7px;
+  right: -7px;
+  min-width: 18px;
+  padding: 0 5px;
+  border-radius: var(--radius-badge);
+  background: var(--color-primary);
+  color: var(--color-surface);
+  font-size: 11px;
+  line-height: 18px;
+  text-align: center;
+}
+
+.dropdown-item[aria-pressed='true'] {
+  justify-content: space-between;
+  color: var(--color-primary);
 }
 
 .dropdown-menu {

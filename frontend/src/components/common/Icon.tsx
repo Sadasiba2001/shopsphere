@@ -38,6 +38,8 @@ export type IconName =
   | 'list'
   | 'grid'
   | 'sliders'
+  | 'filter'
+  | 'sort'
   | 'creditCard'
   | 'truck'
   | 'star'
@@ -65,6 +67,8 @@ const ICON_PATHS: Record<IconName, ReactNode> = {
       <circle cx="8" cy="17" r="2" />
     </>
   ),
+  filter: <path d="M22 3H2l8 9.5V19l4 2v-8.5z" />,
+  sort: <path d="M7 4v16M3 8l4-4 4 4M17 20V4M13 16l4 4 4-4" />,
   moreVertical: (
     <>
       <circle cx="12" cy="5" r="1" />

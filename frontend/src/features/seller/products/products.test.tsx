@@ -354,3 +354,57 @@ describe('product removal', () => {
     await waitFor(() => expect(api.sent('GET', '/products/my/')[0].query.get('archived')).toBe('true'))
   })
 })
+
+describe('product filters and sorting', () => {
+  const LIST_PATH = '/products/my/'
+
+  function lastQuery(api: ReturnType<typeof mockApi>) {
+    return api.sent('GET', LIST_PATH).at(-1)?.query
+  }
+
+  it('applies filters from the icon menu and clears them without resetting the sort', async () => {
+    const api = mockApi({ ...base, [`GET ${LIST_PATH}`]: { data: page([product]) } })
+    const { user } = renderApp('/seller/products?ordering=name')
+    await screen.findByText(product.name)
+
+    await user.click(screen.getByRole('button', { name: 'Filter products' }))
+    const panel = within(screen.getByRole('form', { name: 'Filter products' }))
+    await user.type(panel.getByLabelText('Search'), 'saree')
+    await user.selectOptions(panel.getByLabelText('Stock'), 'true')
+    await user.click(panel.getByRole('button', { name: 'Apply filters' }))
+
+    await waitFor(() => expect(lastQuery(api)?.get('search')).toBe('saree'))
+    expect(lastQuery(api)?.get('in_stock')).toBe('true')
+    expect(lastQuery(api)?.get('ordering')).toBe('name')
+
+    await user.click(await screen.findByRole('button', { name: 'Filter products, 2 applied' }))
+    await user.click(screen.getByRole('button', { name: 'Clear filters' }))
+    await waitFor(() => expect(lastQuery(api)?.has('search')).toBe(false))
+    expect(lastQuery(api)?.get('ordering')).toBe('name')
+  })
+
+  it('keeps the filter menu open when the price range is invalid', async () => {
+    const api = mockApi({ ...base, [`GET ${LIST_PATH}`]: { data: page([product]) } })
+    const { user } = renderApp('/seller/products')
+    await screen.findByText(product.name)
+
+    await user.click(screen.getByRole('button', { name: 'Filter products' }))
+    await user.type(screen.getByLabelText(/Min price/), '500')
+    await user.type(screen.getByLabelText(/Max price/), '100{Enter}')
+
+    expect(await screen.findByText('Max price must be at least the min price.')).toBeVisible()
+    expect(api.sent('GET', LIST_PATH)).toHaveLength(1)
+  })
+
+  it('sorts from the icon menu', async () => {
+    const api = mockApi({ ...base, [`GET ${LIST_PATH}`]: { data: page([product]) } })
+    const { user } = renderApp('/seller/products')
+    await screen.findByText(product.name)
+
+    await user.click(screen.getByRole('button', { name: 'Sort products: Newest first' }))
+    await user.click(screen.getByRole('button', { name: 'Price: low to high' }))
+
+    await waitFor(() => expect(lastQuery(api)?.get('ordering')).toBe('price'))
+    expect(await screen.findByRole('button', { name: 'Sort products: Price: low to high' })).toBeInTheDocument()
+  })
+})

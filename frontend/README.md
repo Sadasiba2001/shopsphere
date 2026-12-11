@@ -64,7 +64,7 @@ The category field in the product form lists only active categories without subc
 |---|---|
 | `/seller/shop` | The seller's shop in a table, or an empty state. `Add new shop` opens the registration dialog. Each seller can have one shop |
 | `/seller/shop/:shopId` | Shop details and status. Edit, submit or resubmit for approval |
-| `/seller/products` | Product list. The status filter includes archived products |
+| `/seller/products` | Product list. The filter and sort icon buttons open menus beside `Add product`. The status filter includes archived products |
 | `/seller/products/:productId` | Edit, activate, delete or archive, restore, and manage images (upload with a square crop, replace, set as main, remove) |
 | `/seller/reviews` | Read reviews of own products |
 | `/seller/orders/:orderId` | Move own items forward, or cancel some of them with a reason |

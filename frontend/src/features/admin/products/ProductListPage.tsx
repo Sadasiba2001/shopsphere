@@ -15,6 +15,7 @@ import type { AdminProduct } from '../../../types'
 import { UNASSIGNED_LABEL } from '../../../utils/categoryTree'
 import { parseBoolean, parseId, parseOption, parsePage, parseText } from '../../../utils/queryParams'
 import { ShopFilterChip } from '../shared/ShopFilterChip'
+import { ORDERING_OPTIONS, PRICE_PATTERN } from '../../common/productFilters'
 import { parseProductStatus, productStatusValue } from '../../common/productStatus'
 import { ProductStatusBadge } from '../../common/ProductStatusBadge'
 import { StockBadge } from '../../common/StatusBadges'
@@ -23,13 +24,7 @@ import { ProductPrice } from '../../common/ProductPrice'
 import { ProductThumb } from '../../common/ProductThumb'
 import { AdminProductCard } from './AdminProductCard'
 import { ProductFilterBar } from './ProductFilterBar'
-import {
-  loadProductStats,
-  ORDERING_OPTIONS,
-  PRICE_PATTERN,
-  type StatFilter,
-  type ViewMode,
-} from './productListOptions'
+import { loadProductStats, type StatFilter, type ViewMode } from './productListOptions'
 import { ProductStats } from './ProductStats'
 
 const PAGE_SIZE = 20
