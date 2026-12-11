@@ -7,10 +7,18 @@ interface DropdownProps {
   accessibleLabel?: string
   buttonClassName?: string
   align?: 'start' | 'end'
+  iconOnly?: boolean
   children: ReactNode
 }
 
-export function Dropdown({ label, accessibleLabel, buttonClassName, align = 'end', children }: DropdownProps) {
+export function Dropdown({
+  label,
+  accessibleLabel,
+  buttonClassName,
+  align = 'end',
+  iconOnly = false,
+  children,
+}: DropdownProps) {
   const [open, setOpen] = useState(false)
   const rootRef = useRef<HTMLDivElement>(null)
   const buttonRef = useRef<HTMLButtonElement>(null)
@@ -44,14 +52,15 @@ export function Dropdown({ label, accessibleLabel, buttonClassName, align = 'end
       <button
         ref={buttonRef}
         type="button"
-        className={['dropdown-toggle', buttonClassName ?? ''].filter(Boolean).join(' ')}
+        className={[iconOnly ? 'btn btn-secondary btn-icon dropdown-icon' : 'dropdown-toggle', buttonClassName ?? ''].filter(Boolean).join(' ')}
         aria-expanded={open}
         aria-controls={menuId}
         aria-label={accessibleLabel}
+        title={iconOnly ? accessibleLabel : undefined}
         onClick={() => setOpen((current) => !current)}
       >
         {label}
-        <Icon name="chevronDown" size={16} />
+        {!iconOnly && <Icon name="chevronDown" size={16} />}
       </button>
       <div
         id={menuId}

@@ -8,8 +8,9 @@ import type { FilterChanges } from '../../../hooks/useFilterParams'
 import type { AdminCategory, ProductOrdering } from '../../../types'
 import { adminCategoryLabel } from '../../../utils/categoryTree'
 import { formatCurrency } from '../../../utils/formatCurrency'
+import { ORDERING_OPTIONS, priceErrors, type PriceErrors } from '../../common/productFilters'
 import { PRODUCT_STATUS_OPTIONS } from '../../common/productStatus'
-import { ORDERING_OPTIONS, priceErrors, type PriceErrors, type ViewMode } from './productListOptions'
+import type { ViewMode } from './productListOptions'
 
 interface PillOption {
   value: string
