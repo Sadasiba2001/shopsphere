@@ -2,7 +2,7 @@ import { useCallback, useState } from 'react'
 import { Link, useNavigate } from 'react-router-dom'
 
 import { CategoryFilterSelect } from '../../../components/common/CategoryFilterSelect'
-import { FilterForm } from '../../../components/common/FilterForm'
+import { FilterMenu } from '../../../components/common/FilterMenu'
 import { PageHeader } from '../../../components/common/PageHeader'
 import { PageLoader } from '../../../components/common/PageLoader'
 import { Alert } from '../../../components/ui/Alert'
@@ -36,7 +36,7 @@ interface InventoryListPageProps {
 
 export function InventoryListPage({ mode }: InventoryListPageProps) {
   const navigate = useNavigate()
-  const { searchParams, updateParams, clearParams } = useFilterParams()
+  const { searchParams, updateParams } = useFilterParams()
   const { categories } = useCategoryOptions()
   const page = parsePage(searchParams.get('page'))
   const search = parseText(searchParams.get('search'))
@@ -133,9 +133,22 @@ export function InventoryListPage({ mode }: InventoryListPageProps) {
       <PageHeader
         title={mode === 'low' ? 'Low stock' : 'Inventory'}
         actions={
-          <Link to="/admin/inventory/movements" className="btn btn-secondary">
-            Stock movements
-          </Link>
+          <>
+            <FilterMenu label="Filter inventory" filterKeys={FILTER_KEYS}>
+              <Input
+                label="Search"
+                name="search"
+                type="search"
+                defaultValue={search ?? ''}
+                placeholder="Product name or SKU"
+                maxLength={100}
+              />
+              <CategoryFilterSelect categories={categories} value={category} label={adminCategoryLabel} />
+            </FilterMenu>
+            <Link to="/admin/inventory/movements" className="btn btn-secondary">
+              Stock movements
+            </Link>
+          </>
         }
       />
 
@@ -154,25 +167,6 @@ export function InventoryListPage({ mode }: InventoryListPageProps) {
         ))}
       </div>
 
-      <FilterForm
-        resetKey={searchParams.toString()}
-        label="Filter inventory"
-        hasFilters={hasFilters}
-        onApply={(values) => updateParams({ search: values.search, category: values.category })}
-        onClear={() => clearParams(FILTER_KEYS)}
-      >
-        <div className="filter-wide">
-          <Input
-            label="Search"
-            name="search"
-            type="search"
-            defaultValue={search ?? ''}
-            placeholder="Product name or SKU"
-            maxLength={100}
-          />
-        </div>
-        <CategoryFilterSelect categories={categories} value={category} label={adminCategoryLabel} />
-      </FilterForm>
 
       {shop && (
         <div className="filter-chips">

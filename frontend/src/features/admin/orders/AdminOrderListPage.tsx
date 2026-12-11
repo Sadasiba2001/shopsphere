@@ -1,7 +1,7 @@
 import { useCallback } from 'react'
 import { Link } from 'react-router-dom'
 
-import { FilterForm } from '../../../components/common/FilterForm'
+import { FilterMenu } from '../../../components/common/FilterMenu'
 import { PageHeader } from '../../../components/common/PageHeader'
 import { PageLoader } from '../../../components/common/PageLoader'
 import { Alert } from '../../../components/ui/Alert'
@@ -77,7 +77,7 @@ const columns: TableColumn<AdminOrder>[] = [
 ]
 
 export function AdminOrderListPage() {
-  const { searchParams, updateParams, clearParams } = useFilterParams()
+  const { searchParams, updateParams } = useFilterParams()
   const page = parsePage(searchParams.get('page'))
   const status = parseOption(searchParams.get('status'), ORDER_STATUSES)
   const paymentStatus = parseOption(searchParams.get('payment_status'), ORDER_PAYMENT_STATUSES)
@@ -94,34 +94,31 @@ export function AdminOrderListPage() {
 
   return (
     <div>
-      <PageHeader title="Orders" />
-
-      <FilterForm
-        resetKey={searchParams.toString()}
-        label="Filter orders"
-        hasFilters={hasFilters}
-        onApply={(values) => updateParams(Object.fromEntries(FILTER_KEYS.map((key) => [key, values[key]])))}
-        onClear={() => clearParams(FILTER_KEYS)}
-      >
-        <Input label="Order number" name="search" defaultValue={search ?? ''} maxLength={32} placeholder="ORD-…" />
-        <Select label="Status" name="status" defaultValue={status ?? ''}>
-          <option value="">All statuses</option>
-          {ORDER_STATUSES.map((option) => (
-            <option key={option} value={option}>
-              {ORDER_STATUS_LABELS[option]}
-            </option>
-          ))}
-        </Select>
-        <Select label="Payment" name="payment_status" defaultValue={paymentStatus ?? ''}>
-          <option value="">Any payment status</option>
-          {ORDER_PAYMENT_STATUSES.map((option) => (
-            <option key={option} value={option}>
-              {ORDER_PAYMENT_STATUS_LABELS[option]}
-            </option>
-          ))}
-        </Select>
-        <Input label="Customer ID" name="customer" type="number" min={1} defaultValue={customer ?? ''} />
-      </FilterForm>
+      <PageHeader
+        title="Orders"
+        actions={
+          <FilterMenu label="Filter orders" filterKeys={FILTER_KEYS}>
+            <Input label="Order number" name="search" defaultValue={search ?? ''} maxLength={32} placeholder="ORD-…" />
+            <Select label="Status" name="status" defaultValue={status ?? ''}>
+              <option value="">All statuses</option>
+              {ORDER_STATUSES.map((option) => (
+                <option key={option} value={option}>
+                  {ORDER_STATUS_LABELS[option]}
+                </option>
+              ))}
+            </Select>
+            <Select label="Payment" name="payment_status" defaultValue={paymentStatus ?? ''}>
+              <option value="">Any payment status</option>
+              {ORDER_PAYMENT_STATUSES.map((option) => (
+                <option key={option} value={option}>
+                  {ORDER_PAYMENT_STATUS_LABELS[option]}
+                </option>
+              ))}
+            </Select>
+            <Input label="Customer ID" name="customer" type="number" min={1} defaultValue={customer ?? ''} />
+          </FilterMenu>
+        }
+      />
 
       {shop && (
         <div className="filter-chips">

@@ -42,6 +42,7 @@ describe('admin user list', () => {
     const { user } = renderApp('/admin/users')
 
     expect(await screen.findByRole('link', { name: 'Asha Rao' })).toHaveAttribute('href', '/admin/users/5')
+    await user.click(screen.getByRole('button', { name: 'Filter users' }))
     await user.type(screen.getByLabelText('Search'), 'asha')
     await user.selectOptions(screen.getByLabelText('Status'), 'SUSPENDED')
     await user.click(screen.getByRole('button', { name: 'Apply filters' }))

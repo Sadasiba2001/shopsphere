@@ -1,7 +1,7 @@
 import { useCallback } from 'react'
 import { Link } from 'react-router-dom'
 
-import { FilterForm } from '../../../components/common/FilterForm'
+import { FilterMenu } from '../../../components/common/FilterMenu'
 import { LoadError } from '../../../components/common/LoadError'
 import { PageHeader } from '../../../components/common/PageHeader'
 import { PageLoader } from '../../../components/common/PageLoader'
@@ -52,7 +52,7 @@ const columns: TableColumn<AdminUser>[] = [
 ]
 
 export function UserListPage() {
-  const { searchParams, updateParams, clearParams } = useFilterParams()
+  const { searchParams, updateParams } = useFilterParams()
   const page = parsePage(searchParams.get('page'))
   const search = parseText(searchParams.get('search'))
   const role = parseOption(searchParams.get('role'), ROLES)
@@ -67,33 +67,30 @@ export function UserListPage() {
 
   return (
     <div>
-      <PageHeader title="User management" />
-
-      <FilterForm
-        resetKey={searchParams.toString()}
-        label="Filter users"
-        hasFilters={hasFilters}
-        onApply={(values) => updateParams({ search: values.search, role: values.role, status: values.status })}
-        onClear={() => clearParams(FILTER_KEYS)}
-      >
-        <Input label="Search" name="search" defaultValue={search ?? ''} maxLength={100} placeholder="Name, email or phone" />
-        <Select label="Role" name="role" defaultValue={role ?? ''}>
-          <option value="">All roles</option>
-          {ROLES.map((option) => (
-            <option key={option} value={option}>
-              {ROLE_LABELS[option]}
-            </option>
-          ))}
-        </Select>
-        <Select label="Status" name="status" defaultValue={status ?? ''}>
-          <option value="">All statuses</option>
-          {ACCOUNT_STATUSES.map((option) => (
-            <option key={option} value={option}>
-              {ACCOUNT_STATUS_LABELS[option]}
-            </option>
-          ))}
-        </Select>
-      </FilterForm>
+      <PageHeader
+        title="User management"
+        actions={
+          <FilterMenu label="Filter users" filterKeys={FILTER_KEYS}>
+            <Input label="Search" name="search" defaultValue={search ?? ''} maxLength={100} placeholder="Name, email or phone" />
+            <Select label="Role" name="role" defaultValue={role ?? ''}>
+              <option value="">All roles</option>
+              {ROLES.map((option) => (
+                <option key={option} value={option}>
+                  {ROLE_LABELS[option]}
+                </option>
+              ))}
+            </Select>
+            <Select label="Status" name="status" defaultValue={status ?? ''}>
+              <option value="">All statuses</option>
+              {ACCOUNT_STATUSES.map((option) => (
+                <option key={option} value={option}>
+                  {ACCOUNT_STATUS_LABELS[option]}
+                </option>
+              ))}
+            </Select>
+          </FilterMenu>
+        }
+      />
 
       {loading && <PageLoader label="Loading users" />}
 

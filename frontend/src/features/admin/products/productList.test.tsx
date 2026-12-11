@@ -16,7 +16,9 @@ it('filters archived products and labels them in both views', async () => {
   })
   const { user } = renderApp('/admin/products')
 
-  await user.selectOptions(await screen.findByLabelText('Status'), 'archived')
+  await user.click(await screen.findByRole('button', { name: 'Filter products' }))
+  await user.selectOptions(screen.getByLabelText('Status'), 'archived')
+  await user.click(screen.getByRole('button', { name: 'Apply filters' }))
 
   await waitFor(() =>
     expect(api.sent('GET', '/products/admin/').some((request) => request.query.get('archived') === 'true')).toBe(true),

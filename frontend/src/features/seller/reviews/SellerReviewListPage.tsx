@@ -1,7 +1,7 @@
 import { useCallback } from 'react'
 import { Link } from 'react-router-dom'
 
-import { FilterForm } from '../../../components/common/FilterForm'
+import { FilterMenu } from '../../../components/common/FilterMenu'
 import { LoadError } from '../../../components/common/LoadError'
 import { PageHeader } from '../../../components/common/PageHeader'
 import { PageLoader } from '../../../components/common/PageLoader'
@@ -18,7 +18,7 @@ import { ReviewItem } from '../../common/ReviewItem'
 const PAGE_SIZE = 20
 
 export function SellerReviewListPage() {
-  const { searchParams, updateParams, clearParams } = useFilterParams()
+  const { searchParams, updateParams } = useFilterParams()
   const page = parsePage(searchParams.get('page'))
   const rating = parseRating(searchParams.get('rating'))
   const loadReviews = useCallback(() => listSellerReviews({ rating, page, pageSize: PAGE_SIZE }), [rating, page])
@@ -27,16 +27,14 @@ export function SellerReviewListPage() {
 
   return (
     <div className="stack">
-      <PageHeader title="Reviews" />
-      <FilterForm
-        resetKey={searchParams.toString()}
-        label="Filter reviews"
-        hasFilters={searchParams.has('rating')}
-        onApply={(values) => updateParams({ rating: values.rating })}
-        onClear={() => clearParams(['rating'])}
-      >
-        <RatingFilter rating={rating} />
-      </FilterForm>
+      <PageHeader
+        title="Reviews"
+        actions={
+          <FilterMenu label="Filter reviews" filterKeys={['rating']}>
+            <RatingFilter rating={rating} />
+          </FilterMenu>
+        }
+      />
       {loading && <PageLoader label="Loading reviews" />}
       {shopMissing && (
         <Alert

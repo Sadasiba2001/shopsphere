@@ -52,7 +52,8 @@ describe('category list', () => {
     mockApi(base)
     const { user } = renderApp('/admin/categories')
 
-    await user.type(await screen.findByLabelText('Search'), 'shirt')
+    await user.click(await screen.findByRole('button', { name: 'Filter categories' }))
+    await user.type(screen.getByLabelText('Search'), 'shirt')
     await user.click(screen.getByRole('button', { name: 'Apply filters' }))
 
     expect(await screen.findByRole('link', { name: 'Shirts' })).toBeInTheDocument()
@@ -67,6 +68,7 @@ describe('category list', () => {
 
     expect(await screen.findByRole('link', { name: 'Toys' })).toBeInTheDocument()
     expect(screen.queryByRole('link', { name: 'Clothing' })).not.toBeInTheDocument()
+    await user.click(screen.getByRole('button', { name: 'Filter categories, 1 applied' }))
     await user.click(screen.getByRole('button', { name: 'Clear filters' }))
     await user.click(screen.getByRole('tab', { name: 'Inactive' }))
 
@@ -278,6 +280,7 @@ describe('bulk category deletion', () => {
     expect(screen.getByText('1 selected')).toBeInTheDocument()
     expect(screen.getByText('(1 not shown in this view)')).toBeInTheDocument()
 
+    await user.click(screen.getByRole('button', { name: 'Filter categories' }))
     await user.type(screen.getByLabelText('Search'), 'shirt')
     await user.click(screen.getByRole('button', { name: 'Apply filters' }))
     expect(await screen.findByRole('checkbox', { name: 'Select Shirts' })).toBeChecked()

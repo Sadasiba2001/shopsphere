@@ -1,7 +1,7 @@
 import { useCallback, useState } from 'react'
 import { Link, useParams } from 'react-router-dom'
 
-import { FilterForm } from '../../../components/common/FilterForm'
+import { FilterMenu } from '../../../components/common/FilterMenu'
 import { NotFound } from '../../../components/common/NotFound'
 import { PageHeader } from '../../../components/common/PageHeader'
 import { PageLoader } from '../../../components/common/PageLoader'
@@ -22,19 +22,19 @@ import { ActiveBadge, StockBadge } from '../../common/StatusBadges'
 import { AdjustStockDialog } from './AdjustStockDialog'
 import { MovementFilterFields } from '../../common/MovementFilterFields'
 import { movementColumns } from './movementColumns'
-import { DATE_PATTERN, MOVEMENT_TYPES, movementDateRange } from '../../common/movementTypes'
+import { DATE_PATTERN, MOVEMENT_TYPES, movementDateErrors, movementDateRange } from '../../common/movementTypes'
 
 const PAGE_SIZE = 20
 const FILTER_KEYS = ['movement_type', 'date_from', 'date_to']
 const columns = movementColumns({ showProduct: false })
 
 function ProductMovements({ productId }: { productId: number }) {
-  const { searchParams, updateParams, clearParams } = useFilterParams()
+  const { searchParams, updateParams } = useFilterParams()
   const page = parsePage(searchParams.get('page'))
   const movementType = parseOption(searchParams.get('movement_type'), MOVEMENT_TYPES)
   const rawFrom = searchParams.get('date_from')
   const rawTo = searchParams.get('date_to')
-  const { dateFrom, dateTo, dateError } = movementDateRange(
+  const { dateFrom, dateTo } = movementDateRange(
     rawFrom && DATE_PATTERN.test(rawFrom) ? rawFrom : undefined,
     rawTo && DATE_PATTERN.test(rawTo) ? rawTo : undefined,
   )
@@ -50,23 +50,17 @@ function ProductMovements({ productId }: { productId: number }) {
     <section className="card">
       <div className="card-header">
         <h2 className="card-title">Stock history</h2>
+        <FilterMenu label="Filter stock history" filterKeys={FILTER_KEYS} validate={movementDateErrors}>
+          {(errors) => (
+            <MovementFilterFields
+              movementType={movementType}
+              dateFrom={rawFrom ?? undefined}
+              dateTo={rawTo ?? undefined}
+              dateError={errors.date_to}
+            />
+          )}
+        </FilterMenu>
       </div>
-      <FilterForm
-        resetKey={searchParams.toString()}
-        label="Filter stock history"
-        hasFilters={hasFilters}
-        onApply={(values) =>
-          updateParams({ movement_type: values.movement_type, date_from: values.date_from, date_to: values.date_to })
-        }
-        onClear={() => clearParams(FILTER_KEYS)}
-      >
-        <MovementFilterFields
-          movementType={movementType}
-          dateFrom={rawFrom ?? undefined}
-          dateTo={rawTo ?? undefined}
-          dateError={dateError}
-        />
-      </FilterForm>
       {loading && <PageLoader label="Loading stock history" />}
       {error && (
         <Alert

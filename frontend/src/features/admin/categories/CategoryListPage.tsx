@@ -2,7 +2,7 @@ import { useMemo, useState } from 'react'
 import { useLocation } from 'react-router-dom'
 
 import { ConfirmDialog } from '../../../components/common/ConfirmDialog'
-import { FilterForm } from '../../../components/common/FilterForm'
+import { FilterMenu } from '../../../components/common/FilterMenu'
 import { Icon } from '../../../components/common/Icon'
 import { PageHeader } from '../../../components/common/PageHeader'
 import { PageLoader } from '../../../components/common/PageLoader'
@@ -46,7 +46,7 @@ interface CategoryFormState {
 
 export function CategoryListPage() {
   const location = useLocation()
-  const { searchParams, updateParams, clearParams } = useFilterParams()
+  const { searchParams, updateParams } = useFilterParams()
   const page = parsePage(searchParams.get('page'))
   const isActive = parseBoolean(searchParams.get('is_active'))
   const search = parseText(searchParams.get('search'))
@@ -205,10 +205,30 @@ export function CategoryListPage() {
       <PageHeader
         title="Categories"
         actions={
-          <Button onClick={() => setForm({})}>
-            <Icon name="plus" size={18} />
-            New category
-          </Button>
+          <>
+            <FilterMenu label="Filter categories" filterKeys={FILTER_KEYS}>
+              <Input
+                label="Search"
+                name="search"
+                type="search"
+                defaultValue={search ?? ''}
+                placeholder="Name or slug"
+                maxLength={100}
+              />
+              <Select label="Level" name="level" defaultValue={level ?? ''}>
+                <option value="">All levels</option>
+                {LEVELS.map((option) => (
+                  <option key={option} value={option}>
+                    {levelLabel(option)}
+                  </option>
+                ))}
+              </Select>
+            </FilterMenu>
+            <Button onClick={() => setForm({})}>
+              <Icon name="plus" size={18} />
+              New category
+            </Button>
+          </>
         }
       />
 
@@ -227,30 +247,6 @@ export function CategoryListPage() {
         ))}
       </div>
 
-      <FilterForm
-        resetKey={searchParams.toString()}
-        label="Filter categories"
-        hasFilters={hasFormFilters}
-        onApply={(values) => updateParams({ search: values.search, level: values.level })}
-        onClear={() => clearParams(FILTER_KEYS)}
-      >
-        <Input
-          label="Search"
-          name="search"
-          type="search"
-          defaultValue={search ?? ''}
-          placeholder="Name or slug"
-          maxLength={100}
-        />
-        <Select label="Level" name="level" defaultValue={level ?? ''}>
-          <option value="">All levels</option>
-          {LEVELS.map((option) => (
-            <option key={option} value={option}>
-              {levelLabel(option)}
-            </option>
-          ))}
-        </Select>
-      </FilterForm>
 
       {feedback && (
         <div className="filter-chips">
