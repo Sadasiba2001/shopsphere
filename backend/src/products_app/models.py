@@ -49,6 +49,10 @@ class Category(models.Model):
         return categories
 
     @property
+    def path_label(self):
+        return " › ".join(category.name for category in self.lineage)
+
+    @property
     def level(self):
         return len(self.lineage)
 
@@ -59,7 +63,13 @@ class Category(models.Model):
 
 class Product(models.Model):
     shop = models.ForeignKey(Shop, on_delete=models.PROTECT, related_name="products")
-    category = models.ForeignKey(Category, on_delete=models.PROTECT, related_name="products")
+    category = models.ForeignKey(
+        Category,
+        on_delete=models.SET_NULL,
+        related_name="products",
+        null=True,
+        blank=True,
+    )
     name = models.CharField(max_length=200)
     slug = models.SlugField(max_length=220, unique=True, editable=False)
     short_description = models.CharField(max_length=300, blank=True)

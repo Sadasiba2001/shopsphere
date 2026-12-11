@@ -309,7 +309,7 @@ function CategoryDetail({ categoryId }: { categoryId: number }) {
       {dialog === 'delete' && (
         <CategoryDeleteDialog
           category={category}
-          onDeleted={() => navigate('/admin/categories', { replace: true })}
+          onDeleted={(message) => navigate('/admin/categories', { replace: true, state: { savedMessage: message } })}
           onDeactivate={() => {
             setDialog(null)
             toggle.open(category)

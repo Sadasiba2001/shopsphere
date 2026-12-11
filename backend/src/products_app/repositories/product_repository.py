@@ -103,8 +103,8 @@ class ProductRepository:
         )
 
     @staticmethod
-    def count_in_category(category_id):
-        return Product.objects.filter(category_id=category_id).count()
+    def count_in_categories(category_ids):
+        return Product.objects.filter(category__in=category_ids).count()
 
     @staticmethod
     def labels_in_category(category_id, limit):
@@ -141,8 +141,8 @@ class ProductRepository:
     @classmethod
     def _visible_queryset(cls):
         return cls._base_queryset().filter(
+            Q(category__isnull=True) | Q(category__in=CategoryRepository.visible()),
             is_active=True,
-            category__in=CategoryRepository.visible(),
             shop__approval_status__in=SELLABLE_STATUSES,
             shop__owner__is_active=True,
         )

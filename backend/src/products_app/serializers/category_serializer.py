@@ -18,6 +18,7 @@ class CategoryInputSerializer(RejectUnknownFieldsMixin, serializers.Serializer):
 
 
 BULK_CATEGORY_LIMIT = 100
+BULK_DELETE_LIMIT = 500
 PRODUCT_MOVE_LIMIT = 500
 
 
@@ -35,6 +36,22 @@ class BulkCategoryInputSerializer(RejectUnknownFieldsMixin, serializers.Serializ
         if duplicates:
             raise serializers.ValidationError(f"Each name must appear only once. Repeated: {', '.join(duplicates)}.")
         return items
+
+
+class BulkCategoryDeleteSerializer(RejectUnknownFieldsMixin, serializers.Serializer):
+    categories = serializers.ListField(
+        child=serializers.IntegerField(min_value=1),
+        allow_empty=False,
+        max_length=BULK_DELETE_LIMIT,
+    )
+
+    def validate_categories(self, category_ids):
+        return list(dict.fromkeys(category_ids))
+
+
+class CategoryDeletionSerializer(serializers.Serializer):
+    deleted_category_ids = serializers.ListField(child=serializers.IntegerField(), read_only=True)
+    unassigned_product_count = serializers.IntegerField(read_only=True)
 
 
 class CategoryProductMoveSerializer(RejectUnknownFieldsMixin, serializers.Serializer):

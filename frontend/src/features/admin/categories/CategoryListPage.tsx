@@ -1,4 +1,5 @@
 import { useMemo, useState } from 'react'
+import { useLocation } from 'react-router-dom'
 
 import { ConfirmDialog } from '../../../components/common/ConfirmDialog'
 import { FilterForm } from '../../../components/common/FilterForm'
@@ -19,9 +20,13 @@ import { levelLabel, mainCategories, MAX_CATEGORY_LEVEL, withAncestors } from '.
 import { formatDate } from '../../../utils/formatDate'
 import { parseBoolean, parseId, parsePage, parseText } from '../../../utils/queryParams'
 import { ActiveBadge } from '../../common/StatusBadges'
+import { CategoryBulkDeleteDialog } from './CategoryBulkDeleteDialog'
 import { CategoryDeleteDialog } from './CategoryDeleteDialog'
 import { CategoryFormDialog } from './CategoryFormDialog'
+import { CategorySelectionBar } from './CategorySelectionBar'
 import { CategoryTreeCell } from './CategoryTreeCell'
+import { SelectionCheckbox } from './SelectionCheckbox'
+import { useCategorySelection } from './useCategorySelection'
 import { toggleCopy, useCategoryToggle } from './useCategoryToggle'
 
 const PAGE_SIZE = 20
@@ -40,6 +45,7 @@ interface CategoryFormState {
 }
 
 export function CategoryListPage() {
+  const location = useLocation()
   const { searchParams, updateParams, clearParams } = useFilterParams()
   const page = parsePage(searchParams.get('page'))
   const isActive = parseBoolean(searchParams.get('is_active'))
@@ -53,7 +59,10 @@ export function CategoryListPage() {
   const [form, setForm] = useState<CategoryFormState | null>(null)
   const [deleting, setDeleting] = useState<AdminCategory | null>(null)
   const [expandedIds, setExpandedIds] = useState<ReadonlySet<number>>(new Set())
-  const [feedback, setFeedback] = useState<string | null>(null)
+  const [bulkDeleting, setBulkDeleting] = useState(false)
+  const [feedback, setFeedback] = useState<string | null>(
+    (location.state as { savedMessage?: string } | null)?.savedMessage ?? null,
+  )
 
   const matching = useMemo(() => {
     const text = search?.toLowerCase()
@@ -77,6 +86,8 @@ export function CategoryListPage() {
       pageIds.has(category.path[0].id) && category.path.slice(0, -1).every((ancestor) => isExpanded(ancestor.id)),
   )
 
+  const selection = useCategorySelection(data ?? [], rows)
+
   const toggleExpanded = (categoryId: number) =>
     setExpandedIds((current) => {
       const next = new Set(current)
@@ -94,7 +105,32 @@ export function CategoryListPage() {
   }
   const toggle = useCategoryToggle(handleSaved)
 
+  const handleDeleted = (message: string) => {
+    setDeleting(null)
+    setBulkDeleting(false)
+    setFeedback(message)
+    reload()
+  }
+
   const columns: TableColumn<AdminCategory>[] = [
+    {
+      key: 'select',
+      header: (
+        <SelectionCheckbox
+          label="Select all displayed categories"
+          checked={selection.allShownSelected}
+          indeterminate={selection.someShownSelected}
+          onChange={selection.toggleShown}
+        />
+      ),
+      render: (category) => (
+        <SelectionCheckbox
+          label={`Select ${category.name}`}
+          checked={selection.isSelected(category.id)}
+          onChange={() => selection.toggle(category.id)}
+        />
+      ),
+    },
     {
       key: 'name',
       header: 'Category',
@@ -249,6 +285,14 @@ export function CategoryListPage() {
               </Button>
             </div>
           )}
+          {selection.selected.length > 0 && (
+            <CategorySelectionBar
+              count={selection.selected.length}
+              hiddenCount={selection.hiddenCount}
+              onDelete={() => setBulkDeleting(true)}
+              onClear={selection.clear}
+            />
+          )}
           <Table
             caption="Categories"
             columns={columns}
@@ -281,16 +325,23 @@ export function CategoryListPage() {
       {deleting && (
         <CategoryDeleteDialog
           category={deleting}
-          onDeleted={(message) => {
-            setDeleting(null)
-            setFeedback(message)
-            reload()
-          }}
+          onDeleted={handleDeleted}
           onDeactivate={() => {
             toggle.open(deleting)
             setDeleting(null)
           }}
           onClose={() => setDeleting(null)}
+        />
+      )}
+
+      {bulkDeleting && (
+        <CategoryBulkDeleteDialog
+          categories={selection.selected}
+          onDeleted={(message) => {
+            selection.clear()
+            handleDeleted(message)
+          }}
+          onClose={() => setBulkDeleting(false)}
         />
       )}
 

@@ -9,6 +9,7 @@ import { useAsync } from '../../../hooks/useAsync'
 import { deleteCategory, getCategory } from '../../../services/adminCategoryService'
 import { errorMessage } from '../../../services/api'
 import type { AdminCategory } from '../../../types'
+import { CategoryDeletionImpact } from './CategoryDeletionImpact'
 
 interface CategoryDeleteDialogProps {
   category: AdminCategory
@@ -24,6 +25,9 @@ export function CategoryDeleteDialog({ category, onDeleted, onDeactivate, onClos
   const [deleteError, setDeleteError] = useState<string | null>(null)
 
   const confirm = async () => {
+    if (submitting) {
+      return
+    }
     setSubmitting(true)
     setDeleteError(null)
     try {
@@ -38,7 +42,12 @@ export function CategoryDeleteDialog({ category, onDeleted, onDeactivate, onClos
     return (
       <ConfirmDialog
         title="Delete category"
-        message={`${category.name} will be deleted permanently. This can't be undone.`}
+        message={
+          <div className="stack stack-sm">
+            <p>{category.name} will be deleted permanently. This can't be undone.</p>
+            <CategoryDeletionImpact categories={[data]} />
+          </div>
+        }
         confirmLabel="Delete category"
         confirmVariant="danger"
         submitting={submitting}
