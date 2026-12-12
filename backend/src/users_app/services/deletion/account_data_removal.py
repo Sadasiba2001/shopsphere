@@ -9,6 +9,7 @@ from src.products_app.repositories.product_repository import ProductRepository
 from src.reviews_app.repositories.review_repository import ReviewRepository
 from src.shops_app.models import ShopApprovalStatus
 from src.shops_app.repositories.shop_repository import ShopRepository
+from src.users_app.repositories.google_account_repository import GoogleAccountRepository
 from src.users_app.repositories.user_repository import UserRepository
 from src.wishlist_app.repositories.wishlist_repository import WishlistRepository
 
@@ -27,6 +28,7 @@ class AccountDataRemoval:
         review_repository=ReviewRepository,
         product_repository=ProductRepository,
         shop_repository=ShopRepository,
+        google_repository=GoogleAccountRepository,
     ):
         self._user_repository = user_repository
         self._address_repository = address_repository
@@ -35,12 +37,14 @@ class AccountDataRemoval:
         self._review_repository = review_repository
         self._product_repository = product_repository
         self._shop_repository = shop_repository
+        self._google_repository = google_repository
 
     def remove(self, user, shop):
         self._remove_customer_data(user.id)
         if shop is not None:
             self._product_repository.archive_all_for_shop(shop.id)
             self._shop_repository.update_fields(shop, {"approval_status": ShopApprovalStatus.CLOSED})
+        self._google_repository.delete_for_user(user.id)
         self._anonymize(user)
 
     def _remove_customer_data(self, customer_id):

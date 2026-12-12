@@ -48,8 +48,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     return () => window.removeEventListener(SESSION_EXPIRED_EVENT, handleSessionExpired)
   }, [])
 
-  const login = useCallback(async (email: string, password: string, allowedRoles?: Role[]) => {
-    const loggedInUser = await authService.login(email, password)
+  const acceptUser = useCallback((loggedInUser: User, allowedRoles?: Role[]) => {
     if (allowedRoles && !allowedRoles.includes(loggedInUser.role)) {
       authService.logout()
       throw new ApiError(ROLE_NOT_ALLOWED_STATUS, "This account doesn't have access here.")
@@ -60,6 +59,17 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     return loggedInUser
   }, [])
 
+  const login = useCallback(
+    async (email: string, password: string, allowedRoles?: Role[]) =>
+      acceptUser(await authService.login(email, password), allowedRoles),
+    [acceptUser],
+  )
+
+  const loginWithGoogle = useCallback(
+    async (idToken: string) => acceptUser(await authService.loginWithGoogle(idToken)),
+    [acceptUser],
+  )
+
   const logout = useCallback(() => {
     authService.logout()
     setUserState(null)
@@ -69,8 +79,8 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   const setUser = useCallback((updatedUser: User) => setUserState(updatedUser), [])
 
   const value = useMemo(
-    () => ({ user, status, sessionExpired, login, logout, setUser }),
-    [user, status, sessionExpired, login, logout, setUser],
+    () => ({ user, status, sessionExpired, login, loginWithGoogle, logout, setUser }),
+    [user, status, sessionExpired, login, loginWithGoogle, logout, setUser],
   )
 
   return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>

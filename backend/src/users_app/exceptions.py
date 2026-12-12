@@ -4,6 +4,7 @@ from src.common.exceptions import (
     ForbiddenError,
     InvalidInputError,
     NotFoundError,
+    ServiceUnavailableError,
 )
 
 
@@ -83,3 +84,44 @@ class AccountDeletionBlocked(ConflictError):
 
     def __init__(self, blockers):
         super().__init__(errors={blocker.code.lower(): [blocker.message] for blocker in blockers})
+
+
+class InvalidGoogleToken(AuthenticationError):
+    default_message = "Google sign-in failed. Please try again."
+
+
+class GoogleEmailNotVerified(AuthenticationError):
+    default_message = "Your Google email address is not verified."
+
+
+class GoogleSignInUnavailable(ServiceUnavailableError):
+    default_message = "Google sign-in is not available right now."
+
+
+class GoogleAccountNotLinked(ConflictError):
+    default_message = (
+        "An account with this email already exists. Sign in with your password, "
+        "then connect Google from your account settings."
+    )
+    field = "email"
+
+
+class GoogleAccountAlreadyLinked(ConflictError):
+    default_message = "A Google account is already connected to this account."
+
+
+class GoogleAccountInUse(ConflictError):
+    default_message = "This Google account is already connected to another account."
+
+
+class GoogleEmailMismatch(InvalidInputError):
+    default_message = "Use the Google account with the same email address as this account."
+    field = "id_token"
+
+
+class GoogleSignInNotAllowed(ForbiddenError):
+    default_message = "Google sign-in is not available for this account."
+
+
+class AccountInactive(ForbiddenError):
+    default_message = "This account is not active. Contact support for help."
