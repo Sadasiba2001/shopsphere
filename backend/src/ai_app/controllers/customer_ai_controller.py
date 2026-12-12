@@ -16,7 +16,7 @@ from src.common.controller_responses import validated_body, validated_query
 from src.common.pagination import StandardPagination
 from src.common.responses import success_response
 from src.products_app.serializers.product_serializer import ProductSerializer
-from src.users_app.permissions import IsCustomer
+from src.users_app.permissions import IsGuestOrCustomer
 
 
 def _products(request, products):
@@ -24,7 +24,7 @@ def _products(request, products):
 
 
 class ShoppingAssistantController(APIView):
-    permission_classes = [IsCustomer]
+    permission_classes = [IsGuestOrCustomer]
     throttle_classes = []
 
     def post(self, request):
@@ -44,7 +44,7 @@ class ShoppingAssistantController(APIView):
 
 
 class AiProductSearchController(APIView):
-    permission_classes = [IsCustomer]
+    permission_classes = [IsGuestOrCustomer]
     throttle_classes = []
 
     def post(self, request):
