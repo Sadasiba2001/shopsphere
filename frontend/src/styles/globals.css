@@ -2091,6 +2091,43 @@ p {
   color: var(--color-muted);
 }
 
+.auth-divider {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  margin: var(--space-3) 0;
+  font-size: var(--font-size-label);
+  color: var(--color-muted);
+}
+
+.auth-divider::before,
+.auth-divider::after {
+  content: "";
+  flex: 1;
+  border-top: 1px solid var(--color-border);
+}
+
+.google-sign-in {
+  display: grid;
+  gap: var(--space-1);
+}
+
+.google-sign-in-loading {
+  text-align: center;
+}
+
+.google-sign-in-button {
+  display: flex;
+  justify-content: center;
+  min-height: 44px;
+}
+
+.google-connect {
+  display: grid;
+  gap: var(--space-2);
+  max-width: 400px;
+}
+
 /* Register pages (customer + seller): short single form that fits without scrolling. */
 .auth-card:has(.register-card) {
   max-width: 460px;

@@ -10,6 +10,7 @@ import { PasswordInput } from '../../../components/ui/PasswordInput'
 import { useAuth } from '../../../hooks/useAuth'
 import { errorMessage, fieldErrorsOf } from '../../../services/api'
 import { canVisit, homePathFor } from '../../../utils/homePath'
+import { GoogleAuthOption } from '../components/GoogleAuthOption'
 
 const EMAIL_PATTERN = /^[^\s@]+@[^\s@]+\.[^\s@]+$/
 
@@ -127,6 +128,7 @@ export function LoginPage() {
           Sign in
         </Button>
       </form>
+      <GoogleAuthOption text="signin_with" />
       <p className="auth-footer">
         New to {APP_NAME}?{' '}
         <Link to="/register" state={locationState.from ? { from: locationState.from } : undefined}>

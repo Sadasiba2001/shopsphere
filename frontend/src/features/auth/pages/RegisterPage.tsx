@@ -10,8 +10,9 @@ import { useAuth } from '../../../hooks/useAuth'
 import { errorMessage, fieldErrorsOf } from '../../../services/api'
 import { registerCustomer, registerSeller } from '../../../services/authService'
 import type { Role, User } from '../../../types'
-import { canVisit } from '../../../utils/homePath'
+import { canVisit, homePathFor } from '../../../utils/homePath'
 import { InfoTooltip } from '../components/InfoTooltip'
+import { GoogleAuthOption } from '../components/GoogleAuthOption'
 import {
   EMAIL_PATTERN,
   MIN_PASSWORD_LENGTH,
@@ -206,6 +207,14 @@ export function RegisterPage({ accountType }: { accountType: AccountType }) {
     }
   }
 
+  const goToGoogleDestination = (signedInUser: User) => {
+    const destination =
+      from && canVisit(signedInUser.role, from.pathname)
+        ? `${from.pathname}${from.search ?? ''}`
+        : homePathFor(signedInUser.role)
+    navigate(destination, { replace: true })
+  }
+
   return (
     <div className="card register-card">
       <div className="card-header">
@@ -317,6 +326,7 @@ export function RegisterPage({ accountType }: { accountType: AccountType }) {
           {config.submitLabel}
         </Button>
       </form>
+      {accountType === 'customer' && <GoogleAuthOption text="signup_with" onSignedIn={goToGoogleDestination} />}
       <p className="auth-footer">
         Already have an account?{' '}
         <Link to="/login" state={from ? { from } : undefined}>

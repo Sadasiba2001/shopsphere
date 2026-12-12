@@ -171,3 +171,13 @@ class AccountDeletion(models.Model):
 
     def __str__(self):
         return f"Deletion of user {self.user_id}"
+
+
+class GoogleAccount(models.Model):
+    user = models.OneToOneField(User, on_delete=models.CASCADE, related_name="google_account")
+    subject = models.CharField(max_length=255, unique=True)
+    email = models.EmailField()
+    linked_at = models.DateTimeField(auto_now_add=True)
+
+    def __str__(self):
+        return f"Google account of user {self.user_id}"

@@ -9,6 +9,7 @@ export interface AuthContextValue {
   status: AuthStatus
   sessionExpired: boolean
   login: (email: string, password: string, allowedRoles?: Role[]) => Promise<User>
+  loginWithGoogle: (idToken: string) => Promise<User>
   logout: () => void
   setUser: (user: User) => void
 }

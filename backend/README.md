@@ -47,6 +47,8 @@ python -c "import secrets; print(secrets.token_urlsafe(50))"
 | `CACHE_BACKEND` | `locmem` | `locmem` (per process) or `database` (shared between processes). Rate limits and AI caches use it |
 | `GUNICORN_TIMEOUT` | `60` | Worker timeout read by `gunicorn.conf.py`. Must be longer than two AI calls |
 | `PASSWORD_RESET_TIMEOUT` | `3600` | Reset link lifetime in seconds |
+| `GOOGLE_CLIENT_ID` | empty | OAuth 2.0 Web client ID from Google Cloud. Empty turns Google sign-in off (`503`). The client secret is not used |
+| `GOOGLE_REQUEST_TIMEOUT` | `10` | Seconds to wait when fetching Google's signing keys |
 | `PASSWORD_RESET_FRONTEND_URL` | `http://localhost:3000/reset-password` | Frontend page that receives `uid` and `token` |
 | `EMAIL_BACKEND` | console when `DEBUG=True`, otherwise SMTP | Django email backend |
 | `EMAIL_HOST`, `EMAIL_PORT`, `EMAIL_HOST_USER`, `EMAIL_HOST_PASSWORD`, `EMAIL_USE_TLS`, `EMAIL_TIMEOUT` | `localhost`, `587`, empty, empty, `True`, `10` | SMTP settings (used only with the SMTP backend) |
@@ -158,11 +160,14 @@ Base path: `/api/users/`. Authenticated endpoints need `Authorization: Bearer <a
 | POST | `register/seller/` | Public | Register a seller (same fields, `phone` required) |
 | POST | `login/` | Public | Returns `data.user` and `data.tokens.access` / `data.tokens.refresh` |
 | POST | `token/refresh/` | Public | `{"refresh": "..."}` → new access token |
+| POST | `login/google/` | Public | `{"id_token": "..."}` from Google, see [Google sign-in](#google-sign-in) |
 | GET | `me/` | Required | Current user's profile |
 | PATCH | `me/` | Required | Update `first_name`, `last_name`, `phone` only |
 | POST | `change-password/` | Required | `current_password`, `new_password`; existing tokens are revoked |
 | POST | `forgot-password/` | Public | `email`; always returns the same response |
 | POST | `reset-password/` | Public | `uid`, `token`, `new_password` |
+| GET | `me/google/` | Required | `data.google.connected`: whether a Google account is connected |
+| POST | `me/google/` | Required | `{"id_token": "...", "password": "..."}` connects Google to the signed-in account |
 
 Response format:
 
@@ -172,6 +177,25 @@ Response format:
 ```
 
 Unknown or protected fields (`role`, `email` on profile update, `is_staff`, `is_superuser`, `is_active`) are rejected with `400`.
+
+### Google sign-in
+
+The frontend shows Google's button (Google Identity Services), receives a signed ID token, and posts it to `login/google/`. Django checks it with the official `google-auth` library: signature against Google's public keys, issuer `accounts.google.com`, audience `GOOGLE_CLIENT_ID`, and expiry. Nothing the browser says about the user is trusted. The account is found by Google's subject ID (`sub`), never by email alone.
+
+| Situation | Result |
+|---|---|
+| New Google user with a verified email | Customer account created (no usable password), `201` with `data.created: true` and tokens |
+| Google account already connected | Signed in, `200`, role unchanged (customer or seller) |
+| Email already used by an account without Google connected | `409`. Sign in with the password and connect Google from the profile. Accounts are never linked automatically by email, so a pre-registered account can't capture a Google user and a Google user can't take over a password account |
+| Google email not verified | `401` |
+| Invalid, forged or expired token, wrong audience or issuer | `401` |
+| Suspended or deactivated account | `403` |
+| Admin or staff account | `403`. Admins sign in with their password |
+| `GOOGLE_CLIENT_ID` not set, or Google's keys unreachable | `503` |
+
+Connecting (`POST me/google/`) needs the current password and a Google account with the same verified email. One Google account per user and one user per Google account. Google sign-in never creates sellers or admins: sellers register with the seller form and then connect Google. Deleting an account removes its Google connection. Google ID tokens can't be checked for revocation; they expire after about an hour, and ShopSphere's own tokens follow the normal JWT rules. Tokens are never logged or returned.
+
+**Google Cloud Console.** Create an OAuth 2.0 Client ID of type *Web application*. Add each frontend origin (for example `http://localhost:5173` and the production URL) under *Authorized JavaScript origins*. No redirect URI is needed. Set the client ID as `GOOGLE_CLIENT_ID` (backend) and `VITE_GOOGLE_CLIENT_ID` (frontend). The downloaded `client_secret_*.json` file isn't needed; don't commit it.
 
 ### Admin accounts
 
@@ -707,6 +731,8 @@ Limits use DRF throttling. Signed-in users are counted by user ID; signed-out re
 |---|---|---|
 | `login` | `10/minute` per IP | `POST /api/users/login/` |
 | `login_email` | `20/hour` per email | `POST /api/users/login/` |
+| `google_login` | `10/minute` per IP | `POST /api/users/login/google/` |
+| `google_link` | `5/hour` per user | `POST /api/users/me/google/` |
 | `registration` | `20/hour` per IP | Customer and seller registration |
 | `password_reset` | `5/hour` per IP | `POST /api/users/forgot-password/` |
 | `password_reset_email` | `3/hour` per email | `POST /api/users/forgot-password/` |

@@ -68,6 +68,14 @@ export interface LoginResult {
   tokens: AuthTokens
 }
 
+export interface GoogleLoginResult extends LoginResult {
+  created: boolean
+}
+
+export interface GoogleConnection {
+  connected: boolean
+}
+
 export interface ProfileChanges {
   first_name?: string
   last_name?: string
