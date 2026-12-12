@@ -34,6 +34,7 @@ import { OrderDetailPage } from '../../features/customer/account/OrderDetailPage
 import { OrdersPage } from '../../features/customer/account/OrdersPage'
 import { ReviewsPage } from '../../features/customer/account/ReviewsPage'
 import { WishlistPage } from '../../features/customer/account/WishlistPage'
+import { ShoppingAssistantPage } from '../../features/customer/assistant/ShoppingAssistantPage'
 import { CartPage } from '../../features/customer/cart/CartPage'
 import { CatalogPage, CategoryProductsPage, ShopProductsPage } from '../../features/customer/catalog/CatalogPage'
 import { ProductDetailPage as StoreProductDetailPage } from '../../features/customer/catalog/ProductDetailPage'
@@ -69,6 +70,7 @@ export function AppRoutes() {
         <Route path="products/:slug" element={<StoreProductDetailPage />} />
         <Route path="categories/:slug" element={<CategoryProductsPage />} />
         <Route path="shops/:slug" element={<ShopProductsPage />} />
+        <Route path="assistant" element={<ShoppingAssistantPage />} />
         <Route
           element={
             <RequireRole roles={['CUSTOMER']}>

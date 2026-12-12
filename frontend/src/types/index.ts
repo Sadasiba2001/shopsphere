@@ -818,3 +818,22 @@ export interface ItemReturnState {
   blocked_reason: string | null
   return_request: Pick<ReturnRequest, 'id' | 'reference' | 'status'> | null
 }
+
+export interface AssistantSearch {
+  keywords: string[]
+  category_id: number | null
+  category_name: string | null
+  brand: string | null
+  min_price: string | null
+  max_price: string | null
+  in_stock_only: boolean
+  sort: string
+}
+
+export interface AssistantAnswer {
+  reply: string
+  recommended_product_ids: number[]
+  search: AssistantSearch
+  broadened: boolean
+  products: CatalogProduct[]
+}
