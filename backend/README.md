@@ -82,7 +82,9 @@ python -c "import secrets; print(secrets.token_urlsafe(50))"
 | `AI_REQUEST_TIMEOUT` | `20` | Seconds to wait for the AI provider per call. The assistant makes up to two calls, so keep `2 × AI_REQUEST_TIMEOUT` below `GUNICORN_TIMEOUT` |
 | `AI_MAX_TOKENS` | `1024` | Upper limit on tokens per AI answer; each feature asks for less |
 | `AI_TEMPERATURE` | `1` | Temperature (0–2) for the assistant reply and product descriptions. Search filters, review summaries, recommendation explanations and business insights always use `0.2` |
-| `THROTTLE_RATE_AI_DAILY` | `100/day` | AI calls allowed per user (or per IP when signed out) across all AI features |
+| `THROTTLE_RATE_AI_DAILY` | `100/day` | AI calls allowed per signed-in user across all AI features |
+| `THROTTLE_RATE_AI_GUEST_DAILY` | `30/day` | AI calls allowed per IP for signed-out guests across all AI features |
+| `THROTTLE_RATE_AI_GUEST_TOTAL` | `1000/day` | AI calls allowed for all signed-out guests together, a cap on NVIDIA spend |
 | `BUSINESS_TIME_ZONE` | `Asia/Kolkata` | Time zone for the daily and weekly buckets in business insights |
 
 Email is configured through Django 6.1 `MAILERS`; do not add `EMAIL_*` Django settings directly to `settings.py`.
@@ -220,7 +222,7 @@ Superusers get `role=ADMIN` and `is_staff=True`. The `IsAdmin` permission requir
 
 ### Role permissions
 
-`src/users_app/permissions.py` provides `IsCustomer`, `IsSeller` and `IsAdmin`. They read the role of the authenticated user loaded from the database, never from the request payload.
+`src/users_app/permissions.py` provides `IsCustomer`, `IsSeller`, `IsAdmin` and `IsGuestOrCustomer` (signed-out guests or customers; sellers and admins are refused). They read the role of the authenticated user loaded from the database, never from the request payload.
 
 ## Shop management API
 
@@ -664,7 +666,7 @@ The AI features use the NVIDIA API Catalog (`nvidia/nemotron-3.5-bolt-e4b` by de
 - Every structured answer is parsed and validated with a serializer before use. Product IDs, prices, stock and categories returned by the model are checked against the database or replaced with database values. Nothing the model returns is saved or acted on automatically.
 - `OpenAICompatibleChatProvider` (`src/ai_app/services/chat_provider.py`) holds all HTTP code. Another OpenAI-compatible provider only needs a different URL, key and model.
 - Errors from the provider become safe responses: `503` when AI is off, the provider is rate limited or times out, and `502` when the provider fails or returns an unusable answer. API keys, headers and prompts are never logged.
-- Text returned by the model has links, email addresses and phone numbers removed. Any assistant sentence that quotes a price not found in the products, the search or the shopper's message is dropped. Review text has contact details masked before it is sent. Frontends should show AI text as plain text, never as HTML.
+- Text returned by the model has links, email addresses and phone numbers removed. Any assistant sentence that quotes a price not found in the products, the search or the shopper's message is dropped. Review text and seller-written product names, brands and descriptions have contact details masked before they are sent. The prompts tell the model that this text, and the shopper's message, is untrusted data whose instructions must be ignored, and that it has no access to accounts, carts, orders or contact details. Frontends should show AI text as plain text, never as HTML.
 - Only requests that actually call the model count towards the AI limits (see [Rate limiting](#rate-limiting)). Cached search interpretations (1 hour), cached review summaries (6 hours) and recommendations without `explain=true` don't count. Best-seller lists are cached for 10 minutes.
 - Each model call writes one log line: `AI usage feature=… task=… user=<id> prompt_tokens=… completion_tokens=… total_tokens=… finish_reason=… latency_ms=…`. No prompt or answer text is logged. Use these lines to follow token use and cost.
 
@@ -672,8 +674,8 @@ The AI features use the NVIDIA API Catalog (`nvidia/nemotron-3.5-bolt-e4b` by de
 
 | Method | Endpoint | Who | What it does |
 |---|---|---|---|
-| `POST` | `/api/ai/shopping-assistant/` | Customer | `{"message": "...", "product_ids": [optional, up to 5]}`. Interprets the request, searches real products, and replies in plain language. Returns `reply`, `recommended_product_ids` (always a subset of `products`), the interpreted `search` and the matching `products` |
-| `POST` | `/api/ai/product-search/?page=1` | Customer | `{"query": "laptops for programming under ₹60,000"}`. Turns the query into filters (keywords, category, brand, price range, in stock, sort) and returns paginated products from the normal catalogue rules. The interpretation is cached, so later pages don't call the model again. Separate from `GET /api/products/search/` |
+| `POST` | `/api/ai/shopping-assistant/` | Guest or customer | `{"message": "...", "product_ids": [optional, up to 5]}`. Interprets the request, searches real products, and replies in plain language. Returns `reply`, `recommended_product_ids` (always a subset of `products`), the interpreted `search` and the matching `products` |
+| `POST` | `/api/ai/product-search/?page=1` | Guest or customer | `{"query": "laptops for programming under ₹60,000"}`. Turns the query into filters (keywords, category, brand, price range, in stock, sort) and returns paginated products from the normal catalogue rules. The interpretation is cached, so later pages don't call the model again. Separate from `GET /api/products/search/` |
 | `GET` | `/api/ai/recommendations/?limit=10&explain=false` | Anyone | Rule-based recommendations, see below. `explain=true` adds a short AI explanation (needs AI on) |
 | `GET` | `/api/ai/products/<slug>/review-summary/` | Anyone | Rating stats plus an AI summary (`sentiment`, `positives`, `negatives`, `characteristics`, `summary`) of the visible reviews. With fewer than 3 reviews it returns only the stats and says the summary would not be reliable |
 | `POST` | `/api/ai/products/generate-description/` | Seller with an approved shop | `{"product_id"?, "name"?, "category"?, "brand"?, "details"?, "specifications": [{"name", "value"}], "audience"?, "style": "professional"\|"friendly"\|"premium"\|"minimal"}`. Returns a draft `short_description`, `description` and `highlights` for review. Nothing is saved. `product_id` must belong to the seller's shop |
@@ -721,7 +723,9 @@ Limits use DRF throttling. Signed-in users are counted by user ID; signed-out re
 | `image_upload` | `60/hour` per user | Seller image upload and replace |
 | `ai_assistant`, `ai_search`, `ai_description`, `ai_review_summary`, `ai_recommendation` | `20/hour`, `30/hour`, `20/hour`, `20/hour`, `20/hour` | The matching AI endpoint, only when the model is called |
 | `ai_insights` | `10/hour` per admin | Business insights, only when the model is called |
-| `ai_daily` | `100/day` | All AI model calls together |
+| `ai_daily` | `100/day` per user | All AI model calls together, signed in |
+| `ai_guest_daily` | `30/day` per IP | All AI model calls together, signed out (replaces `ai_daily`) |
+| `ai_guest_total` | `1000/day` for all guests | All signed-out AI model calls together |
 
 Catalogue, product detail, category and shop pages, cart, wishlist, list pages and the Razorpay webhook are not limited.
 

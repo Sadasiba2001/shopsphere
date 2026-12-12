@@ -3,7 +3,7 @@ from decimal import Decimal, InvalidOperation
 
 URL_PATTERN = re.compile(r"\b(?:https?://|www\.)\S+", re.IGNORECASE)
 EMAIL_PATTERN = re.compile(r"\b[\w.+-]+@[\w-]+(?:\.[\w-]+)+\b")
-PHONE_PATTERN = re.compile(r"(?<![\w.,])\+?\d(?:[\s-]?\d){9,13}(?![\w.,])")
+PHONE_PATTERN = re.compile(r"(?<!\w)(?<!\d[.,])\+?\d(?:[\s-]?\d){9,13}(?!\w)(?![.,]\d)")
 PRICE_PATTERN = re.compile(r"(?:₹|\bRs\.?|\bINR)\s?(\d[\d,]*(?:\.\d{1,2})?)", re.IGNORECASE)
 SENTENCE_BREAK = re.compile(r"(?<=[.!?])\s+")
 

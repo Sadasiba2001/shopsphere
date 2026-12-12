@@ -251,6 +251,8 @@ THROTTLE_DEFAULT_RATES = {
     "ai_recommendation": "20/hour",
     "ai_insights": "10/hour",
     "ai_daily": "100/day",
+    "ai_guest_daily": "30/day",
+    "ai_guest_total": "1000/day",
 }
 
 

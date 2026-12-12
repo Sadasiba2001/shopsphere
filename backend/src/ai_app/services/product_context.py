@@ -1,5 +1,6 @@
 from decimal import ROUND_HALF_UP, Decimal
 
+from src.ai_app.services.text_safety import mask_contact_details
 from src.products_app.services.product_stock import options_of, product_quantity
 
 SUMMARY_LIMIT = 300
@@ -17,13 +18,17 @@ def _discount_percent(product):
     return int(Decimal(saving).quantize(Decimal(1), rounding=ROUND_HALF_UP))
 
 
+def _public_text(value):
+    return mask_contact_details(value) if value else None
+
+
 def product_facts(product):
-    summary = product.short_description or product.description
+    summary = _public_text(product.short_description or product.description) or ""
     rating = getattr(product, "average_rating", None)
     return {
         "id": product.id,
-        "name": product.name,
-        "brand": product.brand or None,
+        "name": _public_text(product.name),
+        "brand": _public_text(product.brand),
         "category": product.category.path_label if product.category else None,
         "price": _money(product.price),
         "discount_price": _money(product.discount_price),
