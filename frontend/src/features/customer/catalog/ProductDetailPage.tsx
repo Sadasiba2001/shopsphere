@@ -107,6 +107,13 @@ function ProductDetail({ slug }: { slug: string }) {
             choiceHint={product.has_options && !selected ? missingChoice(product.variants, choice) : null}
           />
           <WishlistButton product={product} showLabel />
+          <Link
+            to="/assistant"
+            state={{ product: { id: product.id, name: product.name } }}
+            className="product-assistant-link"
+          >
+            Ask the AI assistant about this product
+          </Link>
         </div>
       </section>
 

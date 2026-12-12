@@ -29,6 +29,7 @@ export function StoreHeader() {
   const signedIn = status === 'authenticated' && user !== null
   const isCustomer = signedIn && user.role === 'CUSTOMER'
   const showCart = status !== 'loading' && (!signedIn || cartEnabled)
+  const showAssistant = status !== 'loading' && (!signedIn || isCustomer)
   const cartLabel = itemCount === 1 ? 'Cart, 1 item' : `Cart, ${itemCount} items`
 
   const signOut = () => {
@@ -72,6 +73,11 @@ export function StoreHeader() {
               </Link>
             ))}
           </Dropdown>
+          {showAssistant && (
+            <NavLink to="/assistant" className={navClass}>
+              Ask AI
+            </NavLink>
+          )}
         </nav>
 
         <ProductSearchForm className="store-search-desktop" />
@@ -158,6 +164,11 @@ export function StoreHeader() {
         <NavLink to="/products" end className={navClass}>
           Products
         </NavLink>
+        {showAssistant && (
+          <NavLink to="/assistant" className={navClass}>
+            Ask AI
+          </NavLink>
+        )}
         {categories.length > 0 && (
           <div className="store-mobile-group">
             <p className="nav-group-label">Categories</p>
