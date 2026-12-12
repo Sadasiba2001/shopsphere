@@ -4224,3 +4224,113 @@ button.category-tree-toggle:hover {
   align-items: center;
   gap: var(--space-2);
 }
+
+.assistant-card {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-4);
+}
+
+.assistant-empty {
+  display: grid;
+  gap: var(--space-2);
+  color: var(--color-muted);
+}
+
+.assistant-suggestions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+}
+
+.assistant-suggestion {
+  padding: var(--space-1) var(--space-3);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-badge);
+  background: var(--color-surface);
+  color: var(--color-primary);
+  font: inherit;
+  font-size: var(--font-size-label);
+  cursor: pointer;
+}
+
+.assistant-suggestion:hover:not(:disabled) {
+  background: var(--color-primary-light);
+}
+
+.assistant-suggestion:disabled {
+  cursor: default;
+  opacity: 0.6;
+}
+
+.assistant-conversation {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-5);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.assistant-turn {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+}
+
+.assistant-question {
+  align-self: flex-end;
+  max-width: min(100%, 560px);
+  margin: 0;
+  padding: var(--space-2) var(--space-3);
+  border-radius: var(--radius-card);
+  background: var(--color-primary-light);
+  color: var(--color-primary);
+  overflow-wrap: anywhere;
+}
+
+.assistant-answer {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+}
+
+.assistant-reply {
+  max-width: 720px;
+  margin: 0;
+  padding: var(--space-3);
+  border-radius: var(--radius-card);
+  background: var(--color-surface-muted);
+}
+
+.assistant-pending {
+  color: var(--color-muted);
+}
+
+.assistant-form {
+  display: grid;
+  gap: var(--space-2);
+  padding-top: var(--space-4);
+  border-top: 1px solid var(--color-border);
+}
+
+.assistant-form .filter-chips {
+  margin-bottom: 0;
+}
+
+.assistant-form-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-2);
+}
+
+.assistant-form-actions .helper-text {
+  flex: 1 1 240px;
+  margin: 0;
+}
+
+.product-assistant-link {
+  font-size: var(--font-size-label);
+}
