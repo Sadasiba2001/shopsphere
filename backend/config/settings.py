@@ -223,6 +223,9 @@ AUTH_USER_MODEL = "users_app.User"
 
 PASSWORD_RESET_TIMEOUT = env.get_int("PASSWORD_RESET_TIMEOUT", 3600)
 
+GOOGLE_CLIENT_ID = env.get_str("GOOGLE_CLIENT_ID", "")
+GOOGLE_REQUEST_TIMEOUT = env.get_int("GOOGLE_REQUEST_TIMEOUT", 10)
+
 PASSWORD_RESET_FRONTEND_URL = env.get_str(
     "PASSWORD_RESET_FRONTEND_URL",
     "http://localhost:3000/reset-password",
@@ -232,6 +235,8 @@ PASSWORD_RESET_FRONTEND_URL = env.get_str(
 THROTTLE_DEFAULT_RATES = {
     "login": "10/minute",
     "login_email": "20/hour",
+    "google_login": "10/minute",
+    "google_link": "5/hour",
     "registration": "20/hour",
     "password_reset": "5/hour",
     "password_reset_email": "3/hour",

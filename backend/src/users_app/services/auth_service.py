@@ -18,7 +18,7 @@ class AuthService:
         if user is None:
             raise InvalidCredentials()
         self._user_repository.update_last_login(user)
-        return user, self._issue_tokens(user)
+        return user, self.issue_tokens(user)
 
     def refresh_access_token(self, refresh_token):
         try:
@@ -32,7 +32,7 @@ class AuthService:
         return str(refresh.access_token)
 
     @staticmethod
-    def _issue_tokens(user):
+    def issue_tokens(user):
         refresh = RefreshToken.for_user(user)
         return {"access": str(refresh.access_token), "refresh": str(refresh)}
 

@@ -43,6 +43,7 @@ ENV/
 *.key
 secrets/
 credentials.json
+client_secret*.json
 
 # ==============================
 # Testing & Coverage

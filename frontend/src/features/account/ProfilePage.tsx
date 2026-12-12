@@ -7,6 +7,7 @@ import type { Role } from '../../types'
 import { formatDate } from '../../utils/formatDate'
 import { ChangePasswordForm } from './ChangePasswordForm'
 import { DeleteAccountSection } from './DeleteAccountSection'
+import { GoogleConnectionSection } from './GoogleConnectionSection'
 import { ProfileForm } from './ProfileForm'
 
 const ROLE_LABELS: Record<Role, string> = {
@@ -71,6 +72,8 @@ export function ProfilePage() {
           <ChangePasswordForm onChanged={signOutWithNotice} />
         </section>
       </div>
+
+      {user.role !== 'ADMIN' && <GoogleConnectionSection email={user.email} />}
 
       {user.role !== 'ADMIN' && <DeleteAccountSection role={user.role} onDeleted={signOutWithNotice} />}
     </div>

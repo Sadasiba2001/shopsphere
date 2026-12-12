@@ -2,6 +2,8 @@ import type {
   AccountDeletionEligibility,
   AccountDeletionInput,
   CustomerRegistration,
+  GoogleConnection,
+  GoogleLoginResult,
   LoginResult,
   PasswordChange,
   PasswordReset,
@@ -19,6 +21,29 @@ export async function login(email: string, password: string): Promise<User> {
   })
   saveTokens(response.data.tokens)
   return response.data.user
+}
+
+export async function loginWithGoogle(idToken: string): Promise<User> {
+  const response = await apiRequest<GoogleLoginResult>('/users/login/google/', {
+    method: 'POST',
+    body: { id_token: idToken },
+    auth: false,
+  })
+  saveTokens(response.data.tokens)
+  return response.data.user
+}
+
+export async function getGoogleConnection(): Promise<GoogleConnection> {
+  const response = await apiRequest<{ google: GoogleConnection }>('/users/me/google/')
+  return response.data.google
+}
+
+export async function connectGoogle(idToken: string, password: string): Promise<string> {
+  const response = await apiRequest<{ google: GoogleConnection }>('/users/me/google/', {
+    method: 'POST',
+    body: { id_token: idToken, password },
+  })
+  return response.message
 }
 
 export function logout(): void {
