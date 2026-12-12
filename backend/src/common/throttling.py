@@ -18,6 +18,12 @@ class ClientRateThrottle(SimpleRateThrottle):
         return self.cache_format % {"scope": self.scope, "ident": ident}
 
 
+class SharedRateThrottle(SimpleRateThrottle):
+
+    def get_cache_key(self, request, view):
+        return self.cache_format % {"scope": self.scope, "ident": "all"}
+
+
 class EmailRateThrottle(SimpleRateThrottle):
     field = "email"
 
@@ -36,6 +42,10 @@ def _class_name(scope):
 
 def client_throttle(scope, methods=()):
     return type(_class_name(scope), (ClientRateThrottle,), {"scope": scope, "methods": tuple(methods)})
+
+
+def shared_throttle(scope):
+    return type(_class_name(scope), (SharedRateThrottle,), {"scope": scope})
 
 
 def email_throttle(scope):

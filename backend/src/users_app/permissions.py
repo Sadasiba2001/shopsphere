@@ -15,6 +15,15 @@ class IsCustomer(HasRole):
     allowed_roles = frozenset({User.Role.CUSTOMER})
 
 
+class IsGuestOrCustomer(BasePermission):
+
+    def has_permission(self, request, view):
+        user = request.user
+        if not (user and user.is_authenticated):
+            return True
+        return user.role == User.Role.CUSTOMER
+
+
 class IsSeller(HasRole):
     allowed_roles = frozenset({User.Role.SELLER})
 
