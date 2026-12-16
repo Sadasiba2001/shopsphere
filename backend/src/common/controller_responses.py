@@ -17,10 +17,14 @@ def validated_body(serializer_class, request):
 
 
 def paginated_response(request, view, queryset, serializer_class, message):
+    return success_response(message, paginated_data(request, view, queryset, serializer_class))
+
+
+def paginated_data(request, view, queryset, serializer_class):
     paginator = StandardPagination()
     page = paginator.paginate_queryset(queryset, request, view=view)
     results = serializer_class(page, many=True, context={"request": request}).data
-    return paginator.paginated_success_response(message, results)
+    return paginator.paginated_data(results)
 
 
 def item_response(request, key, item, serializer_class, message, status_code=status.HTTP_200_OK):

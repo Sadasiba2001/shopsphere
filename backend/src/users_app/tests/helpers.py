@@ -1,4 +1,4 @@
-from django.core.cache import cache
+from django.core.cache import caches
 from rest_framework.test import APITestCase
 from rest_framework_simplejwt.tokens import RefreshToken
 
@@ -15,7 +15,8 @@ def create_user(email="user@example.com", password=STRONG_PASSWORD, role=User.Ro
 class ApiTestCase(APITestCase):
 
     def setUp(self):
-        cache.clear()
+        for configured_cache in caches.all():
+            configured_cache.clear()
 
     def authenticate(self, user):
         access_token = RefreshToken.for_user(user).access_token

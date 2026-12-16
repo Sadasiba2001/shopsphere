@@ -1,5 +1,6 @@
 from django.utils import timezone
 
+from src.common.catalog_cache import catalog_cache
 from src.common.ordering import DATE_ORDERINGS, apply_ordering
 from src.shops_app.models import Shop, ShopApprovalStatus
 
@@ -69,4 +70,6 @@ class ShopRepository:
             pk=shop_id,
             approval_status__in=expected_statuses,
         ).update(approval_status=target_status, updated_at=timezone.now(), **fields)
+        if updated_rows:
+            catalog_cache.invalidate()
         return updated_rows == 1

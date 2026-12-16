@@ -11,6 +11,7 @@ urlpatterns = [
     path('api/products/<slug:slug>/reviews/', include('src.reviews_app.product_review_urls')),
     path('api/products/', include('src.products_app.urls')),
     path('api/categories/', include('src.products_app.category_urls')),
+    path('api/catalog/', include('src.products_app.catalog_urls')),
     path('api/inventory/', include('src.inventory_app.urls')),
     path('api/customer/addresses/', include('src.customers_app.urls')),
     path('api/customer/orders/', include('src.orders_app.customer_urls')),

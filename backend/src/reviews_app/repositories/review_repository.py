@@ -1,6 +1,7 @@
 from django.db.models import Q
 from django.utils import timezone
 
+from src.common.catalog_cache import catalog_cache
 from src.common.ordering import DATE_ORDERINGS, apply_ordering
 from src.reviews_app.models import ProductReview, ReviewModeration
 
@@ -24,12 +25,15 @@ class ReviewRepository:
     @staticmethod
     def restore_if_deleted(review_id, **fields):
         now = timezone.now()
-        return ProductReview.objects.filter(pk=review_id, deleted_at__isnull=False).update(
+        restored = ProductReview.objects.filter(pk=review_id, deleted_at__isnull=False).update(
             deleted_at=None,
             created_at=now,
             updated_at=now,
             **fields,
         )
+        if restored:
+            catalog_cache.invalidate()
+        return restored
 
     @staticmethod
     def update_fields(review, changes):
@@ -42,6 +46,7 @@ class ReviewRepository:
     def mark_deleted(review_id):
         now = timezone.now()
         ProductReview.objects.filter(pk=review_id).update(deleted_at=now, updated_at=now)
+        catalog_cache.invalidate()
 
     @staticmethod
     def erase_deleted_content(customer_id):
@@ -53,10 +58,13 @@ class ReviewRepository:
 
     @staticmethod
     def set_active_if_changed(review_id, is_active):
-        return ProductReview.objects.filter(pk=review_id, is_active=not is_active).update(
+        changed = ProductReview.objects.filter(pk=review_id, is_active=not is_active).update(
             is_active=is_active,
             updated_at=timezone.now(),
         )
+        if changed:
+            catalog_cache.invalidate()
+        return changed
 
     @staticmethod
     def add_moderation(**fields):

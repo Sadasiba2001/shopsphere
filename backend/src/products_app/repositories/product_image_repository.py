@@ -1,3 +1,4 @@
+from src.common.catalog_cache import catalog_cache
 from src.products_app.models import ProductImage
 
 
@@ -52,12 +53,14 @@ class ProductImageRepository:
     @staticmethod
     def clear_primary(product_id):
         ProductImage.objects.filter(product_id=product_id, is_primary=True).update(is_primary=False)
+        catalog_cache.invalidate()
 
     @staticmethod
     def promote_oldest(product_id):
         oldest = ProductImage.objects.filter(product_id=product_id).order_by("created_at", "id").first()
         if oldest is not None:
             ProductImage.objects.filter(pk=oldest.pk).update(is_primary=True)
+            catalog_cache.invalidate()
 
     @staticmethod
     def delete(image):

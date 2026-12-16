@@ -1,6 +1,7 @@
 from django.db.models import F, Q
 from django.utils import timezone
 
+from src.common.catalog_cache import catalog_cache
 from src.common.ordering import apply_ordering
 from src.inventory_app.models import Inventory
 from src.products_app.repositories.category_repository import CategoryRepository
@@ -52,6 +53,8 @@ class InventoryRepository:
             pk=inventory_id,
             available_quantity=expected_quantity,
         ).update(available_quantity=new_quantity, updated_at=timezone.now())
+        if updated_rows:
+            catalog_cache.invalidate()
         return updated_rows == 1
 
     @staticmethod
