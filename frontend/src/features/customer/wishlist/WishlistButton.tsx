@@ -8,7 +8,7 @@ import type { CatalogProduct } from '../../../types'
 import { useWishlist } from './wishlistState'
 
 interface WishlistButtonProps {
-  product: CatalogProduct
+  product: Pick<CatalogProduct, 'id' | 'name'>
   showLabel?: boolean
 }
 

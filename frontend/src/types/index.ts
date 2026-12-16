@@ -248,6 +248,33 @@ export interface CatalogProduct {
   updated_at: string
 }
 
+export type CatalogProductCard = Pick<
+  CatalogProduct,
+  | 'id'
+  | 'name'
+  | 'slug'
+  | 'price'
+  | 'discount_price'
+  | 'effective_price'
+  | 'in_stock'
+  | 'average_rating'
+  | 'review_count'
+  | 'main_thumbnail'
+  | 'category'
+  | 'shop'
+>
+
+export interface CategoryShelf {
+  category: CategoryNode
+  products: CatalogProductCard[]
+}
+
+export interface HomeCatalog {
+  categories: CategoryNode[]
+  new_arrivals: CatalogProductCard[]
+  category_shelves: CategoryShelf[]
+}
+
 export interface ManagedProduct extends CatalogProduct {
   variants: ManagedProductOption[]
   is_active: boolean

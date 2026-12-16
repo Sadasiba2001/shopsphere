@@ -1,7 +1,7 @@
 import { Rating } from '../../components/common/Rating'
 import type { CatalogProduct } from '../../types'
 
-export function ProductRating({ product }: { product: CatalogProduct }) {
+export function ProductRating({ product }: { product: Pick<CatalogProduct, 'average_rating' | 'review_count'> }) {
   if (!product.average_rating) {
     return null
   }
