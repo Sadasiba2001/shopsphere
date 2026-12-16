@@ -14,6 +14,9 @@ class CatalogService:
     def list_products(self, filters):
         return self._product_repository.list_visible(filters)
 
+    def list_product_cards(self, filters):
+        return self._product_repository.list_visible_cards(filters)
+
     def get_product(self, slug):
         product = self._product_repository.get_visible_by_slug(slug)
         if product is None:
@@ -22,8 +25,8 @@ class CatalogService:
 
     def list_category_products(self, category_slug, filters):
         category = self._category_service.get_visible_category_by_slug(category_slug)
-        return self._product_repository.list_visible({**filters, "category": category.id})
+        return self.list_product_cards({**filters, "category": category.id})
 
     def list_shop_products(self, shop_slug, filters):
         shop = self._shop_service.get_sellable_shop_by_slug(shop_slug)
-        return self._product_repository.list_visible({**filters, "shop": shop.id})
+        return self.list_product_cards({**filters, "shop": shop.id})

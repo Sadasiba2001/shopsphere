@@ -2,35 +2,38 @@ import { Link } from 'react-router-dom'
 
 import { Icon } from '../../../components/common/Icon'
 import { PageLoader } from '../../../components/common/PageLoader'
-import { Alert } from '../../../components/ui/Alert'
-import { Button } from '../../../components/ui/Button'
-import { mainCategories } from '../../../utils/categoryTree'
-import { ProductShelf } from '../catalog/ProductShelf'
-import { useStoreCategories } from '../catalog/storeCategoriesState'
+import { useAsync } from '../../../hooks/useAsync'
+import { getHomeCatalog } from '../../../services/catalogService'
+import { ProductShelfView } from '../catalog/ProductShelf'
 
-const FEATURED_CATEGORY_LIMIT = 3
+const NEW_ARRIVALS_PRIORITY_COUNT = 4
 
 export function HomePage() {
-  const { categories, categoriesLoading, categoriesError, reloadCategories } = useStoreCategories()
-  const mains = mainCategories(categories)
+  const { data, error, loading, reload } = useAsync(getHomeCatalog)
+  const mains = data?.categories ?? []
 
   return (
     <div className="store-page">
-      <ProductShelf
+      <ProductShelfView
         title="New arrivals"
         viewAllTo="/products?ordering=newest"
-        ordering="newest"
-        limit={8}
+        products={data?.new_arrivals ?? null}
+        loading={loading}
+        error={error}
+        reload={reload}
+        priorityCount={NEW_ARRIVALS_PRIORITY_COUNT}
       />
 
-      {mains.slice(0, FEATURED_CATEGORY_LIMIT).map((category) => (
-        <ProductShelf
+      {data?.category_shelves.map(({ category, products }) => (
+        <ProductShelfView
           key={category.id}
           title={category.name}
           viewAllTo={`/categories/${category.slug}`}
           viewAllLabel={`Shop ${category.name}`}
-          category={category.id}
-          limit={4}
+          products={products}
+          loading={false}
+          error={null}
+          reload={reload}
           hideWhenEmpty
         />
       ))}
@@ -46,21 +49,8 @@ export function HomePage() {
             All products
           </Link>
         </div>
-        {categoriesLoading && <PageLoader label="Loading categories" />}
-        {categoriesError && (
-          <Alert
-            tone="error"
-            title="We couldn't load categories."
-            action={
-              <Button variant="secondary" onClick={reloadCategories}>
-                Try again
-              </Button>
-            }
-          >
-            {categoriesError}
-          </Alert>
-        )}
-        {!categoriesLoading && !categoriesError && mains.length === 0 && (
+        {loading && <PageLoader label="Loading categories" />}
+        {data && mains.length === 0 && (
           <div className="card empty-state">
             <p>Categories will appear here once they're set up.</p>
           </div>

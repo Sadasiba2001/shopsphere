@@ -6,40 +6,44 @@ import { Alert } from '../../../components/ui/Alert'
 import { Button } from '../../../components/ui/Button'
 import { useAsync } from '../../../hooks/useAsync'
 import { listCatalogProducts, listShopProducts } from '../../../services/catalogService'
-import type { ProductOrdering } from '../../../types'
+import type { CatalogProductCard, ProductOrdering } from '../../../types'
 import { ProductGrid } from './ProductGrid'
 
-interface ProductShelfProps {
+interface ShelfHeading {
   title: string
   viewAllTo: string
   viewAllLabel?: string
+  hideWhenEmpty?: boolean
+}
+
+interface ProductShelfViewProps extends ShelfHeading {
+  products: CatalogProductCard[] | null
+  loading: boolean
+  error: string | null
+  reload: () => void
+  priorityCount?: number
+}
+
+interface ProductShelfProps extends ShelfHeading {
   category?: number
   shopSlug?: string
   ordering?: ProductOrdering
   limit: number
   excludeProductId?: number
-  hideWhenEmpty?: boolean
 }
 
-export function ProductShelf({
+export function ProductShelfView({
   title,
   viewAllTo,
   viewAllLabel = 'View all',
-  category,
-  shopSlug,
-  ordering,
-  limit,
-  excludeProductId,
   hideWhenEmpty = false,
-}: ProductShelfProps) {
-  const loadProducts = useCallback(() => {
-    const params = { category, ordering, pageSize: excludeProductId ? limit + 1 : limit }
-    return shopSlug ? listShopProducts(shopSlug, params) : listCatalogProducts(params)
-  }, [category, ordering, limit, shopSlug, excludeProductId])
-  const { data, error, loading, reload } = useAsync(loadProducts)
-  const products = (data?.results ?? []).filter((product) => product.id !== excludeProductId).slice(0, limit)
-
-  if (hideWhenEmpty && (error || (data && products.length === 0))) {
+  products,
+  loading,
+  error,
+  reload,
+  priorityCount,
+}: ProductShelfViewProps) {
+  if (hideWhenEmpty && (error || (products && products.length === 0))) {
     return null
   }
 
@@ -49,7 +53,7 @@ export function ProductShelf({
         <div>
           <h2 className="section-title">{title}</h2>
         </div>
-        {products.length > 0 && (
+        {products && products.length > 0 && (
           <Link to={viewAllTo} className="store-section-link">
             {viewAllLabel}
           </Link>
@@ -69,9 +73,9 @@ export function ProductShelf({
           {error}
         </Alert>
       )}
-      {data &&
+      {products &&
         (products.length > 0 ? (
-          <ProductGrid products={products} label={title} />
+          <ProductGrid products={products} label={title} priorityCount={priorityCount} />
         ) : (
           <div className="card empty-state">
             <p>No products here yet. Check back soon.</p>
@@ -79,4 +83,24 @@ export function ProductShelf({
         ))}
     </section>
   )
+}
+
+export function ProductShelf({
+  category,
+  shopSlug,
+  ordering,
+  limit,
+  excludeProductId,
+  ...heading
+}: ProductShelfProps) {
+  const loadProducts = useCallback(() => {
+    const params = { category, ordering, pageSize: excludeProductId ? limit + 1 : limit }
+    return shopSlug ? listShopProducts(shopSlug, params) : listCatalogProducts(params)
+  }, [category, ordering, limit, shopSlug, excludeProductId])
+  const { data, error, loading, reload } = useAsync(loadProducts)
+  const products = data
+    ? data.results.filter((product) => product.id !== excludeProductId).slice(0, limit)
+    : null
+
+  return <ProductShelfView {...heading} products={products} loading={loading} error={error} reload={reload} />
 }

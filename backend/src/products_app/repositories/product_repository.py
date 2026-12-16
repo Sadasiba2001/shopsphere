@@ -5,8 +5,9 @@ from django.db.models import Avg, Count, Exists, OuterRef, Q, Subquery
 from django.db.models.functions import Coalesce
 from django.utils import timezone
 
+from src.common.catalog_cache import catalog_cache
 from src.common.ordering import DATE_ORDERINGS, apply_ordering
-from src.products_app.models import Product, ProductVariant
+from src.products_app.models import Product, ProductImage, ProductVariant
 from src.products_app.repositories.category_repository import CategoryRepository
 from src.products_app.repositories.product_variant_repository import ProductVariantRepository
 from src.reviews_app.models import ProductReview
@@ -38,6 +39,19 @@ def _review_summary(aggregate):
         deleted_at__isnull=True,
     )
     return Subquery(visible_reviews.order_by().values("product_id").annotate(summary=aggregate).values("summary"))
+
+
+def _stocked_variants():
+    return ProductVariant.objects.filter(
+        product_id=OuterRef("pk"),
+        is_active=True,
+        inventory__available_quantity__gt=0,
+    )
+
+
+def _primary_image(field_name):
+    primary = ProductImage.objects.filter(product_id=OuterRef("pk"), is_primary=True)
+    return Subquery(primary.values(field_name)[:1])
 
 
 class ProductRepository:
@@ -79,6 +93,10 @@ class ProductRepository:
         return cls._filtered(cls._visible_queryset(), filters)
 
     @classmethod
+    def list_visible_cards(cls, filters):
+        return cls._filtered(cls._visible(cls._card_queryset()), filters)
+
+    @classmethod
     def list_for_shop(cls, shop_id, filters):
         return cls._filtered(cls._base_queryset().filter(shop_id=shop_id), filters)
 
@@ -96,6 +114,7 @@ class ProductRepository:
     @staticmethod
     def set_active(product_id, is_active):
         Product.objects.filter(pk=product_id).update(is_active=is_active, updated_at=timezone.now())
+        catalog_cache.invalidate()
 
     @staticmethod
     def lock(product_id):
@@ -105,6 +124,7 @@ class ProductRepository:
     def archive(product_id):
         now = timezone.now()
         Product.objects.filter(pk=product_id).update(is_active=False, archived_at=now, updated_at=now)
+        catalog_cache.invalidate()
 
     @staticmethod
     def archive_all_for_shop(shop_id):
@@ -114,6 +134,7 @@ class ProductRepository:
             archived_at=now,
             updated_at=now,
         )
+        catalog_cache.invalidate()
 
     @staticmethod
     def count_in_categories(category_ids):
@@ -129,11 +150,14 @@ class ProductRepository:
         products = Product.objects.filter(category_id=source_id)
         if product_ids is not None:
             products = products.filter(pk__in=product_ids)
-        return products.update(category_id=target_id, updated_at=timezone.now())
+        moved = products.update(category_id=target_id, updated_at=timezone.now())
+        catalog_cache.invalidate()
+        return moved
 
     @staticmethod
     def restore(product_id):
         Product.objects.filter(pk=product_id).update(archived_at=None, updated_at=timezone.now())
+        catalog_cache.invalidate()
 
     @staticmethod
     def delete(product):
@@ -151,9 +175,24 @@ class ProductRepository:
             )
         )
 
+    @staticmethod
+    def _card_queryset():
+        return Product.objects.select_related("shop", "category__parent__parent").annotate(
+            effective_price=Coalesce("discount_price", "price"),
+            average_rating=_review_summary(Avg("rating")),
+            review_count=Coalesce(_review_summary(Count("id")), 0),
+            has_stock=Exists(_stocked_variants()),
+            primary_image=_primary_image("image"),
+            primary_thumbnail=_primary_image("thumbnail"),
+        )
+
     @classmethod
     def _visible_queryset(cls):
-        return cls._base_queryset().filter(
+        return cls._visible(cls._base_queryset())
+
+    @staticmethod
+    def _visible(products):
+        return products.filter(
             Q(category__isnull=True) | Q(category__in=CategoryRepository.visible()),
             is_active=True,
             shop__approval_status__in=SELLABLE_STATUSES,
@@ -187,11 +226,7 @@ class ProductRepository:
         if filters.get("archived") is not None:
             products = products.filter(archived_at__isnull=not filters["archived"])
         if filters.get("in_stock") is not None:
-            stocked_variants = ProductVariant.objects.filter(
-                product_id=OuterRef("pk"),
-                is_active=True,
-                inventory__available_quantity__gt=0,
-            )
+            stocked_variants = _stocked_variants()
             products = products.filter(Exists(stocked_variants) if filters["in_stock"] else ~Exists(stocked_variants))
         if filters.get("min_price") is not None:
             products = products.filter(effective_price__gte=filters["min_price"])

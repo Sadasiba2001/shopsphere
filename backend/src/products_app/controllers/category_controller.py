@@ -2,6 +2,7 @@ from rest_framework import status
 from rest_framework.permissions import AllowAny
 from rest_framework.views import APIView
 
+from src.common.catalog_cache import cached_catalog_data
 from src.common.controller_responses import (
     item_response,
     paginated_response,
@@ -41,19 +42,34 @@ class CategoryListController(APIView):
 
     def get(self, request):
         filters = validated_query(CategoryListQuerySerializer, request)
-        categories = CategoryService().list_visible_categories(filters)
-        return success_response(
-            CATEGORIES_RETRIEVED_MESSAGE,
-            {"categories": CategoryNodeSerializer(categories, many=True).data},
+        data = cached_catalog_data(
+            "categories",
+            request,
+            lambda: {
+                "categories": CategoryNodeSerializer(
+                    CategoryService().list_visible_categories(filters),
+                    many=True,
+                ).data,
+            },
         )
+        return success_response(CATEGORIES_RETRIEVED_MESSAGE, data)
 
 
 class CategoryDetailController(APIView):
     permission_classes = [AllowAny]
 
     def get(self, request, slug):
-        category = CategoryService().get_visible_category_by_slug(slug)
-        return item_response(request, "category", category, CategoryDetailSerializer, CATEGORY_RETRIEVED_MESSAGE)
+        data = cached_catalog_data(
+            "categories",
+            request,
+            lambda: {
+                "category": CategoryDetailSerializer(
+                    CategoryService().get_visible_category_by_slug(slug),
+                    context={"request": request},
+                ).data,
+            },
+        )
+        return success_response(CATEGORY_RETRIEVED_MESSAGE, data)
 
 
 class AdminCategoryCollectionController(APIView):

@@ -1,5 +1,8 @@
-import type { CatalogProduct, Paginated, ProductOrdering } from '../types'
+import type { CatalogProduct, CatalogProductCard, HomeCatalog, Paginated, ProductOrdering } from '../types'
 import { apiRequest } from './api'
+import { cachedRequest } from './requestCache'
+
+const HOME_CATALOG_CACHE_MS = 60_000
 
 export interface CatalogParams {
   search?: string
@@ -27,27 +30,30 @@ function catalogQuery(params: CatalogParams) {
   }
 }
 
-export async function listCatalogProducts(params: CatalogParams = {}): Promise<Paginated<CatalogProduct>> {
-  const response = await apiRequest<Paginated<CatalogProduct>>('/products/', {
+export async function listCatalogProducts(params: CatalogParams = {}): Promise<Paginated<CatalogProductCard>> {
+  const response = await apiRequest<Paginated<CatalogProductCard>>('/products/', {
     query: catalogQuery(params),
     auth: false,
   })
   return response.data
 }
 
-export async function listShopProducts(shopSlug: string, params: CatalogParams = {}): Promise<Paginated<CatalogProduct>> {
-  const response = await apiRequest<Paginated<CatalogProduct>>(`/shops/${encodeURIComponent(shopSlug)}/products/`, {
-    query: catalogQuery(params),
-    auth: false,
-  })
+export async function listShopProducts(
+  shopSlug: string,
+  params: CatalogParams = {},
+): Promise<Paginated<CatalogProductCard>> {
+  const response = await apiRequest<Paginated<CatalogProductCard>>(
+    `/shops/${encodeURIComponent(shopSlug)}/products/`,
+    { query: catalogQuery(params), auth: false },
+  )
   return response.data
 }
 
 export async function listCategoryProducts(
   categorySlug: string,
   params: CatalogParams = {},
-): Promise<Paginated<CatalogProduct>> {
-  const response = await apiRequest<Paginated<CatalogProduct>>(
+): Promise<Paginated<CatalogProductCard>> {
+  const response = await apiRequest<Paginated<CatalogProductCard>>(
     `/categories/${encodeURIComponent(categorySlug)}/products/`,
     { query: catalogQuery(params), auth: false },
   )
@@ -59,4 +65,12 @@ export async function getCatalogProduct(slug: string): Promise<CatalogProduct> {
     auth: false,
   })
   return response.data.product
+}
+
+export function getHomeCatalog(): Promise<HomeCatalog> {
+  return cachedRequest(
+    'home-catalog',
+    async () => (await apiRequest<HomeCatalog>('/catalog/home/', { auth: false })).data,
+    HOME_CATALOG_CACHE_MS,
+  )
 }

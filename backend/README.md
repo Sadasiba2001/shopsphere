@@ -33,6 +33,8 @@ python -c "import secrets; print(secrets.token_urlsafe(50))"
 | `SECRET_KEY` | **required** | Django secret key |
 | `APP_ENV` | `DEV` | `DEV` or `PROD` (case-insensitive). Selects the database and the email provider, see [Environments](#environments) |
 | `DB_HOST`, `DB_PORT`, `DB_NAME`, `DB_USER`, `DB_PASSWORD` | none | Supabase PostgreSQL connection, **required when `APP_ENV=PROD`** |
+| `DB_CONN_MAX_AGE` | `60` | Seconds a PostgreSQL connection is reused across requests (`0` closes it after every request). PROD only |
+| `DB_CONN_HEALTH_CHECKS` | `True` | Check a reused connection before each request and reconnect if the pooler closed it. PROD only |
 | `DEBUG` | `False` | Development mode |
 | `ALLOWED_HOSTS` | empty | Comma-separated host names |
 | `CORS_ALLOWED_ORIGINS` | empty | Comma-separated frontend origins allowed to call the API from a browser, e.g. `https://shopsphere.vercel.app`. Scheme required, no trailing slash, no wildcards |
@@ -44,8 +46,15 @@ python -c "import secrets; print(secrets.token_urlsafe(50))"
 | `THROTTLE_RATE_PASSWORD_RESET` | `5/hour` | Forgot-password rate limit per client IP |
 | `THROTTLE_RATE_<SCOPE>` | see [Rate limiting](#rate-limiting) | Override any other throttle scope, e.g. `THROTTLE_RATE_ORDER_CREATE=20/hour` |
 | `THROTTLE_NUM_PROXIES` | `1` | Number of proxies in front of the app. Used to read the client IP from `X-Forwarded-For`; see [Rate limiting](#rate-limiting) |
-| `CACHE_BACKEND` | `locmem` | `locmem` (per process) or `database` (shared between processes). Rate limits and AI caches use it |
+| `CACHE_BACKEND` | `locmem` | `locmem` (per process) or `database` (shared between processes). Rate limits, AI caches and the catalogue cache use it |
+| `CATALOG_CACHE_HOME_SECONDS` | `60` | How long `GET /api/catalog/home/` is cached. `0` turns it off |
+| `CATALOG_CACHE_CATEGORIES_SECONDS` | `600` | How long public category lists and details are cached. `0` turns it off |
+| `CATALOG_CACHE_PRODUCT_LIST_SECONDS` | `60` | How long public product lists and searches are cached. `0` turns it off |
+| `CATALOG_CACHE_PRODUCT_DETAIL_SECONDS` | `60` | How long public product details are cached. `0` turns it off |
+| `CATALOG_CACHE_MAX_ENTRIES` | `1000` | Entries kept in the catalogue cache before old ones are removed |
 | `GUNICORN_TIMEOUT` | `60` | Worker timeout read by `gunicorn.conf.py`. Must be longer than two AI calls |
+| `GUNICORN_WORKERS` | `WEB_CONCURRENCY`, else `2` | Gunicorn worker processes. Each uses its own memory |
+| `GUNICORN_THREADS` | `4` | Threads per worker (`gthread`). Each thread can hold one database connection |
 | `PASSWORD_RESET_TIMEOUT` | `3600` | Reset link lifetime in seconds |
 | `GOOGLE_CLIENT_ID` | empty | OAuth 2.0 Web client ID from Google Cloud. Empty turns Google sign-in off (`503`). The client secret is not used |
 | `GOOGLE_REQUEST_TIMEOUT` | `10` | Seconds to wait when fetching Google's signing keys |
@@ -121,6 +130,8 @@ Nothing extra is needed. Leave `APP_ENV` unset or set `APP_ENV=DEV`; the existin
    ```
 
 3. Run the migrations against Supabase (see below).
+
+Connections are kept open for `DB_CONN_MAX_AGE` seconds and checked before reuse (`DB_CONN_HEALTH_CHECKS`), so a request doesn't pay for a new TLS connection to Supabase. The session pooler supports this. Each gunicorn thread can hold one connection, so `GUNICORN_WORKERS × GUNICORN_THREADS` plus the email worker must stay below the pool size shown in Supabase under **Database → Settings → Connection pooling**. With the transaction pooler (port `6543`) set `DB_CONN_MAX_AGE=0`.
 
 The connection always uses `sslmode=require`. If any `DB_*` variable is missing while `APP_ENV=PROD`, the app refuses to start and names the missing variables; it never falls back to SQLite. Variable values, including the password, are never printed.
 
@@ -284,6 +295,7 @@ Base paths: `/api/products/` and `/api/categories/`. The product's shop is alway
 
 | Method | Endpoint | Role | Purpose |
 |---|---|---|---|
+| GET | `/api/catalog/home/` | Public | Everything the store home page shows, in one request. See [Home catalogue](#home-catalogue) |
 | GET | `/api/products/` | Public | Browse visible products |
 | GET | `/api/products/search/?search=...` | Public | Same as browse, `search` required |
 | GET | `/api/products/{slug}/` | Public | Visible product details |
@@ -312,6 +324,8 @@ Base paths: `/api/products/` and `/api/categories/`. The product's shop is alway
 | POST | `/api/categories/admin/{id}/move-products/` | Admin | Move its products to `category`. Optional `products` limits the move to those ids |
 
 Product fields: `category` (id of a visible category without subcategories), `name`, `short_description`, `description`, `sku`, `price`, optional `discount_price`, `brand`. Responses add `slug`, `effective_price` (discount or price), `main_image`, `images`, `category`, `shop`, and `is_active` for seller/admin views.
+
+Public product lists (`/api/products/`, `/api/products/search/`, `/api/categories/{slug}/products/`, `/api/shops/{slug}/products/`) return product cards with only `id`, `name`, `slug`, `price`, `discount_price`, `effective_price`, `in_stock`, `average_rating`, `review_count`, `main_thumbnail`, `category` and `shop`. `GET /api/products/{slug}/` keeps every field.
 
 Rules:
 
@@ -358,6 +372,32 @@ Cloudinary setup:
 3. Set `PRODUCT_IMAGE_STORAGE=cloudinary` to try it outside production.
 
 API responses have the same shape for both providers. Existing images keep working after switching, because each image remembers where it is stored. Missing credentials return `503`, a failed upload returns `502`, and in both cases nothing is saved. An asset that cannot be deleted is logged with its public ID so it can be removed by hand.
+
+### Home catalogue
+
+`GET /api/catalog/home/` needs no sign-in and ignores any `Authorization` header. It returns:
+
+```json
+{
+  "categories": [],
+  "new_arrivals": [],
+  "category_shelves": [{ "category": {}, "products": [] }]
+}
+```
+
+- `categories`: visible main categories in tree order, as in `GET /api/categories/?level=1`.
+- `new_arrivals`: the 8 newest visible products.
+- `category_shelves`: the 4 newest visible products of each of the first 3 main categories, including their subcategories. Categories without products are left out.
+
+Products are the same cards as in the public lists. The response takes at most 5 database queries, however many products there are.
+
+### Catalogue cache
+
+Public catalogue responses are cached in the `catalog` cache: the home catalogue, product lists and searches, product details, and category lists and details. Seller, admin, cart, checkout, order, payment and account responses are never cached, and checkout always reads prices and stock from the database.
+
+Any change that can alter what customers see clears the whole catalogue cache: products, prices, variants, stock, images, categories, reviews, shop status and seller account status. It is cleared when the change is saved and again after the transaction commits. If the cache is unavailable, responses are built from the database and a warning is logged. When an entry is missing, one request builds it while the others wait up to one second for it.
+
+With `CACHE_BACKEND=locmem` each gunicorn worker has its own copy, so a change is cleared only in the worker that made it and other workers can show the old data until their entry expires. Use `CACHE_BACKEND=database` in production so every worker shares one cache (see [Rate limiting](#rate-limiting)).
 
 ## Inventory management API
 
@@ -762,7 +802,7 @@ python manage.py createcachetable
 # then set CACHE_BACKEND=database
 ```
 
-Run `createcachetable` before setting `CACHE_BACKEND=database`, otherwise every rate-limited request fails. It is safe to run on every deploy.
+Run `createcachetable` before setting `CACHE_BACKEND=database`, otherwise every rate-limited request fails. It creates both `django_cache` and the catalogue cache table `django_catalog_cache`, and is safe to run on every deploy.
 
 **Client IP behind a proxy.** `THROTTLE_NUM_PROXIES` tells DRF how many proxies add to `X-Forwarded-For`; the client IP is read that many entries from the end. With the wrong value, signed-out limits either share one bucket or can be bypassed with a fake header. Render's proxy count isn't documented, so check it once on the deployed service by logging `X-Forwarded-For` for a request from a known IP.
 

@@ -218,6 +218,13 @@ BUSINESS_TIME_ZONE = env.get_str("BUSINESS_TIME_ZONE", "Asia/Kolkata")
 
 CACHES = env_config.get_caches()
 
+CATALOG_CACHE_SECONDS = {
+    "home": env.get_int("CATALOG_CACHE_HOME_SECONDS", 60),
+    "categories": env.get_int("CATALOG_CACHE_CATEGORIES_SECONDS", 600),
+    "product_list": env.get_int("CATALOG_CACHE_PRODUCT_LIST_SECONDS", 60),
+    "product_detail": env.get_int("CATALOG_CACHE_PRODUCT_DETAIL_SECONDS", 60),
+}
+
 
 AUTH_USER_MODEL = "users_app.User"
 

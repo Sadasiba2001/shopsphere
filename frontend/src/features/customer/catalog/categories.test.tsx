@@ -17,6 +17,7 @@ const base = {
   'GET /categories/men/products/': { data: page([shirt]) },
   'GET /categories/clothing/products/': { data: page([shirt]) },
   'GET /categories/shirts/products/': { data: page([]) },
+  'GET /catalog/home/': { data: { categories: [men, sarees], new_arrivals: [shirt], category_shelves: [] } },
 }
 
 describe('category browsing', () => {

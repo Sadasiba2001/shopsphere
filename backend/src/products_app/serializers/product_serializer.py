@@ -4,6 +4,7 @@ from rest_framework import serializers
 
 from src.common.ordering import ordering_field
 from src.common.serializers import RejectUnknownFieldsMixin
+from src.common.storage.media_files import resolve_image_url
 from src.inventory_app.models import MAX_STOCK_QUANTITY
 from src.products_app.models import Product
 from src.products_app.option_choices import size_rank
@@ -183,6 +184,37 @@ class ProductSummarySerializer(ProductSerializer):
             "shop",
         )
         read_only_fields = fields
+
+
+class ProductCardSerializer(serializers.ModelSerializer):
+    category = CategorySerializer(read_only=True)
+    shop = ShopSummarySerializer(read_only=True)
+    effective_price = serializers.DecimalField(read_only=True, **PRICE_FIELD_OPTIONS)
+    in_stock = serializers.BooleanField(source="has_stock", read_only=True)
+    average_rating = serializers.DecimalField(max_digits=2, decimal_places=1, read_only=True)
+    review_count = serializers.IntegerField(read_only=True)
+    main_thumbnail = serializers.SerializerMethodField()
+
+    class Meta:
+        model = Product
+        fields = (
+            "id",
+            "name",
+            "slug",
+            "price",
+            "discount_price",
+            "effective_price",
+            "in_stock",
+            "average_rating",
+            "review_count",
+            "main_thumbnail",
+            "category",
+            "shop",
+        )
+        read_only_fields = fields
+
+    def get_main_thumbnail(self, product):
+        return resolve_image_url(product.primary_thumbnail or product.primary_image, self.context.get("request"))
 
 
 class ManagedProductSerializer(ProductSerializer):

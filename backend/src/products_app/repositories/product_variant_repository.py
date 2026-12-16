@@ -1,6 +1,7 @@
 from django.db.models import Prefetch
 from django.utils import timezone
 
+from src.common.catalog_cache import catalog_cache
 from src.products_app.models import ProductVariant
 
 
@@ -22,6 +23,7 @@ class ProductVariantRepository:
     def set_active(variant, is_active):
         variant.is_active = is_active
         ProductVariant.objects.filter(pk=variant.pk).update(is_active=is_active, updated_at=timezone.now())
+        catalog_cache.invalidate()
 
     @staticmethod
     def delete(variant):

@@ -1,12 +1,18 @@
-import type { CatalogProduct } from '../../../types'
+import type { CatalogProductCard } from '../../../types'
 import { ProductCard } from './ProductCard'
 
-export function ProductGrid({ products, label }: { products: CatalogProduct[]; label: string }) {
+interface ProductGridProps {
+  products: CatalogProductCard[]
+  label: string
+  priorityCount?: number
+}
+
+export function ProductGrid({ products, label, priorityCount = 0 }: ProductGridProps) {
   return (
     <ul className="product-grid" aria-label={label}>
-      {products.map((product) => (
+      {products.map((product, index) => (
         <li key={product.id}>
-          <ProductCard product={product} />
+          <ProductCard product={product} priority={index < priorityCount} />
         </li>
       ))}
     </ul>

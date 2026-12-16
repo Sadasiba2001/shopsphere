@@ -12,6 +12,8 @@ POSTGRES_SETTINGS = (
     ("PASSWORD", "DB_PASSWORD"),
 )
 
+DEFAULT_CONN_MAX_AGE = 60
+
 
 class AppEnvironment(StrEnum):
     DEV = "DEV"
@@ -44,8 +46,17 @@ def _postgres_database():
     return {
         "ENGINE": "django.db.backends.postgresql",
         **database,
+        "CONN_MAX_AGE": _connection_max_age(),
+        "CONN_HEALTH_CHECKS": env.get_bool("DB_CONN_HEALTH_CHECKS", default=True),
         "OPTIONS": {"sslmode": "require"},
     }
+
+
+def _connection_max_age():
+    max_age = env.get_int("DB_CONN_MAX_AGE", DEFAULT_CONN_MAX_AGE)
+    if max_age < 0:
+        raise ImproperlyConfigured("DB_CONN_MAX_AGE must be 0 or more seconds.")
+    return max_age
 
 
 def require_email_queue_settings(enabled, upstash_url, upstash_token):
@@ -76,6 +87,14 @@ class CacheBackend(StrEnum):
 
 
 CACHE_TABLE = "django_cache"
+CATALOG_CACHE_TABLE = "django_catalog_cache"
+CATALOG_CACHE_LOCATION = "catalog"
+DEFAULT_CATALOG_CACHE_MAX_ENTRIES = 1000
+
+CACHE_BACKEND_PATHS = {
+    CacheBackend.LOCAL_MEMORY: "django.core.cache.backends.locmem.LocMemCache",
+    CacheBackend.DATABASE: "django.core.cache.backends.db.DatabaseCache",
+}
 
 
 def get_caches():
@@ -85,9 +104,16 @@ def get_caches():
     except ValueError as error:
         allowed = ", ".join(CacheBackend)
         raise ImproperlyConfigured(f"The CACHE_BACKEND environment variable must be one of: {allowed}.") from error
-    if backend == CacheBackend.DATABASE:
-        return {"default": {"BACKEND": "django.core.cache.backends.db.DatabaseCache", "LOCATION": CACHE_TABLE}}
-    return {"default": {"BACKEND": "django.core.cache.backends.locmem.LocMemCache"}}
+    shared = backend == CacheBackend.DATABASE
+    default = {"BACKEND": CACHE_BACKEND_PATHS[backend]}
+    if shared:
+        default["LOCATION"] = CACHE_TABLE
+    catalog = {
+        "BACKEND": CACHE_BACKEND_PATHS[backend],
+        "LOCATION": CATALOG_CACHE_TABLE if shared else CATALOG_CACHE_LOCATION,
+        "OPTIONS": {"MAX_ENTRIES": env.get_int("CATALOG_CACHE_MAX_ENTRIES", DEFAULT_CATALOG_CACHE_MAX_ENTRIES)},
+    }
+    return {"default": default, "catalog": catalog}
 
 
 class ImageStorageProvider(StrEnum):
