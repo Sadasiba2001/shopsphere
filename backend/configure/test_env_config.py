@@ -10,6 +10,7 @@ from configure.env_config import (
     POSTGRES_SETTINGS,
     AppEnvironment,
     get_app_environment,
+    get_caches,
     get_databases,
     get_image_storage_provider,
 )
@@ -72,6 +73,26 @@ class DatabaseSelectionTests(SimpleTestCase):
         self.assertEqual(database["PASSWORD"], SECRET_PASSWORD)
         self.assertEqual(database["OPTIONS"], {"sslmode": "require"})
 
+    def test_prod_keeps_connections_open_with_health_checks_by_default(self):
+        with environment(**SUPABASE_ENV):
+            database = get_databases(AppEnvironment.PROD, SQLITE_PATH)["default"]
+
+        self.assertEqual(database["CONN_MAX_AGE"], 60)
+        self.assertIs(database["CONN_HEALTH_CHECKS"], True)
+
+    def test_connection_lifetime_and_health_checks_are_configurable(self):
+        with environment(**SUPABASE_ENV, DB_CONN_MAX_AGE="0", DB_CONN_HEALTH_CHECKS="false"):
+            database = get_databases(AppEnvironment.PROD, SQLITE_PATH)["default"]
+
+        self.assertEqual(database["CONN_MAX_AGE"], 0)
+        self.assertIs(database["CONN_HEALTH_CHECKS"], False)
+
+    def test_negative_connection_lifetime_is_rejected(self):
+        with environment(**SUPABASE_ENV, DB_CONN_MAX_AGE="-1"), self.assertRaisesMessage(
+            ImproperlyConfigured, "DB_CONN_MAX_AGE"
+        ):
+            get_databases(AppEnvironment.PROD, SQLITE_PATH)
+
     def test_prod_with_missing_credentials_fails_without_falling_back(self):
         incomplete = {**SUPABASE_ENV, "DB_HOST": "", "DB_PASSWORD": ""}
         with environment(**incomplete), self.assertRaises(ImproperlyConfigured) as raised:
@@ -117,3 +138,26 @@ class ImageStorageProviderTests(SimpleTestCase):
     def test_unknown_provider_stops_startup(self):
         with self.assertRaisesMessage(ImproperlyConfigured, "PRODUCT_IMAGE_STORAGE"):
             self.provider(AppEnvironment.DEV, "ftp")
+
+
+class CacheSelectionTests(SimpleTestCase):
+
+    def caches_for(self, **values):
+        with mock.patch.dict(os.environ, {"CACHE_BACKEND": "", "CATALOG_CACHE_MAX_ENTRIES": "", **values}):
+            return get_caches()
+
+    def test_catalog_cache_is_separate_from_the_default_cache_in_memory(self):
+        caches = self.caches_for()
+
+        self.assertEqual(caches["default"], {"BACKEND": "django.core.cache.backends.locmem.LocMemCache"})
+        self.assertEqual(caches["catalog"]["BACKEND"], "django.core.cache.backends.locmem.LocMemCache")
+        self.assertEqual(caches["catalog"]["LOCATION"], "catalog")
+        self.assertEqual(caches["catalog"]["OPTIONS"], {"MAX_ENTRIES": 1000})
+
+    def test_database_backend_uses_a_separate_catalog_table(self):
+        caches = self.caches_for(CACHE_BACKEND="database", CATALOG_CACHE_MAX_ENTRIES="250")
+
+        self.assertEqual(caches["default"]["LOCATION"], "django_cache")
+        self.assertEqual(caches["catalog"]["BACKEND"], "django.core.cache.backends.db.DatabaseCache")
+        self.assertEqual(caches["catalog"]["LOCATION"], "django_catalog_cache")
+        self.assertEqual(caches["catalog"]["OPTIONS"], {"MAX_ENTRIES": 250})
